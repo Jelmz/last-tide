@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Last Tide</title>
+<meta name="claude:search" content="Last Tide, an isometric 4v4 arena fighting game where everyone has one life. Pick a spinning millwright, a trap-laying lampwright, a wind-calling kitekeeper or a bone-throwing fossilist and fight on an island while the sea closes in. Sunset beach look, keyboard and mouse or touch. An action RPG style team deathmatch, playable against bots.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Cabin:wght@500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="game" aria-label="Game view"></canvas>
+
+<main id="menu">
+  <h1>Last Tide</h1>
+  <p class="lede">Four against four. One life each. The sea is coming in.</p>
+  <div id="classes" role="radiogroup" aria-label="Choose your fighter"></div>
+  <div id="detail"></div>
+  <div class="row">
+    <label for="name">Name <input id="name" maxlength="14" autocomplete="off" placeholder="Castaway"></label>
+    <button id="practice" class="big">Fight bots</button>
+    <button id="quick" class="big net">Find a match</button>
+  </div>
+  <div class="row net">
+    <button id="create">Make a private room</button>
+    <label for="code">Room code <input id="code" maxlength="4" autocomplete="off" size="5"></label>
+    <button id="join">Join</button>
+  </div>
+  <p id="note" role="status"></p>
+</main>
+
+<section id="lobby" hidden>
+  <h2 id="lobbyTitle"></h2>
+  <p id="lobbyWait" role="status"></p>
+  <div id="crews"></div>
+  <div id="lobbyClasses" role="radiogroup" aria-label="Change fighter"></div>
+  <div class="row"><button id="start" class="big">Start the match</button><button id="swap">Switch crew</button><button id="leave">Leave</button></div>
+</section>
+
+<div id="hud" hidden>
+  <div id="top"><div class="crew" id="crew0"></div><div id="clock"><b></b><span></span></div><div class="crew" id="crew1"></div></div>
+  <div id="feed" aria-live="polite"></div>
+  <div id="banner" role="status"></div>
+  <div id="bars"><div class="bar hp"><i></i><em></em><span></span></div><div class="bar en"><i></i></div></div>
+  <div id="skills"></div>
+  <div id="stick" hidden><i></i></div>
+  <div id="corner"><button id="mute" aria-pressed="false">Sound on</button><button id="quit">Leave</button></div>
+</div>
+
+<section id="result" hidden>
+  <h2></h2><p></p><table><thead><tr><th>Fighter</th><th>Kills</th><th>Damage</th></tr></thead><tbody></tbody></table>
+  <div class="row"><button id="again" class="big">Fight again</button><button id="back">Back to menu</button></div>
+</section>
+
+<script src="sim.js"></script>
+<script src="art.js"></script>
+<script src="client.js"></script>
+</body>
+</html>

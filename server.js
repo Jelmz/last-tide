@@ -1,0 +1,181 @@
+// Last Tide server: static files plus an authoritative WebSocket game host.
+// Clients only ever send intentions (move, aim, buttons); all outcomes are decided here.
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const { WebSocketServer } = require('ws');
+const Sim = require('./public/sim.js');
+
+const PUB = path.join(__dirname, 'public');
+const FILES = { '/': 'index.html', '/index.html': 'index.html', '/style.css': 'style.css', '/sim.js': 'sim.js', '/art.js': 'art.js', '/client.js': 'client.js' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8' };
+const MAX_ROOMS = 100, MAX_CLIENTS = 500, LETTERS = 'BCDFGHJKLMNPQRSTVWXZ';
+
+function createServer(opts = {}) {
+  const cfg = { quickWait: 20, fullWait: 4, endWait: 9, ...opts };
+  const rooms = new Map();
+
+  const server = http.createServer((req, res) => {
+    const url = req.url.split('?')[0];
+    if (url === '/health') {
+      res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+      return res.end(JSON.stringify({ game: 'last-tide', ok: true, rooms: rooms.size, players: wss.clients.size }));
+    }
+    const f = Object.hasOwn(FILES, url) && FILES[url];
+    if (!f || (req.method !== 'GET' && req.method !== 'HEAD')) { res.writeHead(404); return res.end('Not found'); }
+    fs.readFile(path.join(PUB, f), (err, data) => {
+      if (err) { res.writeHead(500); return res.end(); }
+      res.writeHead(200, { 'content-type': TYPES[path.extname(f)], 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' });
+      res.end(req.method === 'HEAD' ? undefined : data);
+    });
+  });
+  const wss = new WebSocketServer({ server, maxPayload: 1024 });
+
+  const send = (c, o) => { if (c.ws.readyState === 1) c.ws.send(typeof o === 'string' ? o : JSON.stringify(o)); };
+
+  class Room {
+    constructor(code, pub) { this.code = code; this.pub = pub; this.clients = []; this.phase = 'lobby'; this.wait = pub ? cfg.quickWait : -1; this.timer = null; }
+
+    add(c) {
+      const n = [0, 1].map(t => this.clients.filter(o => o.team === t).length);
+      c.room = this; c.unit = -1; c.team = n[0] <= n[1] ? 0 : 1;
+      this.clients.push(c);
+      this.run();
+      this.announce();
+      if (this.phase !== 'lobby') this.begin(c); // late arrivals watch until the next match
+    }
+    remove(c) {
+      this.clients = this.clients.filter(o => o !== c);
+      // Somebody who leaves mid-fight is replaced by a bot so the crew is not a body short.
+      const u = this.match?.units[c.unit];
+      if (u) { u.bot = true; u.input = Sim.idle(); }
+      c.room = null; c.unit = -1;
+      if (!this.clients.length) { clearInterval(this.timer); this.timer = null; rooms.delete(this.code); } else this.announce();
+    }
+    announce() {
+      for (const c of this.clients) send(c, {
+        t: 'room', code: this.code, pub: this.pub, phase: this.phase, wait: Math.ceil(this.wait),
+        members: this.clients.map((o, i) => ({ name: o.name, cls: o.cls, team: o.team, host: i === 0, you: o === c })),
+      });
+    }
+    run() {
+      if (this.timer) return;
+      let last = performance.now(), acc = 0;
+      this.timer = setInterval(() => {
+        const now = performance.now();
+        acc = Math.min(acc + (now - last) / 1000, 0.25); last = now;
+        while (acc >= Sim.DT) { acc -= Sim.DT; this.tick(); }
+      }, 1000 / 60);
+    }
+    tick() {
+      if (this.phase === 'lobby') {
+        if (this.wait < 0) return;
+        if (this.pub && this.clients.length === 8) this.wait = Math.min(this.wait, cfg.fullWait);
+        const was = Math.ceil(this.wait); this.wait -= Sim.DT;
+        if (this.wait <= 0) return this.start();
+        if (Math.ceil(this.wait) !== was) this.announce();
+        return;
+      }
+      const m = this.match;
+      for (const c of this.clients) {
+        const u = m.units[c.unit];
+        if (!u || !c.queue.length) continue;
+        // Fell behind: merge the backlog but keep every button press.
+        let b = 0;
+        while (c.queue.length > 4) b |= c.queue.shift().b;
+        const next = c.queue.shift(); c.ack = next.s; next.b |= b; u.input = next;
+      }
+      m.step();
+      this.n = (this.n || 0) + 1;
+      if (this.n % 2 === 0) {
+        const body = JSON.stringify(m.snapshot()).slice(1);
+        for (const c of this.clients) if (c.ws.bufferedAmount < 65536) send(c, `{"t":"s","ack":${c.ack},${body}`);
+      }
+      if (m.over && this.phase === 'play') {
+        this.phase = 'over'; this.endT = cfg.endWait;
+        for (const c of this.clients) send(c, { t: 'end', winner: m.winner, stats: m.stats() });
+      }
+      if (this.phase === 'over' && (this.endT -= Sim.DT) <= 0) {
+        this.phase = 'lobby'; this.match = null; this.wait = this.pub ? Math.min(12, cfg.quickWait) : -1;
+        for (const c of this.clients) c.unit = -1;
+        this.announce();
+      }
+    }
+    start() {
+      const people = this.clients.slice(0, 8);
+      const roster = Sim.fillRoster(people.map(c => ({ name: c.name, cls: c.cls, team: c.team })));
+      this.match = new Sim.Match(roster);
+      this.phase = 'play'; this.wait = 0;
+      this.clients.forEach((c, i) => { c.unit = i < people.length ? i : -1; c.queue = []; c.ack = 0; this.begin(c); });
+      this.announce();
+    }
+    begin(c) { send(c, { t: 'begin', you: c.unit, roster: this.match.roster() }); }
+  }
+
+  function newRoom(pub) {
+    if (rooms.size >= MAX_ROOMS) return null;
+    let code;
+    do code = Array.from({ length: 4 }, () => LETTERS[crypto.randomInt(LETTERS.length)]).join(''); while (rooms.has(code));
+    const r = new Room(code, pub); rooms.set(code, r); return r;
+  }
+
+  const cleanName = n => (typeof n === 'string' ? n.replace(/[^\p{L}\p{N} _.'-]/gu, '').trim().slice(0, 14) : '') || 'Castaway';
+  const cleanCls = c => (Sim.CLASS_IDS.includes(c) ? c : 'mill');
+
+  function handle(c, m) {
+    const r = c.room;
+    if (m.t === 'i') {
+      if (r?.phase !== 'play' || c.unit < 0) return;
+      c.queue.push({ ...Sim.cleanInput(m), s: Number.isSafeInteger(m.s) ? m.s : 0 });
+      if (c.queue.length > 30) c.queue.shift();
+      return;
+    }
+    if (m.t === 'join') {
+      if (r) r.remove(c);
+      c.name = cleanName(m.name); c.cls = cleanCls(m.cls);
+      let room;
+      if (m.mode === 'code') {
+        room = rooms.get(String(m.code || '').toUpperCase());
+        if (!room) return send(c, { t: 'err', m: 'No room has that code.' });
+        if (room.clients.length >= 8) return send(c, { t: 'err', m: 'That room is full.' });
+      } else if (m.mode === 'create') room = newRoom(false);
+      else room = [...rooms.values()].find(o => o.pub && o.phase === 'lobby' && o.clients.length < 8) || newRoom(true);
+      if (!room) return send(c, { t: 'err', m: 'The server is full. Try again in a minute.' });
+      return room.add(c);
+    }
+    if (!r) return;
+    if (m.t === 'leave') { r.remove(c); return; }
+    if (r.phase !== 'lobby') return;
+    if (m.t === 'cls') { c.cls = cleanCls(m.cls); r.announce(); }
+    if (m.t === 'team' && r.clients.filter(o => o.team !== c.team).length < 4) { c.team = 1 - c.team; r.announce(); }
+    if (m.t === 'start' && !r.pub && r.clients[0] === c) r.start();
+  }
+
+  wss.on('connection', ws => {
+    if (wss.clients.size > MAX_CLIENTS) return ws.close(1013, 'full');
+    const c = { ws, room: null, unit: -1, team: 0, queue: [], ack: 0, name: '', cls: 'mill', budget: 120, at: Date.now() };
+    ws.alive = true;
+    ws.on('pong', () => { ws.alive = true; });
+    ws.on('error', () => {});
+    ws.on('close', () => c.room?.remove(c));
+    ws.on('message', (data, bin) => {
+      const now = Date.now();
+      c.budget = Math.min(120, c.budget + (now - c.at) * 0.06); c.at = now; // about 60 messages a second
+      if (--c.budget < 0) { if (c.budget < -300) ws.close(1008, 'flood'); return; }
+      if (bin) return;
+      let m; try { m = JSON.parse(data); } catch { return; }
+      if (m && typeof m === 'object') handle(c, m);
+    });
+  });
+  const beat = setInterval(() => { for (const ws of wss.clients) { if (!ws.alive) { ws.terminate(); continue; } ws.alive = false; ws.ping(); } }, 15000);
+  server.on('close', () => { clearInterval(beat); for (const r of rooms.values()) clearInterval(r.timer); });
+  server.rooms = rooms; server.wss = wss;
+  return server;
+}
+
+module.exports = { createServer };
+if (require.main === module) {
+  const port = +process.env.PORT || 3000;
+  createServer().listen(port, () => console.log(`Last Tide is up on http://localhost:${port}`));
+}

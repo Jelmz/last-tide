@@ -1,0 +1,14 @@
+{
+  "name": "last-tide",
+  "version": "1.0.0",
+  "description": "Isometric online 4v4 one-life arena game",
+  "private": true,
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/game.test.js",
+    "balance": "node test/balance.js"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": { "ws": "8.23.4" }
+}
