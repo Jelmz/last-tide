@@ -45,7 +45,25 @@ function createServer(opts = {}) {
       this.clients.push(c);
       this.run();
       this.announce();
-      if (this.phase !== 'lobby') this.begin(c); // late arrivals watch until the next match
+      if (this.phase === 'lobby') return;
+      const u = this.phase === 'play' ? this.seatFor(c) : null, was = u?.name;
+      if (u) this.takeOver(c, u);
+      this.begin(c, was); // nobody left to take over: watch until the next match
+    }
+    // The living bot a late arrival would play, or null. Their own abandoned fighter first, then the crew
+    // with fewer people, then the class they picked, then the healthiest.
+    seatFor(c) {
+      const units = this.match.units, mine = units[this.seats.get(c.id)];
+      if (mine && !mine.alive) return null; // one life each, even if you leave and come back
+      if (mine?.bot) return mine;
+      const people = [0, 1].map(t => units.filter(u => u.team === t && !u.bot).length);
+      const score = u => -people[u.team] * 100 + (u.cls === c.cls ? 10 : 0) + u.hp / u.max;
+      return units.filter(u => u.bot && u.alive).sort((a, b) => score(b) - score(a))[0] || null;
+    }
+    takeOver(c, u) {
+      Object.assign(u, { name: c.name, bot: false, input: Sim.idle(), n: 0, press: null, held: null, dest: null });
+      c.unit = u.i; c.team = u.team; c.queue = []; c.ack = 0; this.seats.set(c.id, u.i);
+      for (const o of this.clients) if (o !== c) send(o, { t: 'roster', roster: this.match.roster(), joined: u.i });
     }
     remove(c) {
       this.clients = this.clients.filter(o => o !== c);
@@ -107,11 +125,11 @@ function createServer(opts = {}) {
       const people = this.clients.slice(0, 8);
       const roster = Sim.fillRoster(people.map(c => ({ name: c.name, cls: c.cls, team: c.team })));
       this.match = new Sim.Match(roster);
-      this.phase = 'play'; this.wait = 0;
+      this.phase = 'play'; this.wait = 0; this.seats = new Map(people.map((c, i) => [c.id, i]));
       this.clients.forEach((c, i) => { c.unit = i < people.length ? i : -1; c.queue = []; c.ack = 0; this.begin(c); });
       this.announce();
     }
-    begin(c) { send(c, { t: 'begin', you: c.unit, roster: this.match.roster() }); }
+    begin(c, was) { send(c, { t: 'begin', you: c.unit, was, roster: this.match.roster() }); }
   }
 
   function newRoom(pub) {
@@ -135,13 +153,18 @@ function createServer(opts = {}) {
     if (m.t === 'join') {
       if (r) r.remove(c);
       c.name = cleanName(m.name); c.cls = cleanCls(m.cls);
+      c.id = typeof m.id === 'string' && /^[\w-]{8,40}$/.test(m.id) ? m.id : crypto.randomUUID();
       let room;
       if (m.mode === 'code') {
         room = rooms.get(String(m.code || '').toUpperCase());
         if (!room) return send(c, { t: 'err', m: 'No room has that code.' });
         if (room.clients.length >= 8) return send(c, { t: 'err', m: 'That room is full.' });
       } else if (m.mode === 'create') room = newRoom(false);
-      else room = [...rooms.values()].find(o => o.pub && o.phase === 'lobby' && o.clients.length < 8) || newRoom(true);
+      else {
+        // A lobby that is filling up, else a match under way with a bot to replace, else a new lobby.
+        const open = [...rooms.values()].filter(o => o.pub && o.clients.length < 8);
+        room = open.find(o => o.phase === 'lobby') || open.find(o => o.phase === 'play' && !o.match.over && o.seatFor(c)) || newRoom(true);
+      }
       if (!room) return send(c, { t: 'err', m: 'The server is full. Try again in a minute.' });
       return room.add(c);
     }

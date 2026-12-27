@@ -2,6 +2,8 @@
   const $ = s => document.querySelector(s), { F, RUN, CAST, CLASSES, CLASS_IDS } = Sim, { TW, TH, TEAM, TAU, iso, uniso } = Art;
   const CREWS = ['Gold crew', 'Rose crew'];
   const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
+  // A random tag for this browser, so the server can tell a late arrival from someone who already died.
+  let myId = store.get('lt-id'); if (!myId) { myId = [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, '0')).join(''); store.set('lt-id', myId); }
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let touch = matchMedia('(pointer: coarse)').matches;
   const setTouch = on => { touch = on; document.body.classList.toggle('touch', on); };
@@ -9,7 +11,7 @@
   // ---- State ----
   let cls = CLASS_IDS.includes(store.get('lt-cls')) ? store.get('lt-cls') : 'mill';
   let screen = 'menu', roster = [], me = -1, snaps = [], fx = [], anim = [], shake = 0, delay = 0.1;
-  let local = null, demo = false, ws = null, seq = 0, pred = null, hist = new Map(), latest = null, online = false, watch = 0, dest = null, shown = null, drawn = [];
+  let local = null, demo = false, ws = null, seq = 0, pred = null, hist = new Map(), latest = null, online = false, watch = 0, dest = null, shown = null, drawn = [], took = null;
   const cam = { x: 0, y: 0, z: 1 };
 
   // ---- Sound: small synthesised blips, only after a click ----
@@ -28,7 +30,7 @@
 
   // ---- Match plumbing ----
   function begin(r, you) {
-    roster = r; me = you; snaps = []; fx = []; hist.clear(); pred = null; latest = null; seq = 0; watch = 0; dest = shown = hold = null; press = 0; running = false;
+    roster = r; me = you; snaps = []; fx = []; hist.clear(); pred = null; latest = null; seq = 0; watch = 0; took = null; dest = shown = hold = null; press = 0; running = false;
     anim = r.map(() => ({ x: 0, y: 0, move: 0, swing: 0, flash: 0 }));
     $('#feed').textContent = ''; $('#result').hidden = true;
     if (!demo) { buildHud(); show('play'); }
@@ -83,6 +85,7 @@
     }, 1400);
     beep(winner === mine ? 330 : 220, winner === mine ? 880 : 90, 0.9, 'triangle', 0.12);
   }
+  function note(msg) { const p = document.createElement('div'); p.textContent = msg; $('#feed').append(p); while ($('#feed').children.length > 5) $('#feed').firstChild.remove(); setTimeout(() => p.remove(), 7000); }
   function event(e, s) {
     const now = performance.now() / 1000, add = o => fx.push({ t0: now, ...o });
     const loud = (x, y) => Math.max(0.15, 1 - Math.hypot(x - cam.wx, y - cam.wy) / 16) || 0.4;
@@ -107,8 +110,7 @@
     else if (e[0] === 'block') add({ k: 'num', x: e[1], y: e[2], v: 'blocked', d: 0.6, col: '#cfe9ff', o: 0 });
     else if (e[0] === 'kill') {
       const [, by, who, x, y] = e; add({ k: 'dead', x, y, team: roster[who].team, d: 1e9 }); add({ k: 'splash', x, y, d: 0.7 }); beep(300, 40, 0.6, 'sawtooth', 0.08);
-      const p = document.createElement('div'); p.textContent = by >= 0 ? `${roster[by].name} took down ${roster[who].name}` : `The tide took ${roster[who].name}`;
-      $('#feed').append(p); while ($('#feed').children.length > 5) $('#feed').firstChild.remove(); setTimeout(() => p.remove(), 7000);
+      note(by >= 0 ? `${roster[by].name} took down ${roster[who].name}` : `The tide took ${roster[who].name}`);
     }
   }
 
@@ -117,12 +119,13 @@
     $('#note').textContent = 'Connecting…';
     if (ws) { ws.onclose = null; ws.close(); }
     ws = new WebSocket(location.origin.replace(/^http/, 'ws'));
-    ws.onopen = () => ws.send(JSON.stringify({ t: 'join', name: myName(), cls, ...msg }));
+    ws.onopen = () => ws.send(JSON.stringify({ t: 'join', id: myId, name: myName(), cls, ...msg }));
     ws.onclose = () => { ws = null; toMenu('Lost the connection to the server.'); };
     ws.onmessage = ev => {
       const m = JSON.parse(ev.data);
       if (m.t === 's') take(m, m.ack);
-      else if (m.t === 'begin') { local = null; demo = false; delay = 0.11; begin(m.roster, m.you); }
+      else if (m.t === 'begin') { local = null; demo = false; delay = 0.11; begin(m.roster, m.you); if (m.was) { took = { text: `You took over ${m.was}, a ${CLASSES[m.roster[m.you].cls].name}`, until: performance.now() + 4000 }; } }
+      else if (m.t === 'roster') { roster = m.roster; roster.forEach((r, i) => { const d = $('#mate' + i); if (d) { d.children[2].textContent = r.name; d.title = `${r.name}, ${CLASSES[r.cls].name}`; } }); note(`${roster[m.joined].name} joined the fight`); }
       else if (m.t === 'end') finish(m.winner, m.stats);
       else if (m.t === 'err') { const s = ws; s.onclose = null; s.close(); ws = null; toMenu(m.m); }
       else if (m.t === 'room') lobby(m);
@@ -403,7 +406,7 @@
     s.u.forEach((u, i) => { const d = $('#mate' + i); if (!d) return; d.classList.toggle('dead', !(u.fl & F.ALIVE)); d.children[1].style.transform = `scaleX(${u.hp / roster[i].max})`; });
     map(s, R);
     const u = s.u[me], alive = u && u.fl & F.ALIVE;
-    text($('#banner'), !s.u.length || !$('#result').hidden ? '' : k < 0 ? `${Math.ceil(-k)}` : k < 1 ? 'Fight' : me < 0 ? 'Watching this one' : !alive ? '' : u.fl & F.WET ? 'Get out of the water' : k > 1 && k < 4 ? `${CREWS[1 - roster[me].team]} is far to the ${roster[me].team ? 'left' : 'right'}` : k > start - 5 && k < start + 2 ? 'The tide is rising' : '');
+    text($('#banner'), !s.u.length || !$('#result').hidden ? '' : took && performance.now() < took.until ? took.text : k < 0 ? `${Math.ceil(-k)}` : k < 1 ? 'Fight' : me < 0 ? 'Watching this one' : !alive ? '' : u.fl & F.WET ? 'Get out of the water' : k > 1 && k < 4 ? `${CREWS[1 - roster[me].team]} is far to the ${roster[me].team ? 'left' : 'right'}` : k > start - 5 && k < start + 2 ? 'The tide is rising' : '');
     const look = s0.lock >= 0 ? s0.lock : hover, tp = $('#target'); tp.hidden = look < 0 || !s.u[look];
     if (!tp.hidden) { tp.classList.toggle('locked', s0.lock >= 0); text(tp.children[0], `${s0.lock >= 0 ? 'Locked: ' : ''}${roster[look].name}, ${CLASSES[roster[look].cls].name}`); tp.children[1].children[0].style.transform = `scaleX(${s.u[look].hp / roster[look].max})`; }
     if (!u) return;

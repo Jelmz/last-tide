@@ -111,9 +111,20 @@ test('private rooms: code, host start, bots fill, leaver becomes a bot', () => w
   const seen = await b.until(m => m.t === 'room'); assert.equal(seen.members[1].name, 'bxb'); assert.equal(seen.members[1].cls, 'mill');
   b.send({ t: 'start' }); b.send('garbage'); b.send('null'); a.send({ t: 'start' });
   const bg = await b.until(m => m.t === 'begin'); assert.equal(bg.roster.length, 8); assert.equal(bg.roster.filter(r => r.bot).length, 6);
-  const late = await client(port); late.send({ t: 'join', mode: 'code', code: room.code, name: 'Late' }); assert.equal((await late.until(m => m.t === 'begin')).you, -1);
+  const late = await client(port); late.send({ t: 'join', mode: 'code', code: room.code, name: 'Late' }); const lb = await late.until(m => m.t === 'begin'); assert.ok(lb.you >= 0 && lb.was && !lb.roster[lb.you].bot); assert.equal(lb.roster[lb.you].name, 'Late'); assert.equal((await a.until(m => m.t === 'roster')).joined, lb.you);
   b.ws.close(); await new Promise(r => setTimeout(r, 150)); assert.ok(s.rooms.get(room.code).match.units[bg.you].bot);
   a.ws.close(); late.ws.close(); await new Promise(r => setTimeout(r, 150)); assert.equal(s.rooms.size, 0, 'empty rooms are cleaned up');
+}));
+test('late arrivals fill all eight places, control their fighter, and cannot buy a second life', () => withServer({ quickWait: .2 }, async (port, s) => {
+  const join = async (o) => { const c = await client(port); c.send({ t: 'join', mode: 'quick', name: 'L', cls: 'kite', ...o }); c.b = await c.until(m => m.t === 'begin'); return c; };
+  const first = await join({ id: 'player-000' }), room = [...s.rooms.values()][0], cs = [first];
+  for (let i = 1; i < 8; i++) cs.push(await join({ id: 'player-00' + i }));
+  assert.equal(s.rooms.size, 1); assert.equal(new Set(cs.map(c => c.b.you)).size, 8); assert.ok(room.match.units.every(u => !u.bot));
+  const l = cs[7], me = l.b.you; room.match.t = 0; const x = room.match.units[me]; l.send({ t: 'i', s: 1, ax: 0, ay: 0, b: S.CAST, n: 1, sk: 0, tg: -1 });
+  const d0 = Math.hypot(x.x, x.y); await new Promise(r => setTimeout(r, 500)); assert.ok(d0 - Math.hypot(x.x, x.y) > 10, 'late player teleported');
+  cs[1].ws.close(); await new Promise(r => setTimeout(r, 100)); const back = await join({ id: 'player-001' }); assert.equal(back.b.you, cs[1].b.you, 'gets the same fighter back');
+  room.match.hurt(room.match.units[me], 1e6, 0); l.ws.close(); cs[2].ws.close(); await new Promise(r => setTimeout(r, 100));
+  const cheat = await client(port); cheat.send({ t: 'join', mode: 'code', code: room.code, id: 'player-007', name: 'X' }); assert.equal((await cheat.until(m => m.t === 'begin')).you, -1, 'dead players only watch');
 }));
 test('unknown code is refused; only listed files are served', () => withServer({}, async port => {
   const c = await client(port); c.send({ t: 'join', mode: 'code', code: 'ZZZZ' }); assert.match((await c.until(m => m.t === 'err')).m, /No room/);

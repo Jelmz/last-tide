@@ -13,7 +13,7 @@ Open http://localhost:3000. Other people on your network can join at your machin
 - **Make a private room** gives you a four-letter code to share. The host starts the match.
 - **Fight bots** runs entirely in your browser.
 
-Bots fill empty places, and take over for anyone who leaves mid-match.
+Bots fill empty places, and take over for anyone who leaves mid-match. Anyone who arrives late takes over a living bot. If you have already died in a match, rejoining it only lets you watch.
 
 ## Controls
 
