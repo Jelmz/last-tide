@@ -26,6 +26,8 @@ function createServer(opts = {}) {
     if (!f || (req.method !== 'GET' && req.method !== 'HEAD')) { res.writeHead(404); return res.end('Not found'); }
     fs.readFile(path.join(PUB, f), (err, data) => {
       if (err) { res.writeHead(500); return res.end(); }
+      // Tell the page a game server is behind it, so the online buttons never depend on a second request.
+      if (f === 'index.html') data = Buffer.from(data.toString().replace('<html lang="en">', '<html lang="en" data-online>'));
       res.writeHead(200, { 'content-type': TYPES[path.extname(f)], 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' });
       res.end(req.method === 'HEAD' ? undefined : data);
     });

@@ -460,17 +460,15 @@
   const muteLabel = () => { $('#mute').textContent = muted ? 'Sound off' : 'Sound on'; $('#mute').setAttribute('aria-pressed', muted); };
   $('#mute').onclick = () => { muted = !muted; store.set('lt-mute', muted ? '1' : '0'); muteLabel(); $('#mute').blur(); }; muteLabel();
 
-  // Online buttons only appear when a game server is really there.
-  for (const e of document.querySelectorAll('.net')) e.hidden = true;
-  fetch('health').then(r => r.json()).then(j => { online = j.game === 'last-tide'; }).catch(() => {}).finally(() => {
-    for (const e of document.querySelectorAll('.net')) e.hidden = !online;
-    if (!online && screen === 'menu') $('#note').textContent = 'This copy is practice only. Online matches need the game server.';
-  });
+  // The game server marks the page it serves. A copy hosted anywhere else is practice only.
+  online = 'online' in document.documentElement.dataset;
+  for (const e of document.querySelectorAll('.net')) e.hidden = !online;
+  const idleNote = online ? '' : 'This copy is practice only. Online matches need the game server.';
 
   // ---- Main loop ----
   let last = performance.now(), frame = 0.016;
   function loop(ms) { frame = Math.min(.1, Math.max(0, (ms - last) / 1000)); last = ms; stepLocal(frame); stepNet(frame); draw(performance.now() / 1000); requestAnimationFrame(loop); }
-  setTouch(touch); toMenu(); portraits(); addEventListener('resize', portraits);
+  setTouch(touch); toMenu(idleNote); portraits(); addEventListener('resize', portraits);
   window.lastTide = { get state() { return { screen, me, pred, latest, roster, online, cam, demo, drawn, hold, slots, W, H }; } };
   requestAnimationFrame(loop);
 }

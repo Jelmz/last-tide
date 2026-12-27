@@ -15,18 +15,18 @@
   <h1>Last Tide</h1>
   <p class="lede">Four against four. One life each. The sea is coming in.</p>
   <div id="classes" role="radiogroup" aria-label="Choose your fighter"></div>
-  <div id="detail"></div>
   <div class="row">
     <label for="name">Name <input id="name" maxlength="14" autocomplete="off" placeholder="Castaway"></label>
     <button id="practice" class="big">Fight bots</button>
     <button id="quick" class="big net">Find a match</button>
   </div>
-  <div class="row net">
+  <div class="row net" id="rooms">
     <button id="create">Make a private room</button>
     <label for="code">Room code <input id="code" maxlength="4" autocomplete="off" size="5"></label>
     <button id="join">Join</button>
   </div>
   <p id="note" role="status"></p>
+  <div id="detail"></div>
 </main>
 
 <section id="lobby" hidden>
