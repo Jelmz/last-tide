@@ -1,6 +1,6 @@
 # Last Tide
 
-An isometric online 4v4 arena game. One life each. The sea closes in after 45 seconds, so every match ends.
+An isometric online 4v4 dueling game on a huge island. One life each. The sea closes in after a minute, so every match ends.
 
 ## Run it
 
@@ -17,17 +17,26 @@ Bots fill empty places, and take over for anyone who leaves mid-match.
 
 ## Controls
 
-WASD or arrows to move, mouse to aim, left click, right click (or Space), Q and E for skills, M for sound.
-On a phone: left stick to move, buttons for skills, attacks aim at the nearest enemy.
+Everything happens at the mouse. Keys only choose which skills your two buttons hold.
+
+- **Left click**: run there. Hold to keep running after the mouse.
+- **Right click**: use your right skill. **Shift + left click**: use your left skill. Hold either to repeat.
+- **Q W E R A S** put a skill on the right button, **1 to 6** on the left. Click a key label under the skill bar to change it.
+- **Teleport** is the first skill (Q or 1) for every fighter. It is free and unlimited, and the main way to get around.
+- **M** toggles sound.
+
+**Name-locking:** press a skill while the mouse is on an enemy and keep holding. Every cast follows that enemy, wherever they or your mouse go, until you let go. While you hold you cannot run, teleport or change skill. The server enforces this.
+
+On a phone: tap or drag to run, hold a skill to lock the nearest enemy, and Teleport takes you toward your last tap.
 
 ## Files
 
-- `public/sim.js`: every rule and number. Shared by the server, the browser and the bots. Class stats are in `CLASSES`, effects in `cast()`.
+- `public/sim.js`: every rule and number. Shared by the server, the browser and the bots. Class stats are in `CLASSES`, effects in `fire()`.
 - `server.js`: web server, lobbies, and the authoritative 30-steps-a-second match loop.
 - `public/client.js`: input, movement prediction, drawing order, HUD, menus.
 - `public/art.js`: all the artwork, drawn in code.
 
-`npm test` checks the rules and the network. `npm run balance` plays 400 bot matches and prints win rates per class.
+`npm test` checks the rules and the network. `npm run balance` plays 200 bot matches and prints win rates per class.
 
 ## Host it
 

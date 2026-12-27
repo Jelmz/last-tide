@@ -18,52 +18,82 @@ const Art = (() => {
     c.strokeStyle = col; c.lineWidth = 2; c.stroke();
   }
 
-  // The dry island, painted once.
-  function ground(R) {
-    const S = 1.5, w = R * Math.SQRT2 * TW + 60, cv = document.createElement('canvas');
-    cv.width = w * 2 * S; cv.height = w * S;
-    const c = cv.getContext('2d'), rnd = seeded(77);
-    c.setTransform(S, 0, 0, S, w * S, w * S / 2);
+  // ---- Ground: painted in square chunks as the camera reaches them, the island is far too big for one image ----
+  const CH = 512, SC = Math.min(1.25, devicePixelRatio || 1), chunks = new Map();
+  const PLAZAS = [[0, 0, 6.5, 1], [Sim.SPAWN, -Sim.SPAWN, 5, 0], [-Sim.SPAWN, Sim.SPAWN, 5, 0], [48, 48, 5, 0], [-48, -48, 5, 0], [74, -4, 4, 0], [-74, 4, 4, 0]];
+  const hash = (x, y, k) => { let h = Math.imul(x + 911, 374761393) ^ Math.imul(y + 577, 668265263) ^ Math.imul(k + 1, 1274126177); h = Math.imul(h ^ (h >>> 13), 1103515245); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+  const SAND = [['#ea9f77', '#eca47c'], ['#f3b184', '#f1ab7d'], ['#dc8b6b', '#e09170']], FLAT = [['#c98d86', '#cc928a'], ['#d29a8f', '#d59e92'], ['#b97c7c', '#bd8180']], DUNE = [['#efbf86', '#f1c38b'], ['#f6cd97', '#f4c890'], ['#e3ad78', '#e6b17c']];
+  // Three kinds of country, so you can tell where you are: open sand, mauve tide flats and pale grassy dunes.
+  const country = (x, y) => { const n = Math.sin(x * .061 + 1.3) + Math.sin(y * .053 - x * .02) + Math.sin((x + y) * .035 + 2); return n > .9 ? 2 : n < -.9 ? 1 : 0; };
+  function chunk(cx, cy) {
+    const cv = document.createElement('canvas'); cv.width = cv.height = CH * SC;
+    const c = cv.getContext('2d'), X = cx * CH, Y = cy * CH, R = Sim.ARENA;
+    c.setTransform(SC, 0, 0, SC, -X * SC, -Y * SC);
     const ring = (r, col) => oval(c, 0, 0, r * Math.SQRT2 * TW, r * Math.SQRT2 * TH, col);
-    ring(R + 0.8, '#b9654f'); ring(R + 0.3, '#e59a74');
-    c.save(); c.beginPath(); c.ellipse(0, 0, R * Math.SQRT2 * TW, R * Math.SQRT2 * TH, 0, 0, TAU); c.clip();
-    for (let x = -R - 1; x <= R; x++) for (let y = -R - 1; y <= R; y++) {
-      const d = Math.hypot(x + .5, y + .5), wave = Math.sin(x * .55 + y * .2) + Math.sin(y * .5 - x * .15), n = rnd();
-      const [sx, sy] = iso(x, y);
-      // Old paving near the middle, rippled sand elsewhere.
-      const paved = d < 6.2 + wave * .5 && n > .12;
-      const cols = paved ? ['#8fa3a0', '#9db0aa', '#86999b'] : wave > .7 ? ['#f3b184', '#f1ab7d'] : wave < -.8 ? ['#dc8b6b', '#e09170'] : ['#ea9f77', '#eca47c'];
-      poly(c, [[sx, sy], [sx + TW, sy + TH], [sx, sy + TH * 2], [sx - TW, sy + TH]], cols[Math.floor(n * 97) % cols.length]);
+    ring(R + .8, '#b9654f'); ring(R + .3, '#e59a74');
+    c.beginPath(); c.ellipse(0, 0, R * Math.SQRT2 * TW, R * Math.SQRT2 * TH, 0, 0, TAU); c.clip();
+    const tiles = [];
+    for (let v = Math.floor(Y / TH) - 5; v <= (Y + CH) / TH + 4; v++) for (let u = Math.floor(X / TW) - 3; u <= (X + CH) / TW + 3; u++) if (!((u + v) & 1)) tiles.push([(u + v) / 2, (v - u) / 2]);
+    for (const [x, y] of tiles) {
+      const n = hash(x, y, 0), [sx, sy] = iso(x, y), k = country(x, y), wave = Math.sin(x * .55 + y * .2) + Math.sin(y * .5 - x * .15);
+      const paved = n > .12 && PLAZAS.some(p => Math.hypot(x + .5 - p[0], y + .5 - p[1]) < p[2] + wave * .5);
+      const cols = paved ? ['#8fa3a0', '#9db0aa', '#86999b'] : (k === 1 ? FLAT : k === 2 ? DUNE : SAND)[wave > .7 ? 1 : wave < -.8 ? 2 : 0];
+      poly(c, [[sx, sy - .5], [sx + TW + .5, sy + TH], [sx, sy + TH * 2 + .5], [sx - TW - .5, sy + TH]], cols[Math.floor(n * 97) % cols.length]);
       if (paved) { c.lineWidth = 1.5; poly(c, [[sx, sy + 1], [sx + TW - 2, sy + TH], [sx, sy + TH * 2 - 1], [sx - TW + 2, sy + TH]], null, '#6c7f82'); }
-      else if (n > .8) { c.beginPath(); c.moveTo(sx - 16, sy + 16); c.quadraticCurveTo(sx - 6, sy + 10, sx + 2, sy + 16); c.quadraticCurveTo(sx + 9, sy + 21, sx + 17, sy + 15); c.strokeStyle = '#c97a5c'; c.lineWidth = 1.5; c.stroke(); }
+      else if (n > .85) { c.beginPath(); c.moveTo(sx - 16, sy + 16); c.quadraticCurveTo(sx - 6, sy + 10, sx + 2, sy + 16); c.quadraticCurveTo(sx + 9, sy + 21, sx + 17, sy + 15); c.strokeStyle = k === 1 ? '#a56a70' : k === 2 ? '#cf9a68' : '#c97a5c'; c.lineWidth = 1.5; c.stroke(); }
     }
-    // Compass set in the paving
-    c.save(); c.scale(1, .5);
-    c.lineWidth = 5; oval(c, 0, 0, 118, 118, null, '#5d7073'); c.lineWidth = 2; oval(c, 0, 0, 104, 104, null, '#5d7073');
-    for (let i = 0; i < 8; i++) { c.rotate(TAU / 8); const l = i % 2 ? 100 : 60; poly(c, [[0, -l], [11, -14], [0, 0]], '#f1ead2'); poly(c, [[0, -l], [-11, -14], [0, 0]], '#3f5b66'); }
-    c.restore();
-    for (let i = 0; i < 150; i++) {
-      const a = rnd() * TAU, d = 7 + rnd() * (R - 8), [x, y] = iso(Math.cos(a) * d, Math.sin(a) * d), k = rnd();
-      if (k < .35) { oval(c, x, y, 5, 3, '#fbe6d2'); line(c, [[x - 3, y], [x + 3, y - 1]], '#c97a5c', 1); }
-      else if (k < .6) { oval(c, x, y + 2, 9, 4, '#a85c49'); oval(c, x, y, 8, 5, '#7d8c90'); }
-      else if (k < .8) for (let j = -2; j < 3; j++) line(c, [[x + j * 2, y], [x + j * 5, y - 9 - rnd() * 7]], '#5c7a4a', 2);
-      else { for (let j = 0; j < 5; j++) { const q = j / 5 * TAU; line(c, [[x, y], [x + Math.cos(q) * 7, y + Math.sin(q) * 4]], '#c43f57', 4); } }
+    for (const [px, py, pr, main] of PLAZAS) {
+      const [x, y] = iso(px, py); if (x < X - 200 || x > X + CH + 200 || y < Y - 120 || y > Y + CH + 120) continue;
+      c.save(); c.translate(x, y); c.scale(1, .5); const q = main ? 1 : .7; c.scale(q, q);
+      c.lineWidth = 5; oval(c, 0, 0, 118, 118, null, '#5d7073'); c.lineWidth = 2; oval(c, 0, 0, 104, 104, null, '#5d7073');
+      for (let i = 0; i < 8; i++) { c.rotate(TAU / 8); const l = i % 2 ? 100 : 60; if (!main && i % 2) continue; poly(c, [[0, -l], [11, -14], [0, 0]], '#f1ead2'); poly(c, [[0, -l], [-11, -14], [0, 0]], '#3f5b66'); }
+      c.restore();
     }
-    c.restore();
-    return { cv, x: -w, y: -w / 2, w: w * 2, h: w };
+    for (const [x0, y0] of tiles) {
+      const n = hash(x0, y0, 1), k = country(x0, y0); if (n > (k === 0 ? .12 : .2) || PLAZAS.some(p => Math.hypot(x0 - p[0], y0 - p[1]) < p[2] + 1)) continue;
+      const [x, y] = iso(x0 + hash(x0, y0, 2), y0 + hash(x0, y0, 3)), q = hash(x0, y0, 4);
+      if (k === 1 && q < .4) { const w = 18 + q * 60; oval(c, x, y, w + 3, w * .45 + 2, '#a56a70'); oval(c, x, y, w, w * .45, '#4a9aa5'); oval(c, x - w * .2, y - w * .1, w * .4, w * .12, '#8fd0d2'); }
+      else if (k === 2 && q < .75 || q < .2) for (let j = -2; j < 3; j++) line(c, [[x + j * 2, y], [x + j * 5, y - 9 - hash(x0, y0, 6 + j) * 9]], k === 2 ? '#8a9a4e' : '#5c7a4a', 2);
+      else if (q < .5) { oval(c, x, y, 5, 3, '#fbe6d2'); line(c, [[x - 3, y], [x + 3, y - 1]], '#c97a5c', 1); }
+      else if (q < .8) { oval(c, x, y + 2, 9, 4, '#a85c49'); oval(c, x, y, 8, 5, '#7d8c90'); }
+      else for (let j = 0; j < 5; j++) { const a = j / 5 * TAU; line(c, [[x, y], [x + Math.cos(a) * 7, y + Math.sin(a) * 4]], '#c43f57', 4); }
+    }
+    return cv;
+  }
+  function ground(c, x0, y0, x1, y1) {
+    const R = Sim.ARENA; oval(c, 0, 0, R * Math.SQRT2 * TW, R * Math.SQRT2 * TH, '#ea9f77');
+    let budget = 5;
+    const get = (a, b) => { const k = a + ',' + b; let v = chunks.get(k); if (v) { chunks.delete(k); chunks.set(k, v); return v; } if (budget-- <= 0) return null; v = chunk(a, b); chunks.set(k, v); if (chunks.size > 70) chunks.delete(chunks.keys().next().value); return v; };
+    const X0 = Math.floor(x0 / CH), X1 = Math.floor(x1 / CH), Y0 = Math.floor(y0 / CH), Y1 = Math.floor(y1 / CH);
+    for (let a = X0; a <= X1; a++) for (let b = Y0; b <= Y1; b++) { const v = get(a, b); if (v) c.drawImage(v, a * CH, b * CH, CH + .5, CH + .5); }
+    // Paint one chunk just out of view each frame, ready for the next teleport.
+    budget = Math.min(budget, 1);
+    for (let a = X0 - 1; a <= X1 + 1 && budget > 0; a++) for (let b = Y0 - 1; b <= Y1 + 1 && budget > 0; b++) if (!chunks.has(a + ',' + b)) get(a, b);
   }
 
-  function rock(c, x, y, r, seed) {
-    const rnd = seeded(seed * 991 + 7), w = r * TW * 1.3, h = 46 + r * 34, n = 7, top = [], bot = [];
+  function rock(c, x, y, r, seed, kind) {
+    const rnd = seeded(seed * 991 + 7), w = r * TW * 1.3;
     oval(c, x + 8, y + 5, w * 1.12, w * .56, '#5b2f3a55');
-    for (let i = 0; i <= n; i++) { const a = Math.PI * i / n; bot.push([x + Math.cos(a) * w, y + Math.sin(a) * w * .5]); top.push([x + Math.cos(a) * w * .7, y - h + Math.sin(a) * w * .33 + rnd() * 9]); }
-    const cols = ['#6b5a72', '#7b6680', '#8d7389', '#a08092', '#b98f97', '#cda09c', '#d8aca1'];
+    if (kind === 2) { // coral tree
+      const col = seed % 4 < 2 ? ['#a93452', '#d9506b'] : ['#b3622b', '#e58a44'];
+      const grow = (bx, by, a, l, d) => { const ex = bx + Math.cos(a) * l, ey = by + Math.sin(a) * l; line(c, [[bx, by], [ex, ey]], col[0], d * 4 + 3); line(c, [[bx - 1, by], [ex - 1, ey]], col[1], d * 4 - 1); if (d > 1) { grow(ex, ey, a - .35 - rnd() * .3, l * .74, d - 1); grow(ex, ey, a + .35 + rnd() * .3, l * .74, d - 1); } else oval(c, ex, ey, 5, 5, '#f7d9c0'); };
+      c.lineCap = 'round'; oval(c, x, y, w * .7, w * .35, '#8d7389'); grow(x, y, -Math.PI / 2, 34, 4); c.lineCap = 'butt';
+      return;
+    }
+    const h = kind === 1 ? 20 + r * 12 : 46 + r * 34, n = 7, top = [], bot = [], k0 = kind === 1 ? .78 : .7;
+    for (let i = 0; i <= n; i++) { const a = Math.PI * i / n; bot.push([x + Math.cos(a) * w, y + Math.sin(a) * w * .5]); top.push([x + Math.cos(a) * w * k0, y - h + Math.sin(a) * w * .33 + rnd() * 9]); }
+    const cols = kind === 1 ? ['#56696f', '#617680', '#6d838b', '#7b9197', '#8a9fa3', '#99adaf', '#a7b9b9'] : ['#6b5a72', '#7b6680', '#8d7389', '#a08092', '#b98f97', '#cda09c', '#d8aca1'];
     for (let i = 0; i < n; i++) poly(c, [bot[i], bot[i + 1], top[i + 1], top[i]], cols[i], cols[i]);
-    for (const k of [.3, .58]) line(c, bot.map((b, i) => [b[0] + (top[i][0] - b[0]) * k, b[1] + (top[i][1] - b[1]) * k]), '#5b4a6455', 3);
-    poly(c, [...top, [x - w * .4, y - h - w * .24], [x + w * .3, y - h - w * .3]], '#efc7ae');
-    oval(c, x - w * .1, y - h - 3, w * .4, w * .15, '#7f9a5e');
+    if (!kind) for (const k of [.3, .58]) line(c, bot.map((b, i) => [b[0] + (top[i][0] - b[0]) * k, b[1] + (top[i][1] - b[1]) * k]), '#5b4a6455', 3);
+    poly(c, [...top, [x - w * .4, y - h - w * .24], [x + w * .3, y - h - w * .3]], kind === 1 ? '#c3d0cb' : '#efc7ae');
+    if (rnd() > .3) oval(c, x - w * .1, y - h - 1, w * .4, w * .15, '#7f9a5e');
     c.lineWidth = 1.5;
     for (let i = 0; i < 6; i++) { const b = bot[1 + Math.floor(rnd() * (n - 1))]; oval(c, b[0], b[1] - 4 - rnd() * 8, 4, 3, '#f1e3d3', '#6b5a72'); }
+  }
+  function puddle(c, x, y, team, age, t) {
+    const k = Math.min(1, age / .15) * Math.min(1, (1.8 - age) * 4), w = Sim.PUDDLE_R * Math.SQRT2 * TW * k, h = w / 2;
+    c.lineWidth = 3; oval(c, x, y, w, h, '#39c6e8bb', TEAM[team]); oval(c, x - w * .15, y - h * .2, w * .6, h * .5, '#a8f1ff99');
+    for (let i = 0; i < 4; i++) { const a = t * 9 + i * 1.7, p = [x + Math.cos(a) * w * .7, y + Math.sin(a) * h * .7]; line(c, [p, [p[0] + Math.sin(t * 31 + i) * 9, p[1] - 9], [p[0] + Math.sin(t * 23 + i) * 7, p[1] - 20]], '#fff', 2); }
   }
   function rib(c, x, y, life, i) {
     const k = Math.min(1, (5 - life) * 6, life * 3), h = 56 * k;
@@ -176,13 +206,24 @@ const Art = (() => {
     fighter(c, cls, 0, 0, { t: 1.1, face: .5, team });
   }
 
+  // The shard wave: one arc of splinters, drawn only where the screen can see it.
+  function wave(c, s, t, view) {
+    const n = Math.max(6, Math.ceil(s.rr * 1.1 / .8)), T = TEAM[s.team]; c.lineWidth = 1.5;
+    for (let i = 0; i <= n; i++) {
+      const a = s.a - .55 + 1.1 * i / n, [x, y] = iso(s.x + Math.cos(a) * s.rr, s.y + Math.sin(a) * s.rr); if (!view(x, y)) continue;
+      const q = Math.atan2(Math.sin(a + Math.PI / 4) * .5, Math.cos(a + Math.PI / 4)), h = 13 + (i * 7 % 5) * 3 + Math.sin(t * 12 + i) * 3;
+      oval(c, x, y, 11, 5, '#5b2f3a44');
+      c.save(); c.translate(x, y - 12); c.rotate(q); poly(c, [[h, 0], [-9, -6], [-5, 0], [-9, 6]], '#fff6df', INK); line(c, [[-10, 0], [-26, 0]], i % 3 ? '#fff6df88' : T, 3); c.restore();
+    }
+  }
   function shot(c, s, t) {
     const [x, y0] = iso(s.x, s.y), y = y0 - 26, a = Math.atan2(Math.sin(s.a + Math.PI / 4), Math.cos(s.a + Math.PI / 4) * 2), T = TEAM[s.team];
     if (s.k !== 'spout') oval(c, x, y0, 9, 4, '#5b2f3a55');
     c.save(); c.translate(x, y); c.lineWidth = 1.5;
     if (s.k === 'dart') { c.rotate(a); poly(c, [[14, 0], [-6, -5], [-12, 0], [-6, 5]], '#d8f9ff', INK); line(c, [[-12, 0], [-26, 0]], T, 3); }
+    else if (s.k === 'stone') { oval(c, 0, 4, 21, 21, '#a7a29a', INK); c.lineWidth = 2; oval(c, 0, 4, 6, 6, '#4b3a34', T); for (let i = 0; i < 6; i++) { const q = t * 11 + i * TAU / 6; line(c, [[Math.cos(q) * 9, 4 + Math.sin(q) * 9], [Math.cos(q + .3) * 18, 4 + Math.sin(q + .3) * 18]], '#6f6a64', 3); } }
     else if (s.k === 'gust') { c.rotate(a); for (const k of [0, 7, 14]) { c.beginPath(); c.arc(-14 - k, 0, 17 - k * .4, -1, 1); c.strokeStyle = k ? '#ffffff99' : T; c.lineWidth = 4 - k * .1; c.stroke(); } }
-    else if (s.k === 'tusk') { c.rotate(a); c.beginPath(); c.moveTo(26, 0); c.quadraticCurveTo(0, -9, -26, -4); c.lineTo(-24, 5); c.quadraticCurveTo(0, 3, 26, 0); c.fillStyle = '#fff6df'; c.fill(); c.strokeStyle = INK; c.stroke(); line(c, [[-24, 0], [-16, 1]], T, 7); }
+    else if (s.k === 'tusk') { c.rotate(a); c.beginPath(); c.moveTo(44, 0); c.quadraticCurveTo(4, -10, -44, -5); c.lineTo(-40, 6); c.quadraticCurveTo(4, 4, 44, 0); c.fillStyle = '#fff6df'; c.fill(); c.strokeStyle = INK; c.stroke(); line(c, [[-38, 0], [-26, 1]], T, 9); line(c, [[-48, 0], [-90, 0]], '#fff6df66', 5); }
     else if (s.k === 'ammo') { oval(c, 0, 0, 17, 17, T + '55'); spiral(c, 0, 0, 12, t * 14, '#e9c98d', '#8a3c64'); }
     else {
       for (let i = 8; i >= 0; i--) { const r = 6 + i * 3.1, w = Math.sin(t * 9 + i * .8) * (3 + i * .4), yy = 24 - i * 9; oval(c, w, yy, r, r * .42, i % 2 ? '#bff0ee99' : '#4db5bfaa'); c.lineWidth = 2; c.beginPath(); c.ellipse(w, yy, r, r * .42, 0, t * 12 + i, t * 12 + i + 3.6); c.strokeStyle = i === 8 ? T : '#ffffffcc'; c.stroke(); }
@@ -191,5 +232,5 @@ const Art = (() => {
     c.restore();
   }
 
-  return { TW, TH, TEAM, TAU, INK, iso, uniso, ground, rock, rib, lamp, fighter, portrait, shot, oval, line, poly };
+  return { TW, TH, TEAM, TAU, INK, iso, uniso, ground, rock, puddle, wave, rib, lamp, fighter, portrait, shot, oval, line, poly };
 })();

@@ -81,10 +81,9 @@ function createServer(opts = {}) {
       for (const c of this.clients) {
         const u = m.units[c.unit];
         if (!u || !c.queue.length) continue;
-        // Fell behind: merge the backlog but keep every button press.
-        let b = 0;
-        while (c.queue.length > 4) b |= c.queue.shift().b;
-        const next = c.queue.shift(); c.ack = next.s; next.b |= b; u.input = next;
+        // Fell behind: catch up, but let every press register on the way.
+        while (c.queue.length > 4) m.setInput(u, c.queue.shift());
+        const next = c.queue.shift(); c.ack = next.s; m.setInput(u, next);
       }
       m.step();
       this.n = (this.n || 0) + 1;

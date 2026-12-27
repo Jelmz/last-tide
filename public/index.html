@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Last Tide</title>
-<meta name="claude:search" content="Last Tide, an isometric 4v4 arena fighting game where everyone has one life. Pick a spinning millwright, a trap-laying lampwright, a wind-calling kitekeeper or a bone-throwing fossilist and fight on an island while the sea closes in. Sunset beach look, keyboard and mouse or touch. An action RPG style team deathmatch, playable against bots.">
+<meta name="claude:search" content="Last Tide, an isometric 4v4 arena fighting game where everyone has one life. Pick a spinning millwright, a trap-laying lampwright, a wind-calling kitekeeper or a bone-throwing fossilist and fight across a huge island while the sea closes in. Click to run, teleport without limit, swap two active skills with hotkeys and lock on to enemies by holding the button. Sunset beach look. An action RPG style dueling game, playable against bots.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Cabin:wght@500;700&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -41,9 +41,10 @@
   <div id="top"><div class="crew" id="crew0"></div><div id="clock"><b></b><span></span></div><div class="crew" id="crew1"></div></div>
   <div id="feed" aria-live="polite"></div>
   <div id="banner" role="status"></div>
-  <div id="bars"><div class="bar hp"><i></i><em></em><span></span></div><div class="bar en"><i></i></div></div>
+  <div id="target" hidden><span></span><div class="bar"><i></i></div></div>
+  <canvas id="map" aria-label="Map"></canvas>
+  <div id="bars"><div class="bar hp"><i></i><em></em><span></span></div></div>
   <div id="skills"></div>
-  <div id="stick" hidden><i></i></div>
   <div id="corner"><button id="mute" aria-pressed="false">Sound on</button><button id="quit">Leave</button></div>
 </div>
 
