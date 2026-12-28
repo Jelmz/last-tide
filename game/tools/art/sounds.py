@@ -42,8 +42,8 @@ t = T(.07); put('select', ring(t, [(700, .5), (1500, .3)], .012) + filt(nz(.07),
 for i in range(3): s = 5.; t = T(s); put(f'thunder_{i}', verb(filt(nz(s), 25, [1400, 260, 120]) * (np.exp(-t / .9) * (1 + .8 * filt(nz(s), .5, 6) * 40).clip(.1, 3)) * np.minimum(1, t / (.02 + .15 * i)), 2., .5, 500), .9)
 t = T(4.5); put('bell', verb(ring(t, [(98, 1.), (196, .7), (233, .6), (294, .5), (392, .45), (523, .3), (784, .2)], 1.3) , 2.2, .45, 1800))
 t = T(3.5); put('win', verb(sum(ring(t, [(f, .5), (f * 2, .25), (f * 3, .12)], .8) * (t > d) * np.minimum(1, np.maximum(0, t - d) * 60) for f, d in ((147, 0), (220, .22), (294, .44), (349, .66))), 2, .5)); put('lose', verb(sum(ring(t, [(f, .5), (f * 2.01, .3), (f * 2.98, .15)], .9) * (t > d) for f, d in ((147, 0), (139, .5), (98, 1.))), 2, .5))
-# loops: rain and sea under wind; the mill blade turning. Faded across their own seam.
+# loops: sea under wind; the mill blade turning. Faded across their own seam.
 def loopy(x, f): n = int(f * SR); a, b = x[:-n], x[-n:]; k = np.linspace(0, 1, n); a[:n] = a[:n] * np.sqrt(k) + b * np.sqrt(1 - k); return a
-s = 26.; t = T(s); sw = .5 + .5 * np.sin(2 * np.pi * t / 8.7 + 1.5 * np.sin(t * .31)); put('ambience', loopy(filt(nz(s), 1500, 9000) * .22 + filt(nz(s), 90, 420) * (.3 + .9 * sw ** 2) + filt(nz(s), [300, 420, 280, 500, 300], [420, 640, 400, 720, 420]) * .5 * (.4 + .6 * np.sin(t * .53) ** 2), 2.5), .5, 3, True)
+s = 26.; t = T(s); sw = .5 + .5 * np.sin(2 * np.pi * t / 8.7 + 1.5 * np.sin(t * .31)); put('ambience', loopy(filt(nz(s), 90, 420) * (.3 + .9 * sw ** 2) + filt(nz(s), [300, 420, 280, 500, 300], [420, 640, 400, 720, 420]) * .5 * (.4 + .6 * np.sin(t * .53) ** 2), 2.5), .37, 3, True)
 s = 1.145 * 2; t = T(s); f = 22 / (2 * np.pi); put('whirl', filt(nz(s), 180, 1400) * (.2 + .8 * np.maximum(0, np.sin(2 * np.pi * f * t)) ** 3) * 1. + filt(nz(s), 1500, 6000) * np.maximum(0, np.sin(2 * np.pi * f * t)) ** 6 * .5, .6, 4, True)
 print(len(os.listdir(OUT)), 'sounds')

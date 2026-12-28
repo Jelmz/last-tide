@@ -106,8 +106,9 @@ function createServer(opts = {}) {
       }
       m.step();
       // Everyone gets the same picture, plus their own fighter's full state so their game can run ahead of us.
-      const body = JSON.stringify(m.snapshot()).slice(1), short = (k, v) => (typeof v === 'number' ? Math.round(v * 1e4) / 1e4 : v);
-      for (const c of this.clients) if (c.ws.bufferedAmount < 65536) { const u = m.units[c.unit]; send(c, `{"t":"s","ack":${c.ack},${u?.alive ? `"me":${JSON.stringify(m.own(u), short)},` : ''}${body}`); }
+      // That part is never rounded: a timer off by a hair makes their next cast show a step late, or not at all.
+      const body = JSON.stringify(m.snapshot()).slice(1);
+      for (const c of this.clients) if (c.ws.bufferedAmount < 65536) { const u = m.units[c.unit]; send(c, `{"t":"s","ack":${c.ack},${u?.alive ? `"me":${JSON.stringify(m.own(u))},` : ''}${body}`); }
       if (m.over && this.phase === 'play') {
         this.phase = 'over'; if (m.winner >= 0) this.wins[m.winner]++;
         // Without bots a crew can empty out. The other one has won.

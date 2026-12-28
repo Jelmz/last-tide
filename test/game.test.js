@@ -97,8 +97,20 @@ test('casting speed: every class keeps its own count of 25ths of a second, for e
   for (const cls of S.CLASS_IDS) S.CLASSES[cls].skills.forEach((s, sk) => {
     if (s.move || s.swing || s.cd) return; // the spin and vault are not casts, the slice is a slow swing, the leviathan has a wait
     const m = duel(cls, 'mill', 60), u = m.units[0], n = N++; let c = 0; run(m, 36, () => { m.t = 1; u.hp = u.max; m.setInput(u, { ax: u.x > 0 ? -6 : 6, ay: 0, b: S.CAST, n, sk, tg: -1 }); c += m.events.filter(e => e[0] === 'cast').length; m.events = []; });
-    assert.ok(Math.abs(36 / c * 25 - (own[s.id] || want[cls])) < .2, `${cls} ${s.id}: ${36 / c * 25} frames`);
+    assert.ok(Math.abs(36 / c * 25 - (s.id === 'tele' ? Math.floor(want[cls] * 30 / 25) * 25 / 30 : own[s.id] || want[cls])) < .2, `${cls} ${s.id}: ${36 / c * 25} frames`);
   });
+});
+test('teleports in a row keep a perfectly even beat, on the server and on the screen of somebody far away from it', () => {
+  for (const cls of S.CLASS_IDS) for (const lag of [1, 3, 5, 8]) {
+    const sv = duel(cls, 'sea', 90), g = duel(cls, 'sea', 90), real = [], seen = [], up = [], back = []; g.ghost = true; let log = [];
+    for (let i = 0; i < 400; i++) {
+      while (back[0]?.at <= i) { const { s, ack } = back.shift(), { x, y } = g.units[0]; log = log.filter(q => q.s > ack); g.adopt(s, 0); for (const q of log) g.foresee(0, q); assert.ok(Math.hypot(g.units[0].x - x, g.units[0].y - y) < .1, 'never thrown back'); }
+      const q = { s: i, ax: Math.floor(i / 7) % 2 ? -6 : 6, ay: 0, b: S.CAST, n: 1, sk: 0, tg: -1 }; log.push(q); up.push(q); if (g.foresee(0, q).some(e => e[0] === 'tele')) seen.push(i);
+      if (i < lag) continue;
+      const p = up.shift(); sv.setInput(sv.units[0], p); sv.step(); const s = sv.snapshot(); if (s.ev.some(e => e[0] === 'tele')) real.push(p.s); s.me = JSON.parse(JSON.stringify(sv.own(sv.units[0]))); back.push({ at: i + lag, s, ack: p.s });
+    }
+    const beat = Math.floor(S.CLASSES[cls].cast / S.DT); for (const a of [real, seen]) { assert.ok(a.length > 20); for (let k = 1; k < a.length; k++) assert.equal(a[k] - a[k - 1], beat, `${cls}, lag ${lag}, jump ${k + 1}`); }
+  }
 });
 test('all casts share one clock, so a teleport and a spell cannot be squeezed into one', () => {
   const m = duel('fossil', 'mill', 30), u = m.units[0], at = [], n = N++; let i = 0; run(m, 1.5, () => { m.setInput(u, { ax: 5, ay: 0, b: S.CAST, n, sk: i++ % 2 ? 1 : 0, tg: -1 }); if (m.events.some(e => e[0] === 'cast')) at.push(i * S.DT); m.events = []; });

@@ -2,8 +2,9 @@
 // No network and no timers in here.
 module.exports = (function () {
   const DT = 1 / 30;
+  const EPS = 1e-3;           // timers this close to done are done: never let rounding cost somebody a whole step
   const ARENA = 105;          // island radius in tiles
-  const PROTO = 9;            // raised whenever game and server must be updated together
+  const PROTO = 10;            // raised whenever game and server must be updated together
   const WIN_AT = 5;           // rounds a crew needs to take the match
   const SPIN_DMG = 120, SPIN_EVERY = 0.16; // the spin cuts everyone in reach once per turn of the blade, 6.25 times a second, always for the same
   const WHIRL = 10;           // tiles a second at full spin; the nearer the mouse, the slower and tighter you turn
@@ -12,7 +13,7 @@ module.exports = (function () {
   // Hit recovery: how long a hit keeps its victim from starting a skill, by what hit them. Core skills hold longest, and
   // a hit of STAGGER or more also knocks a spell out of their hands. Running is slowed meanwhile. Teleport always works,
   // it just takes REC_TELE longer to get going. Below zero: never, not even on a swirling target.
-  const REC = { whirl: 0.42, slice: 0.7, tusk: 0.5, spout: 0.45, zap: 0.2, ammo: 0.3, wave: -1, storm: 0.06, bomb: 0.5, geyser: 0.4 }, REC_TELE = 0.12, STAGGER = 0.3;
+  const REC = { whirl: 0.42, slice: 0.7, tusk: 0.5, spout: 0.45, zap: 0.15, ammo: 0.3, wave: -1, storm: 0.06, bomb: 0.5, geyser: 0.4 }, REC_TELE = 0.12, STAGGER = 0.3;
   // Swirling, from a live puddle: every hit holds its victim much longer, and even a scratch holds them a little.
   const SWIRL = 4, SWIRL_K = 1.7, SWIRL_MIN = 0.2;
   const UNIT_R = 0.45;        // a character is 0.9 tiles across
@@ -268,7 +269,9 @@ module.exports = (function () {
       const act = { sk: p.sk, tg: u.lock, ax: p.ax, ay: p.ay, t: 0 };
       // A lock is good for one jump each time Teleport is chosen. After that it goes where the mouse is.
       if (s.id === 'tele') { if (!u.jump || u.lock < 0) act.tg = this.target(u, u.input.tg); if (u.rec > 0) act.t = -REC_TELE; }
-      if (!s.move) u.atk = Math.min(0, u.atk) + s.cast - act.t;
+      // Teleport always takes the same whole number of steps, so jumps in a row keep a perfectly even beat.
+      if (s.id === 'tele') u.atk = Math.floor(s.cast / DT + 1e-6) * DT - act.t;
+      else if (!s.move) u.atk = Math.min(0, u.atk) + s.cast - act.t;
       if (s.swing) u.swung = s.swing;
       if (s.id === 'whirl') { act.tg = -1; u.stun = u.rec = 0; } // the spin breaks out of stuns and hit recovery
       this.turn(u, this.aimOf(u, act));
@@ -316,7 +319,7 @@ module.exports = (function () {
         case 'spout': this.shot(u, 'spout', ang, 12, 1.05, 200, 1.9, { pierce: true, rehit: 0.5, base: ang, ph: this.rand() * 6.28 }); break;
         case 'storm': u.storm = STORM_TIME; break;
         case 'levi': this.summon(u); break;
-        case 'tusk': this.shot(u, 'tusk', ang, 32, 0.4, 270, 0.9, { pierce: true }); break;
+        case 'tusk': this.shot(u, 'tusk', ang, 32, 0.4, 350, 0.9, { pierce: true }); break;
         // One growing arc rather than many shots: no gaps however far it goes. 56 tiles is two screens.
         case 'wave': this.shots.push({ id: this.nextId++, k: 'wave', x: u.x, y: u.y, a: ang, sp: 16, rr: 0.8, half: 0.55, dmg: 30, life: 3.45, by: u.i, team: u.team, hit: new Map() }); break;
         case 'ammo': this.shot(u, 'ammo', ang, 7.5, 0.5, 125, 13.5, { homing: true, tg: act.tg }); break; // about 100 tiles
@@ -415,11 +418,11 @@ module.exports = (function () {
       if (!u.act && want) {
         const s = skills[want.sk];
         if (u.cd[want.sk] > 0) u.press = null;
-        else if ((s.move || u.atk <= 1e-6) && (s.id === 'tele' || s.id === 'whirl' || u.rec <= 0) && !(s.swing && u.swung > 0)) this.start(u, want);
+        else if ((s.move || u.atk <= EPS) && (s.id === 'tele' || s.id === 'whirl' || u.rec <= 0) && !(s.swing && u.swung > 0)) this.start(u, want);
       }
       if (u.act) {
         const a = u.act, s = skills[a.sk]; a.t += DT;
-        if (a.t >= s.at - 1e-6) { u.act = null; this.fire(u, a); }
+        if (a.t >= s.at - EPS) { u.act = null; this.fire(u, a); }
         return; // rooted only during the wind-up
       }
       if (u.dest && !(held && u.stun <= 0)) {

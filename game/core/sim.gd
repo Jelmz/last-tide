@@ -4,6 +4,7 @@ extends RefCounted
 # tools/parity checks both against each other. Change a rule there first, then here.
 
 const DT := 1.0 / 30.0
+const EPS := 1e-3
 const RUN := 1
 const CAST := 2
 const ALIVE := 1
@@ -317,7 +318,8 @@ func start(u: Unit, p: Dictionary) -> void:
 	if s.id == "tele":
 		if not u.jump or u.lock < 0: a.tg = target(u, u.input.tg)
 		if u.rec > 0: a.t = -REC_TELE
-	if not s.move: u.atk = min(0.0, u.atk) + s.cast - a.t
+	if s.id == "tele": u.atk = floorf(s.cast / DT + 1e-6) * DT - a.t
+	elif not s.move: u.atk = min(0.0, u.atk) + s.cast - a.t
 	if s.swing > 0: u.swung = s.swing
 	if s.id == "whirl": a.tg = -1; u.stun = 0.0; u.rec = 0.0
 	turn(u, aim_of(u, a))
@@ -371,7 +373,7 @@ func fire(u: Unit, a: Dictionary) -> void:
 		"spout": shot(u, "spout", ang, 12, 1.05, 200, 1.9, {"pierce": true, "rehit": 0.5, "base": ang, "ph": rand.call() * 6.28})
 		"storm": u.storm = STORM_TIME
 		"levi": summon(u)
-		"tusk": shot(u, "tusk", ang, 32, 0.4, 270, 0.9, {"pierce": true})
+		"tusk": shot(u, "tusk", ang, 32, 0.4, 350, 0.9, {"pierce": true})
 		"wave":
 			shot(u, "wave", ang, 16, 0, 30, 3.45, {"x": u.x, "y": u.y, "rr": 0.8, "half": 0.55})
 		"ammo": shot(u, "ammo", ang, 7.5, 0.5, 125, 13.5, {"homing": true, "tg": a.tg})
@@ -490,11 +492,11 @@ func step_unit(u: Unit) -> void:
 	if u.act == null and want != null:
 		var s: Dictionary = u.skills[want.sk]
 		if u.cd[want.sk] > 0: u.press = null
-		elif (s.move or u.atk <= 1e-6) and (s.id == "tele" or s.id == "whirl" or u.rec <= 0) and not (s.swing > 0 and u.swung > 0): start(u, want)
+		elif (s.move or u.atk <= EPS) and (s.id == "tele" or s.id == "whirl" or u.rec <= 0) and not (s.swing > 0 and u.swung > 0): start(u, want)
 	if u.act != null:
 		var a: Dictionary = u.act
 		a.t += DT
-		if a.t >= u.skills[a.sk].at - 1e-6: u.act = null; fire(u, a)
+		if a.t >= u.skills[a.sk].at - EPS: u.act = null; fire(u, a)
 		return
 	if u.dest != null and not (held and u.stun <= 0):
 		if hyp(u.dest.x - u.x, u.dest.y - u.y) > 0.1: u.face = atan2(u.dest.y - u.y, u.dest.x - u.x)

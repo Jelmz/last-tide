@@ -44,7 +44,7 @@ Everything happens at the mouse. Keys only choose which skills your two buttons 
 - **Teleport** is the first skill (Q or 1) for every fighter. It is free and unlimited, and the main way to get around.
 - **M** toggles sound.
 
-**Casting speed:** each fighter has one casting speed, counted in frames of a classic 25-frames-a-second game: Millwright and Floodmancer 12 (0.48s), Sea Channeler and Lampwright 13 (0.52s). Teleport and spells share that clock, so one cannot start until the last has finished. Storm lamps are the exception: they go down in 6 frames (0.24s). Mill turn and Vault are movement, and chain straight out of anything; Mill slice is one slow swing of 25 frames. The numbers are `frames` in `sim.js`.
+**Casting speed:** each fighter has one casting speed, counted in frames of a classic 25-frames-a-second game: Millwright and Floodmancer 12 (0.48s), Sea Channeler and Lampwright 13 (0.52s). Teleport rounds that down to whole game steps, so jumps in a row are always evenly spaced (14 steps of a thirtieth of a second, or 15 for the slower two). Teleport and spells share that clock, so one cannot start until the last has finished. Storm lamps are the exception: they go down in 6 frames (0.24s). Mill turn and Vault are movement, and chain straight out of anything; Mill slice is one slow swing of 25 frames. The numbers are `frames` in `sim.js`.
 
 **Name-locking:** press a skill while the mouse is on an enemy and keep holding. Every cast follows that enemy, wherever they or your mouse go, until you let go. Swap skills with the hotkeys while holding and the lock stays. Teleport uses the lock for one jump each time you swap to it; after that it goes where your mouse is, so keep the mouse on someone to chase them.
 
