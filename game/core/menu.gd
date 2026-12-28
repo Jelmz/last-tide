@@ -62,7 +62,7 @@ func _menu() -> void:
 	var title := Kit.label("Last Tide", 132, Kit.BONE, true); title.add_theme_color_override("font_shadow_color", Color("d8385c")); title.add_theme_constant_override("shadow_offset_y", 6); title.add_theme_constant_override("shadow_offset_x", 5); title.add_theme_color_override("font_outline_color", Color("140c2c")); title.add_theme_constant_override("outline_size", 16)
 	var left := Kit.col([title, Kit.para("Four against four. One life each. The sea takes the rest.", 22), gap, Kit.label("Your name", 16, Kit.DIM), name_box,
 		Kit.button("Find a match", main.connect_to.bind({"mode": "quick"}), true), Kit.button("Make a private room", main.connect_to.bind({"mode": "create"})), Kit.row([Kit.grow(code), Kit.button("Join", join)]),
-		Kit.button("Practice room", main.start_room), Kit.button("Settings", settings), Kit.button("Exit game", main.quit), note_l], 12)
+		Kit.button("Practice room", main.start_room), Kit.button("Leaderboard", leaderboard), Kit.button("Settings", settings), Kit.button("Exit game", main.quit), note_l], 12)
 	left.custom_minimum_size.x = 400
 	var mid := Control.new(); mid.size_flags_horizontal = SIZE_EXPAND_FILL; mid.mouse_filter = MOUSE_FILTER_IGNORE
 	pick_box = Kit.col([], 10); pick_box.custom_minimum_size.x = 500; pick_box.alignment = BoxContainer.ALIGNMENT_END
@@ -160,6 +160,7 @@ func _overlay(content: Control, back: Callable) -> void:
 	over = ColorRect.new(); over.color = Color(0.04, 0.025, 0.12, 0.68); Kit.fill(over); over.set_meta("back", back)
 	var c := CenterContainer.new(); Kit.fill(c); over.add_child(c)
 	var p := PanelContainer.new(); p.add_child(content); c.add_child(p); add_child(over)
+	over.modulate.a = 0.0; over.create_tween().tween_property(over, "modulate:a", 1.0, 0.12)
 func pause() -> void:
 	main.paused = true; main.drop()
 	var b := Kit.col([Kit.label("Last Tide", 54, Kit.BONE, true)], 12); b.custom_minimum_size.x = 340
@@ -170,6 +171,67 @@ func pause() -> void:
 		for c in main.Sim.CLASS_IDS: g.add_child(Kit.grow(Kit.button(main.Sim.CLASSES[c].name, func(): Prefs.d.cls = c; Prefs.save(); main.start_room())))
 	b.add_child(Kit.button("Settings", settings)); b.add_child(Kit.button("Leave to main menu", main.to_menu)); b.add_child(Kit.button("Exit game", main.quit))
 	_overlay(b, clear_over); res.grab_focus()
+
+# ---- Leaderboard ----
+const PLACE := [Color("ffc264"), Color("cfd8f2"), Color("e08a5c")] # gold, silver, bronze
+static func commas(n: int) -> String:
+	var t := str(n); var i := t.length() - 3
+	while i > 0: t = t.insert(i, ","); i -= 3
+	return t
+func leaderboard() -> void:
+	var list := Kit.col([], 7); list.name = "Board"; list.custom_minimum_size = Vector2(880, 560)
+	var foot := Kit.col([], 7)
+	var again := Kit.button("Refresh", func(): _fetch_board(list, foot))
+	_overlay(Kit.col([Kit.label("Leaderboard", 64, Kit.BONE, true), Kit.para("Lifetime kills in online matches. Practice does not count.", 19, Kit.DIM), list, foot,
+		Kit.row([Kit.button("Back", clear_over, true), again])], 10), clear_over)
+	_fetch_board(list, foot)
+func _say(list: Control, title: String, text: String) -> void:
+	for c in list.get_children(): c.queue_free()
+	var v := Kit.col([Kit.label(title, 40, Kit.BONE, true), Kit.para(text, 19, Kit.DIM)], 4); v.alignment = BoxContainer.ALIGNMENT_CENTER; v.size_flags_vertical = SIZE_EXPAND_FILL
+	for l in v.get_children(): l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	list.add_child(v)
+func _fetch_board(list: Control, foot: Control) -> void:
+	for c in foot.get_children(): c.queue_free()
+	_say(list, "Reading the log", "A sleeping server can take up to a minute to wake.")
+	var h := HTTPRequest.new(); h.timeout = 75; list.add_child(h)
+	h.request_completed.connect(func(res, code, _h, body):
+		var m = JSON.parse_string(body.get_string_from_utf8()) if res == 0 and code == 200 else null
+		if m is Dictionary and m.get("top") is Array: show_board(m, list, foot)
+		else: _say(list, "No word from the sea", "The game server did not answer. Press Refresh to try again."))
+	if h.request(Prefs.d.server.strip_edges().trim_suffix("/") + "/top?me=" + ("last-tide:" + str(Prefs.d.id)).sha256_text()) != OK: _say(list, "No word from the sea", "The server address in Settings does not work.")
+func show_board(m: Dictionary, list: Control, foot: Control) -> void:
+	if not m.get("ready", true): _say(list, "Reading the log", "The scores are still being fetched. Press Refresh in a moment."); return
+	if m.top.is_empty(): _say(list, "No blood drawn yet", "Finish a round online and yours will be the first name here."); return
+	for c in list.get_children(): c.queue_free()
+	var best := maxf(1.0, m.top[0].kills)
+	list.add_child(_board_head())
+	var scroll := ScrollContainer.new(); scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; scroll.size_flags_vertical = SIZE_EXPAND_FILL
+	var rows := Kit.grow(Kit.col([], 7)); var pad := Kit.grow(MarginContainer.new()); pad.add_theme_constant_override("margin_right", 16); pad.add_theme_constant_override("margin_left", 8); pad.add_child(rows); scroll.add_child(pad); list.add_child(scroll)
+	var here := false
+	for q in m.top:
+		var r := _board_row(q, best); rows.add_child(r); here = here or q.you
+		if q.rank <= 10: r.modulate.a = 0.0; var tw := r.create_tween(); tw.tween_interval(0.035 * q.rank); tw.tween_property(r, "modulate:a", 1.0, 0.18)
+	if m.get("me") is Dictionary: # always in sight, however far down
+		if not here: var f := Kit.grow(MarginContainer.new()); f.add_theme_constant_override("margin_right", 24); f.add_theme_constant_override("margin_left", 8); f.add_child(_board_row(m.me, best)); foot.add_child(f)
+	else: foot.add_child(Kit.label("You are not on it yet. Finish a round online to join.", 18, Kit.BRASS))
+func _cell(text: String, wide: float, size: int, c: Color, title := false, right := true) -> Label:
+	var l := Kit.label(text, size, c, title); l.custom_minimum_size.x = wide; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if right else HORIZONTAL_ALIGNMENT_LEFT; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; return l
+func _board_head() -> Control:
+	var h := Kit.row([_cell("", 62, 16, Kit.DIM), Kit.grow(_cell("Fighter", 0, 16, Kit.DIM, false, false)), _cell("Kills", 130, 16, Kit.DIM), _cell("Lifetime damage", 210, 16, Kit.DIM)], 14)
+	var p := MarginContainer.new(); p.add_theme_constant_override("margin_right", 48); p.add_theme_constant_override("margin_left", 24); p.add_child(h); return p
+func _board_row(q: Dictionary, best: float) -> Control:
+	var n := int(q.rank); var high := n <= 3; var tone: Color = PLACE[n - 1] if high else Kit.LINE
+	var p := PanelContainer.new(); p.custom_minimum_size.y = 72 if high else 48
+	var s := Kit.slant(Color("3a2160") if q.you else Color("1f1840"), Kit.BONE if q.you and not high else tone, 1); s.content_margin_top = 2; s.content_margin_bottom = 2; p.add_theme_stylebox_override("panel", s)
+	var bar := ColorRect.new(); bar.color = Color(tone if high else Color("6a5cb0"), 0.16); bar.mouse_filter = MOUSE_FILTER_IGNORE # how close they are to the best
+	var hold := Control.new(); hold.mouse_filter = MOUSE_FILTER_IGNORE; bar.set_anchors_preset(PRESET_FULL_RECT); bar.anchor_right = clampf(q.kills / best, 0.0, 1.0); hold.add_child(bar); p.add_child(hold)
+	var who := Kit.row([], 14); var path := "res://art/icons/card_%s.png" % q.cls
+	if ResourceLoader.exists(path):
+		var i := TextureRect.new(); i.texture = load(path); i.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; i.custom_minimum_size = Vector2.ONE * (62 if high else 40); i.size_flags_vertical = SIZE_SHRINK_CENTER; who.add_child(i)
+	var nm := Kit.label(str(q.name), 34 if high else 23, Kit.BONE, high); nm.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; who.add_child(nm)
+	if q.you: var y := Kit.label("You", 17, Kit.BRASS); y.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; who.add_child(y)
+	p.add_child(Kit.row([_cell(commas(n), 62, 44 if high else 24, tone if high else Kit.DIM, true), Kit.grow(who), _cell(commas(int(q.kills)), 130, 40 if high else 26, Kit.BONE, true), _cell(commas(int(q.damage)), 210, 23 if high else 20, Color("d6cfe8"))], 14))
+	return p
 
 # ---- Settings ----
 func settings(tab := 0) -> void:

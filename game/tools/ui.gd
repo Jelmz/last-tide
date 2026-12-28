@@ -25,8 +25,14 @@ func _process(_d: float) -> bool:
 	t += 1
 	if root.size.x < 1920: root.size = Vector2i(1920, 1080) # a headless window starts tiny
 	match t:
-		5: P = load("res://ui/prefs.gd"); P.d.keys = P.defaults().keys; click(find("Settings"))
-		8: ok("Settings opens from the main menu", m.menu.over != null); key(KEY_ESCAPE)
+		5: P = load("res://ui/prefs.gd"); P.d.keys = P.defaults().keys; click(find("Leaderboard"))
+		6: # a made-up answer, so this needs no server
+			ok("The leaderboard opens", m.menu.over != null and find("Refresh") != null); var list := Control.new(); var foot := Control.new(); m.menu.over.add_child(list); m.menu.over.add_child(foot)
+			var r := {"rank": 1, "name": "Ann", "cls": "mill", "kills": 1234, "damage": 2747760, "rounds": 3, "you": false}; var you := r.duplicate(); you.rank = 72; you.name = "Me"; you.you = true
+			m.menu.show_board({"ready": true, "top": [r], "me": you}, list, foot); var seen := (list.find_children("*", "Label", true, false) + foot.find_children("*", "Label", true, false)).map(func(l): return l.text)
+			ok("It shows names, kills, damage and your own place", "Ann" in seen and "1,234" in seen and "2,747,760" in seen and "72" in seen and "Me" in seen); key(KEY_ESCAPE)
+		7: ok("Esc closes the leaderboard", m.menu.over == null); click(find("Settings"))
+		9: ok("Settings opens from the main menu", m.menu.over != null); key(KEY_ESCAPE)
 		11: ok("Esc closes it", m.menu.over == null); click(find("Practice room"))
 		16: ok("The practice room opens: you and a dummy", m.screen == "play" and m.room and m.roster.size() == 2); key(KEY_ESCAPE)
 		19: ok("Esc opens the menu with Resume, Settings, Leave and Exit", find("Resume") != null and find("Settings") != null and find("Leave to main menu") != null and find("Exit game") != null); click(find("Settings"))

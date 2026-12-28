@@ -4,19 +4,25 @@ const http = require('http');
 const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 const Sim = require('./sim.js');
+const { Scores } = require('./scores.js');
 
 const MAX_ROOMS = 100, MAX_CLIENTS = 500, LETTERS = 'BCDFGHJKLMNPQRSTVWXZ';
 
 function createServer(opts = {}) {
   // Seconds: gathering a public match, the last count once all are ready, between rounds, after a match.
   const cfg = { quickWait: 45, goWait: 3, roundWait: 5, endWait: 10, winAt: Sim.WIN_AT, ...opts };
-  const rooms = new Map();
+  const rooms = new Map(), scores = opts.scores || new Scores();
 
   const server = http.createServer((req, res) => {
     const url = req.url.split('?')[0];
     if (url === '/health') {
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
       return res.end(JSON.stringify({ game: 'last-tide', ok: true, proto: Sim.PROTO, rooms: rooms.size, players: wss.clients.size }));
+    }
+    if (url === '/top') { // ?me= the hash of a player's id
+      const me = /[?&]me=([0-9a-f]{64})(&|$)/.exec(req.url)?.[1];
+      res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+      return res.end(JSON.stringify(scores.board(me)));
     }
     res.writeHead(404); res.end('Not found');
   });
@@ -53,10 +59,17 @@ function createServer(opts = {}) {
     }
     takeOver(c, u) {
       Object.assign(u, { name: c.name, bot: false, input: Sim.idle(), n: 0, press: null, dest: null, act: null, whirl: null });
-      c.unit = u.i; c.team = u.team; c.queue = []; c.ack = 0; this.seats.set(c.id, u.i);
+      c.unit = u.i; c.team = u.team; c.queue = []; c.ack = 0; c.from = { kills: u.kills, dealt: u.dealt }; // what the bot did is not theirs
+      this.seats.set(c.id, u.i);
       for (const o of this.clients) if (o !== c) send(o, { t: 'roster', roster: this.match.roster(), joined: u.i });
     }
+    // Put what somebody did in this round on the leaderboard, once.
+    credit(c) {
+      const u = this.match?.units[c.unit], from = c.from; c.from = null;
+      if (u && from && c.known) scores.add(c.id, c.name, u.cls, u.kills - from.kills, Math.round(u.dealt - from.dealt));
+    }
     remove(c) {
+      this.credit(c);
       this.clients = this.clients.filter(o => o !== c);
       // Somebody who leaves mid-fight is replaced by a bot so the crew is not a body short.
       const u = this.match?.units[c.unit];
@@ -110,6 +123,7 @@ function createServer(opts = {}) {
       const body = JSON.stringify(m.snapshot()).slice(1);
       for (const c of this.clients) if (c.ws.bufferedAmount < 65536) { const u = m.units[c.unit]; send(c, `{"t":"s","ack":${c.ack},${u?.alive ? `"me":${JSON.stringify(m.own(u))},` : ''}${body}`); }
       if (m.over && this.phase === 'play') {
+        for (const c of this.clients) this.credit(c);
         this.phase = 'over'; if (m.winner >= 0) this.wins[m.winner]++;
         // Without bots a crew can empty out. The other one has won.
         this.final = Math.max(...this.wins) >= cfg.winAt || !this.able; this.endT = this.final ? cfg.endWait : cfg.roundWait;
@@ -129,7 +143,7 @@ function createServer(opts = {}) {
       const full = this.bots ? Sim.fillRoster(roster) : roster.map(r => ({ ...r, bot: false }));
       this.crew = full.filter(r => r.bot); this.round++; this.match = new Sim.Match(full);
       this.phase = 'play'; this.wait = 0; this.seats = new Map(people.map((c, i) => [c.id, i]));
-      this.clients.forEach((c, i) => { c.unit = i < people.length ? i : -1; c.queue = []; c.ack = 0; this.begin(c); });
+      this.clients.forEach((c, i) => { c.unit = i < people.length ? i : -1; c.queue = []; c.ack = 0; c.from = c.unit < 0 ? null : { kills: 0, dealt: 0 }; this.begin(c); });
       this.announce();
     }
     begin(c, was) { send(c, { t: 'begin', you: c.unit, was, roster: this.match.roster(), wins: this.wins, goal: cfg.winAt, round: this.round }); }
@@ -157,7 +171,7 @@ function createServer(opts = {}) {
       if (r) r.remove(c);
       if (m.v !== Sim.PROTO) return send(c, { t: 'err', m: 'This copy of the game is out of date. Close it and start it again to update.' });
       c.name = cleanName(m.name); c.cls = cleanCls(m.cls);
-      c.id = typeof m.id === 'string' && /^[\w-]{8,40}$/.test(m.id) ? m.id : crypto.randomUUID();
+      c.known = typeof m.id === 'string' && /^[\w-]{8,40}$/.test(m.id); c.id = c.known ? m.id : crypto.randomUUID();
       let room;
       if (m.mode === 'code') {
         room = rooms.get(String(m.code || '').toUpperCase());
@@ -200,12 +214,17 @@ function createServer(opts = {}) {
   });
   const beat = setInterval(() => { for (const ws of wss.clients) { if (!ws.alive) { ws.terminate(); continue; } ws.alive = false; ws.ping(); } }, 15000);
   server.on('close', () => { clearInterval(beat); for (const r of rooms.values()) clearInterval(r.timer); });
-  server.rooms = rooms; server.wss = wss;
+  server.rooms = rooms; server.wss = wss; server.scores = scores;
+  // About to be shut down: what people did in the round they are in still counts.
+  server.settle = () => { for (const r of rooms.values()) if (r.phase === 'play') for (const c of r.clients) r.credit(c); return scores.close(); };
   return server;
 }
 
 module.exports = { createServer };
 if (require.main === module) {
   const port = +process.env.PORT || 3000;
-  createServer().listen(port, () => console.log(`Last Tide is up on http://localhost:${port}`));
+  const url = process.env.DATABASE_URL, server = createServer({ scores: new Scores({ url }) });
+  if (!url) console.log('No DATABASE_URL: the leaderboard starts again whenever this server does.');
+  server.listen(port, () => console.log(`Last Tide is up on http://localhost:${port}`));
+  process.on('SIGTERM', () => { Promise.race([server.settle(), new Promise(r => setTimeout(r, 8000))]).catch(() => {}).finally(() => process.exit(0)); });
 }

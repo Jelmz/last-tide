@@ -24,10 +24,13 @@ Working on it: the client is a [Godot](https://godotengine.org) 4.7.1 project in
     npm install
     npm start
 
+The leaderboard is kept in the Postgres database that the `DATABASE_URL` environment variable points to. Without one it still works, but starts again whenever the server does.
+
 It listens on port 3000. Set **Settings > Game > Game server** to `http://localhost:3000`, or to your machine's address for other people on your network.
 
 - **Find a match** puts you in a public lobby. It starts once everyone is ready, or after 45 seconds with those who are.
 - **Make a private room** gives you a four-letter code to share. It starts when everyone is ready. The host can turn bots off, for 1v1, 2v2 or any other size.
+- **Leaderboard**, on the main menu, ranks everyone by lifetime kills in online matches and shows their lifetime damage.
 - **Practice room** gives you a target dummy that never dies and counts your damage. There is no tide and no clock. Press Esc to change fighter. It runs entirely on your own computer.
 
 Bots fill empty places, and take over for anyone who leaves mid-match. Anyone who arrives late takes over a living bot. If you have already died in a round, rejoining only lets you watch until the next. Without bots, late arrivals join at the next round, and leaving forfeits.

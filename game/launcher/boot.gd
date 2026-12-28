@@ -1,9 +1,9 @@
 extends Control
-# The launcher. It always checks GitHub for the newest build and will not start the game without it.
+# The launcher. It fetches the newest build from GitHub, then offers one thing: to enter the game. Everything else is in the game's own menu.
 const Kit = preload("res://ui/kit.gd")
 const Prefs = preload("res://ui/prefs.gd")
 const Cursor = preload("res://ui/cursor.gd")
-const LAUNCHER := 2 # raise this when the launcher itself, or the engine, changes: everyone's exe then replaces itself
+const LAUNCHER := 3 # raise this when the launcher itself, or the engine, changes: everyone's exe then replaces itself
 const FEED := "https://github.com/Jelmz/last-tide/releases/latest/download/"
 
 var feed := FEED
@@ -14,8 +14,7 @@ var detail: Label
 var bar: ProgressBar
 var retry: Button
 var online: Label
-var play: Array[Button] = []
-var code: LineEdit
+var enter: Button
 var http: HTTPRequest
 var ping: HTTPRequest
 var getting := ""
@@ -69,12 +68,9 @@ func _build() -> void:
 	bar = ProgressBar.new(); bar.add_theme_stylebox_override("background", Kit.slant(Color("1f1840"), Color("6a5cb0"))); bar.add_theme_stylebox_override("fill", Kit.slant(Kit.BRASS)); bar.show_percentage = false; bar.custom_minimum_size.y = 14; bar.max_value = 1
 	retry = Kit.button("Try again", check); retry.hide()
 	online = Kit.label("", 16, Kit.DIM)
-	var name_box := LineEdit.new(); name_box.placeholder_text = "Castaway"; name_box.max_length = 14; name_box.text = Prefs.d.name; name_box.custom_minimum_size.y = 44
-	name_box.text_changed.connect(func(t): Prefs.d.name = t; Prefs.save())
-	code = LineEdit.new(); code.placeholder_text = "Room code"; code.max_length = 4; code.custom_minimum_size = Vector2(130, 44)
-	code.text_submitted.connect(func(_t): _join())
-	play = [Kit.button("Play", start.bind({}), true), Kit.button("Find a match", start.bind({"mode": "quick"})), Kit.button("Make a private room", start.bind({"mode": "create"})), Kit.button("Join", _join)]
-	var side := Kit.col([Kit.label("Your name", 16, Kit.DIM), name_box, play[0], play[1], play[2], Kit.row([Kit.grow(code), play[3]]), online], 12)
+	enter = Kit.button("Enter game", start, true); enter.custom_minimum_size.y = 76; enter.add_theme_font_size_override("font_size", 32)
+	online.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var side := Kit.col([enter, online], 12)
 	side.custom_minimum_size.x = 300; side.alignment = BoxContainer.ALIGNMENT_END
 	var foot := Kit.col([Kit.row([Kit.grow(status), retry]), bar, detail], 8); foot.alignment = BoxContainer.ALIGNMENT_END
 	var gap := Control.new(); gap.custom_minimum_size.y = 10
@@ -82,8 +78,9 @@ func _build() -> void:
 	pad.add_child(Kit.row([Kit.grow(left), side], 48))
 	_lock(true)
 
-func _lock(on: bool) -> void:
-	for b in play: b.disabled = on
+func _lock(on: bool) -> void: # nothing to press until the game is up to date
+	var was := enter.visible; enter.visible = not on
+	if not on and not was: enter.modulate.a = 0.0; enter.create_tween().tween_property(enter, "modulate:a", 1.0, 0.25)
 func _say(a: String, b := "") -> void: status.text = a; detail.text = b
 func _fail(a: String, b: String) -> void:
 	_say(a, b); print(a, ". ", b); retry.show(); bar.value = 0; getting = ""
@@ -161,9 +158,9 @@ func _sweep(keep := []) -> void:
 		if f.ends_with(".part") or (names.size() and not f in names): DirAccess.remove_absolute("user://builds/" + f)
 
 func _go_ready(text: String) -> void:
-	ready_to_play = true; bar.value = 1; _say(text); _lock(false); play[0].grab_focus()
+	ready_to_play = true; bar.value = 1; _say(text); _lock(false); enter.grab_focus()
 	print(text)
-	if "--play" in OS.get_cmdline_user_args(): start({}) # for a shortcut that skips the button
+	if "--play" in OS.get_cmdline_user_args(): start() # for a shortcut that skips the button
 
 func _process(dt: float) -> void:
 	if getting == "" or http == null: return
@@ -181,17 +178,14 @@ func _on_ping(result: int, status_code: int, _h, body: PackedByteArray) -> void:
 	online.text = ("Server online, %d playing" % int(m.get("players", 0))) if m is Dictionary else "Game server not answering"
 	get_tree().create_timer(20).timeout.connect(_ping)
 
-func _join() -> void:
-	if code.text.strip_edges().length() != 4: _say("Room codes are four letters"); return
-	start({"mode": "code", "code": code.text.strip_edges().to_upper()})
-func start(how: Dictionary) -> void:
+func start() -> void:
 	if not ready_to_play or starting: return
 	starting = true
 	if not manifest.is_empty():
 		for f in manifest.files:
 			if not ProjectSettings.load_resource_pack(_path(f), true):
 				DirAccess.remove_absolute(_path(f)); _fail("The game files are damaged", "Try again to download them afresh."); _lock(true); starting = false; return
-	Engine.set_meta("join", how); Engine.set_meta("build", manifest.get("build", "")); Engine.set_meta("feed", feed)
+	Engine.set_meta("build", manifest.get("build", "")); Engine.set_meta("feed", feed)
 	Prefs.save()
 	add_child(Kit.cover("Setting out", "")); await get_tree().process_frame; await get_tree().process_frame # let the picture appear before loading holds everything up
 	get_tree().change_scene_to_file("res://core/main.tscn")

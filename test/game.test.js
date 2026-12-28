@@ -302,3 +302,31 @@ test('a public match leaves people behind who are not ready, and old copies are 
   assert.match((await b.until(m => m.t === 'err')).m, /not ready/); await a.until(m => m.t === 'begin');
   const old = await client(port); old.send({ t: 'join', mode: 'quick', v: 1 }); assert.match((await old.until(m => m.t === 'err')).m, /out of date/);
 }));
+
+// ---- the leaderboard ----
+const { Scores, keyOf } = require('../scores.js');
+test('kills and damage reach the leaderboard once, and a bot\'s work before you took over is not yours', () => withServer({ goWait: .1, roundWait: .1, endWait: .3, winAt: 9 }, async (port, s) => {
+  const top = async id => (await fetch(`http://127.0.0.1:${port}/top${id ? '?me=' + keyOf(id) : ''}`)).json();
+  assert.deepEqual((await top()).top, []);
+  const a = await client(port); a.send({ t: 'join', mode: 'create', name: 'Ann', cls: 'mill', id: 'secret-ann-1' }); const { code } = await a.until(m => m.t === 'room'); a.send({ t: 'ready', on: true });
+  const g = await a.until(m => m.t === 'begin'), r = s.rooms.get(code), foes = () => r.match.units.filter(u => u.team !== r.match.units[g.you].team);
+  r.match.hurt(foes()[0], 1e6, g.you); const hp0 = foes()[0].max; assert.equal((await top()).players, 0, 'counted at the end of the round');
+  const bot = r.match.units.find(u => u.bot && u.team === 1 - r.match.units[g.you].team && u.alive); for (const u of r.match.units) if (u.bot) u.kills = 7;
+  const b = await client(port); b.send({ t: 'join', mode: 'code', code, name: 'Bob', cls: 'sea', id: 'secret-bob-1' }); const bb = await b.until(m => m.t === 'begin'); assert.ok(bb.you >= 0 && bot);
+  r.match.hurt(r.match.units.find(u => u.alive && u.team !== r.match.units[bb.you].team && u.i !== g.you && u.i !== bb.you), 100, bb.you);
+  b.ws.close(); await new Promise(q => setTimeout(q, 150)); let t = await top('secret-bob-1'); assert.equal(t.me.kills, 0, 'not the bot\'s seven'); assert.ok(t.me.damage >= 100 && t.me.you, 'leaving early still counts');
+  for (const u of foes()) r.match.hurt(u, 1e6, g.you); await a.until(m => m.t === 'end'); t = await top('secret-ann-1');
+  assert.equal(t.top[0].name, 'Ann'); assert.ok(t.top[0].kills >= 3 && t.top[0].damage >= hp0 && t.top[0].you && t.me.rank === 1); assert.equal(t.top[0].rounds, 1); const k = t.me.kills;
+  a.ws.close(); await new Promise(q => setTimeout(q, 150)); t = await top(); assert.equal(t.top[0].kills, k, 'never twice'); assert.ok(!JSON.stringify(t).includes('secret') && !JSON.stringify(t).includes(keyOf('secret-ann-1')), 'ids stay private'); assert.equal(t.me, null);
+}));
+test('the leaderboard adds up, sorts by kills then damage, and finds you far down', () => {
+  const s = new Scores(); for (let i = 0; i < 80; i++) s.add('p-' + i, 'P' + i, 'sea', i, 1000 - i); s.add('p-3', 'New name', 'mill', 500, 5); s.add('p-x', 'X', 'lamp', 79, 9999); s.add(null, 'No id', 'mill', 9, 9);
+  const b = s.board(keyOf('p-0')); assert.equal(b.players, 81); assert.equal(b.top.length, 50); assert.deepEqual(b.top.slice(0, 3).map(r => r.name), ['New name', 'X', 'P79']); assert.deepEqual(b.top[0], { rank: 1, name: 'New name', cls: 'mill', kills: 503, damage: 1002, rounds: 2, you: false }); assert.equal(b.me.rank, 81); assert.ok(b.me.you);
+});
+test('scores are kept in a database, survive a restart, and wait for one that is away', { skip: !process.env.TEST_DATABASE_URL && 'set TEST_DATABASE_URL to a scratch database' }, async () => {
+  const url = process.env.TEST_DATABASE_URL, id = 'db-' + Date.now(), log = () => {}, one = new Scores({ url, log }), two = new Scores({ url, log });
+  one.add(id, "O'Neil; DROP", 'mill', 2, 3000); await one.close(); two.add(id, 'Dee', 'sea', 1, 500); await two.close(); // an old and a new server at once
+  const three = new Scores({ url, log }); await three.flush(); const me = three.board(keyOf(id)).me; assert.deepEqual([me.name, me.kills, me.damage, me.rounds], ['Dee', 3, 3500, 2]);
+  const q = three.db.query; three.db.query = () => Promise.reject(new Error('away')); three.add(id, 'Dee', 'sea', 4, 10); await three.flush(); assert.equal(three.board(keyOf(id)).me.kills, 7); three.db.query = q; await three.close();
+  const four = new Scores({ url, log }); await four.flush(); assert.equal(four.board(keyOf(id)).me.kills, 7); await four.close();
+});

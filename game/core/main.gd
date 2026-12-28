@@ -81,9 +81,6 @@ func _ready() -> void:
 	menu = Menu.new(); menu.main = self; ui.add_child(menu)
 	apply_settings()
 	to_menu(); world.fx.warm()
-	var how: Dictionary = Engine.get_meta("join", {})
-	Engine.set_meta("join", {})
-	if how.has("mode"): connect_to(how)
 	for a in OS.get_cmdline_user_args():
 		if a == "--practice": start_room.call_deferred()
 	if cover:
