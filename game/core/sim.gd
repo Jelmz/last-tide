@@ -1,5 +1,5 @@
 extends RefCounted
-# The rules of Last Tide, line for line the same as public/sim.js, which the online server runs.
+# The rules of Last Tide, line for line the same as sim.js, which the online server runs.
 # Practice matches run on this; online it predicts your own fighter so nothing waits for the server.
 # tools/parity checks both against each other. Change a rule there first, then here.
 
@@ -18,12 +18,12 @@ const SWIRLING := 256
 const UNIT_R := 0.45
 const PUDDLE_R := 3.6
 const GEYSER_R := 2.9
-const BOMB_R := 2.6
+const BOMB_R := 1.5
 const STORM_R := 4.8
 const STORM_TIME := 25.0
 const LEASH := 56.0
-const WHIRL := 13.0
-const SPIN_EVERY := 0.5
+const WHIRL := 10.0
+const SPIN_EVERY := 0.16
 const REC_TELE := 0.12
 const STAGGER := 0.3
 const SWIRL := 4.0
@@ -43,7 +43,7 @@ static var REC := {}
 static var PETS := {}
 static var ARENA := 105.0
 static var SPAWN := 38.0
-static var SPIN_DMG := 57.0
+static var SPIN_DMG := 61.0
 static var PROTO := 0
 static var WIN_AT := 5
 static var grid := {}
@@ -436,7 +436,7 @@ func step() -> void:
 
 func step_unit(u: Unit) -> void:
 	for n in u.cd.size(): u.cd[n] = max(0.0, u.cd[n] - DT)
-	u.atk = max(-DT, u.atk - DT); u.swung = max(0.0, u.swung - DT); u.rec = max(0.0, u.rec - DT); u.spun = max(0.0, u.spun - DT); u.swirl = max(0.0, u.swirl - DT)
+	u.atk = max(-DT, u.atk - DT); u.swung = max(0.0, u.swung - DT); u.rec = max(0.0, u.rec - DT); u.spun = max(-DT, u.spun - DT); u.swirl = max(0.0, u.swirl - DT)
 	u.stun = max(0.0, u.stun - DT); u.stunSafe = max(0.0, u.stunSafe - DT)
 	u.wet = u.vault == null and hyp(u.x, u.y) > tide_radius(t)
 	if u.wet:
@@ -482,11 +482,8 @@ func step_unit(u: Unit) -> void:
 			var there := d < 0.05 or run_to(u, w, sp, DT)
 			if d > 0.3: u.face = atan2(w.y - y0, w.x - x0)
 			if u.spun <= 1e-6:
-				u.spun = SPIN_EVERY
-				var pace: float = min(1.0, hyp(u.x - x0, u.y - y0) / DT / 5)
-				for f in near(u.x, u.y, 1.9, u.team):
-					var k := (1.0 if hyp(f.x - u.x, f.y - u.y) > 0.8 else 0.4) * (0.35 + 0.65 * pace)
-					hurt(f, SPIN_DMG * k, u.i, REC.whirl if k > 0.7 else REC.graze)
+				u.spun = min(0.0, u.spun) + SPIN_EVERY
+				for f in near(u.x, u.y, 1.9, u.team): hurt(f, SPIN_DMG, u.i, REC.whirl)
 				cut_things(u, 1.9, SPIN_DMG)
 			if not steer and (there or w.t <= 0): u.whirl = null
 			if u.whirl != null: return

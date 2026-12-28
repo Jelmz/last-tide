@@ -12,28 +12,27 @@ Every push to `main` that touches `game/` is built, tried out on a real Windows 
 
 ### If an update breaks the game
 
-On GitHub, open **Actions > Roll back > Run workflow** and type the number of a build that worked ([all builds](https://github.com/Jelmz/last-tide/releases)). It puts the game, the website and the server back to that build together, and everyone's launcher fetches it on the next start. Nothing is deleted, so a higher number brings you forward again. Tick **rehearse** to check it without changing anything.
+On GitHub, open **Actions > Roll back > Run workflow** and type the number of a build that worked ([all builds](https://github.com/Jelmz/last-tide/releases)). It puts the game and the server back to that build together, and everyone's launcher fetches it on the next start. Nothing is deleted, so a higher number brings you forward again. Tick **rehearse** to check it without changing anything. Builds 6 and older come from when there was also a browser version, so going back to one of those brings the website back too.
 
 - **Esc** opens the menu: settings, leave, exit. Graphics, every key, sound and the game server's address are in **Settings**.
-- The website and the Windows game share one server and one set of rules, so their players meet in the same matches.
 - To host on your own network, run the server as below and set **Settings > Game > Game server** to your machine's address.
 
-Working on it: the client is a [Godot](https://godotengine.org) 4.7.1 project in `game/`. `core/sim.gd` is a port of `public/sim.js`; after changing the rules, run `node game/tools/export_data.js` and the parity check in the workflow. Models, textures and sounds are made by the scripts in `game/tools/art`. If you change `game/launcher` or the engine, raise `LAUNCHER` in `game/launcher/boot.gd` so everyone's exe replaces itself. Credits are in [game/CREDITS.md](game/CREDITS.md).
+Working on it: the client is a [Godot](https://godotengine.org) 4.7.1 project in `game/`. `core/sim.gd` is a port of `sim.js`; after changing the rules, run `node game/tools/export_data.js` and the parity check in the workflow. Models, textures and sounds are made by the scripts in `game/tools/art`. If you change `game/launcher` or the engine, raise `LAUNCHER` in `game/launcher/boot.gd` so everyone's exe replaces itself. Credits are in [game/CREDITS.md](game/CREDITS.md).
 
-## Run the server and the browser version
+## Run the server
 
     npm install
     npm start
 
-Open http://localhost:3000. Other people on your network can join at your machine's address.
+It listens on port 3000. Set **Settings > Game > Game server** to `http://localhost:3000`, or to your machine's address for other people on your network.
 
 - **Find a match** puts you in a public lobby. It starts once everyone is ready, or after 45 seconds with those who are.
 - **Make a private room** gives you a four-letter code to share. It starts when everyone is ready. The host can turn bots off, for 1v1, 2v2 or any other size.
-- **Fight bots** runs entirely in your browser.
+- **Fight bots** runs entirely on your own computer.
 
 Bots fill empty places, and take over for anyone who leaves mid-match. Anyone who arrives late takes over a living bot. If you have already died in a round, rejoining only lets you watch until the next. Without bots, late arrivals join at the next round, and leaving forfeits.
 
-The server refuses a client with other rules (`PROTO` in `public/sim.js`): raise it whenever the rules or messages change.
+The server refuses a client with other rules (`PROTO` in `sim.js`): raise it whenever the rules or messages change.
 
 ## Controls
 
@@ -43,9 +42,9 @@ Everything happens at the mouse. Keys only choose which skills your two buttons 
 - **Right click**: use your right skill. **Shift + left click**: use your left skill. Hold either to repeat.
 - **Q W E R A S** put a skill on the right button, **1 to 6** on the left. Click a key label under the skill bar to change it.
 - **Teleport** is the first skill (Q or 1) for every fighter. It is free and unlimited, and the main way to get around.
-- **M** toggles sound. **Graphics** steps through High, Medium and Low; until you pick one it adjusts itself. Medium adds displacement-mapped stone, bloom, ambient occlusion and shadows; High adds planar reflections in the puddles and sea, finer occlusion and self-shadowing stone.
+- **M** toggles sound.
 
-**Casting speed:** each fighter has one casting speed, counted in frames of a classic 25-frames-a-second game: Millwright and Floodmancer 12 (0.48s), Sea Channeler and Lampwright 13 (0.52s). Teleport and spells share that clock, so one cannot start until the last has finished. Mill turn and Vault are movement, and chain straight out of anything; Mill slice is one slow swing of 25 frames. The numbers are `frames` in `public/sim.js`.
+**Casting speed:** each fighter has one casting speed, counted in frames of a classic 25-frames-a-second game: Millwright and Floodmancer 12 (0.48s), Sea Channeler and Lampwright 13 (0.52s). Teleport and spells share that clock, so one cannot start until the last has finished. Storm lamps are the exception: they go down in 6 frames (0.24s). Mill turn and Vault are movement, and chain straight out of anything; Mill slice is one slow swing of 25 frames. The numbers are `frames` in `sim.js`.
 
 **Name-locking:** press a skill while the mouse is on an enemy and keep holding. Every cast follows that enemy, wherever they or your mouse go, until you let go. Swap skills with the hotkeys while holding and the lock stays. Teleport uses the lock for one jump each time you swap to it; after that it goes where your mouse is, so keep the mouse on someone to chase them.
 
@@ -57,24 +56,20 @@ Everything happens at the mouse. Keys only choose which skills your two buttons 
 
 Everyone has Teleport.
 
-- **Millwright**: Mill turn (core, cannot be locked: steer small circles around your target, because the blade bites with its tip and only while you travel), Vault (six second cooldown; the landing briefly stuns every enemy on screen), Mill slice.
+- **Millwright**: Mill turn (core, cannot be locked: it cuts everyone in reach 6.25 times a second, always for the same damage, and travels a little slower than running), Vault (six second cooldown; the landing briefly stuns every enemy on screen), Mill slice.
 - **Lampwright**: Storm lamp (core; lamps go out when their owner is two screens, 56 tiles, away), Live puddle (a spammable stun that marks), Water bomb (the farther you throw it, the longer it hangs).
 - **Sea Channeler**: Waterspout (core), Drowning ring (25 seconds, recast to keep it up), Geyser (light, but holds a marked target), and a Leviathan. It lands on whoever you teleport onto, stops ammonites and Mill slices, and a few seconds after your last teleport it goes hunting.
 - **Floodmancer** (`fossil` in the code): Tusk lance (core, very heavy), Shard wave (no recovery, two screens), Ammonite.
 
-On a phone: tap or drag to run, hold a skill to lock the nearest enemy, and Teleport takes you toward your last tap.
-
 ## How online play stays smooth
 
-The server decides everything, but your browser runs the same rules on your own fighter the moment you press a button, then replays any inputs the server has not confirmed yet (`adopt` and `foresee` in `sim.js`, `take` and `sendInput` in `client.js`). Other fighters are drawn slightly in the past, by an amount that adapts to the connection.
+The server decides everything, but your game runs the same rules on your own fighter the moment you press a button, then replays any inputs the server has not confirmed yet. Other fighters are drawn slightly in the past, by an amount that adapts to the connection.
 
 ## Files
 
-- `public/sim.js`: every rule and number. Shared by the server, the browser and the bots. Class stats are in `CLASSES`, effects in `fire()`.
-- `server.js`: web server, lobbies, and the authoritative 30-steps-a-second match loop.
-- `public/client.js`: input, movement prediction, HUD, menus.
-- `public/scene.js`: the 3D world. Textures, buildings, characters, water and blood are all generated in code.
-- `public/three.module.min.js`: [three.js](https://threejs.org) 0.170.0, MIT licence in `three.LICENSE.txt`.
+- `sim.js`: every rule and number, as the server runs them. Class stats are in `CLASSES`, effects in `fire()`.
+- `game/`: the Windows game. `game/core/sim.gd` is its copy of the rules.
+- `server.js`: lobbies and the authoritative 30-steps-a-second match loop.
 
 `npm test` checks the rules and the network. `npm run balance` plays 200 bot matches and prints win rates per class.
 

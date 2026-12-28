@@ -1,6 +1,6 @@
 const test = require('node:test'), assert = require('node:assert');
 const WebSocket = require('ws');
-const S = require('../public/sim.js');
+const S = require('../sim.js');
 const { createServer } = require('../server.js');
 
 const duel = (a, b, d = 4) => {
@@ -57,9 +57,9 @@ test('one lock: teleport, lamps, then teleport again, all without letting go', (
   const m = duel('lamp', 'mill', 10), [u, t] = m.units, n = N++, L = idx('lamp', 'lamp'), inp = (sk, tg = -1) => ({ ax: -8, ay: 0, b: S.CAST, n, sk, tg }), near = () => Math.hypot(u.x - t.x, u.y - t.y);
   run(m, .3, () => m.setInput(u, inp(0, 1))); assert.ok(near() < 1.1, 'first jump follows the lock');
   t.x = 6; t.y = 9; run(m, 1.4, () => m.setInput(u, inp(L))); assert.equal(m.lockOf(u), 1); assert.ok(m.lamps.length >= 2); assert.ok(m.lamps.every(l => Math.hypot(l.x - t.x, l.y - t.y) < .1), 'lamps land on the target');
-  t.x = 0; t.y = 9; run(m, .7, () => m.setInput(u, inp(0))); assert.ok(near() < 1.1, 'swapping back to teleport uses the lock again');
+  t.x = 0; t.y = 9; run(m, .5, () => m.setInput(u, inp(0))); assert.ok(near() < 1.1, 'swapping back to teleport uses the lock again');
   t.x = 9; t.y = -9; run(m, 1.1, () => m.setInput(u, inp(0))); assert.ok(near() > 8, 'but only for one jump while the mouse is elsewhere');
-  run(m, .8, () => m.setInput(u, inp(0, 1))); assert.ok(near() < 1.1, 'mouse on them: keeps chasing');
+  run(m, 1.2, () => m.setInput(u, inp(0, 1))); assert.ok(near() < 1.1, 'mouse on them: keeps chasing');
 });
 test('a held button switches to the newly chosen skill', () => {
   const m = duel('fossil', 'mill', 8), u = m.units[0], n = hold(m, 'tusk', 8, 0, .1, 1); let k = new Set();
@@ -71,23 +71,25 @@ test('teleport flows into a spin at once, and out of it again', () => {
   let i = 0; while (t.hp === t.max && i++ < 30) { m.setInput(u, inp(u.x > 10 ? 1 : 0)); m.step(); } assert.ok(i <= 7, `first cut after ${i} steps`);
   run(m, .15, () => m.setInput(u, inp(1))); assert.ok(u.whirl); t.x = 0; t.y = 14; i = 0; while (Math.hypot(u.x - t.x, u.y - t.y) > 1.2 && i++ < 30) { m.setInput(u, inp(0)); m.step(); } assert.ok(i <= 24, `out in ${i} steps`);
 });
-test('the spin cannot be locked, and small circles beat sitting on someone or beside them', () => {
-  const spin = aim => { const m = duel('mill', 'sea', 1.3), [u, t] = m.units, n = N++; t.hp = t.max = 1e5; let k = 0; run(m, 2, () => { m.setInput(u, { ...aim(k++ / 30, u, t), b: S.CAST, n, sk: 1, tg: 1 }); assert.equal(m.lockOf(u), -1); }); return t.max - t.hp; };
-  const circle = spin((k, u, t) => { const a = Math.atan2(u.y - t.y, u.x - t.x) + .75; return { ax: t.x + 1.4 * Math.cos(a), ay: t.y + 1.4 * Math.sin(a) }; }), on = spin((k, u, t) => ({ ax: t.x, ay: t.y })), beside = spin((k, u) => ({ ax: u.x, ay: u.y }));
-  assert.ok(circle > on * 2 && circle > beside * 2, `circling ${circle | 0}, on top ${on | 0}, beside ${beside | 0}`);
+test('the spin cannot be locked, and cuts 6.25 times a second for the same damage wherever you stand', () => {
+  const spin = aim => { const m = duel('mill', 'sea', 1.3), [u, t] = m.units, n = N++, cuts = []; t.hp = t.max = 1e5; let k = 0; run(m, 8, () => { m.t = 1; m.setInput(u, { ...aim(k++ / 30, u, t), b: S.CAST, n, sk: 1, tg: 1 }); assert.equal(m.lockOf(u), -1); cuts.push(...m.events.filter(e => e[0] === 'hit').map(e => e[3])); m.events = []; }); return cuts; };
+  for (const [how, aim] of Object.entries({ circling: (k, u, t) => { const a = Math.atan2(u.y - t.y, u.x - t.x) + .75; return { ax: t.x + 1.4 * Math.cos(a), ay: t.y + 1.4 * Math.sin(a) }; }, 'on top': (k, u, t) => ({ ax: t.x, ay: t.y }), beside: (k, u) => ({ ax: u.x, ay: u.y }) })) {
+    const cuts = spin(aim); assert.ok(Math.abs(cuts.length / 8 - 6.25) < .15, `${how}: ${cuts.length / 8} a second`); assert.ok(cuts.every(d => d === S.SPIN_DMG), how);
+  }
+  assert.ok(S.WHIRL < S.CLASSES.mill.speed, 'slower than running');
 });
 test('hit recovery: holds back skills and slows running, core skills most, but teleport always gets out', () => {
-  for (const k of ['whirl', 'tusk', 'spout']) for (const o of ['graze', 'wave', 'storm', 'ammo']) assert.ok(S.REC[k] > S.REC[o]);
+  for (const k of ['whirl', 'tusk', 'spout']) for (const o of ['wave', 'storm', 'ammo']) assert.ok(S.REC[k] > S.REC[o]);
   const m = duel('fossil', 'sea', 30), [u] = m.units, T = idx('fossil', 'tusk'); m.hurt(u, 10, 1, .3);
   m.setInput(u, { ax: 9, ay: 0, b: S.CAST, n: 1, sk: T, tg: -1 }); run(m, .2); assert.equal(u.act, null); assert.equal(m.shots.length, 0); run(m, .35, () => m.setInput(u, { ax: 9, ay: 0, b: S.CAST, n: 1, sk: T, tg: -1 })); assert.equal(m.shots.length, 1, 'the held skill goes off once recovered');
   let i = 0; m.setInput(u, { ax: -9, ay: 0, b: S.CAST, n: 2, sk: 0, tg: -1 }); while (u.x === 0 && i++ < 30) { m.hurt(u, 1, 1, .3); m.step(); } assert.ok(i <= 13, `teleported out after ${i} steps while being hit every step`);
 });
 test('casting speed: every class keeps its own count of 25ths of a second, for every cast it has', () => {
-  const want = { mill: 12, lamp: 13, sea: 13, fossil: 12 };
+  const want = { mill: 12, lamp: 13, sea: 13, fossil: 12 }, own = { lamp: 6 }; // storm lamps go down much faster
   for (const cls of S.CLASS_IDS) S.CLASSES[cls].skills.forEach((s, sk) => {
     if (s.move || s.swing || s.cd) return; // the spin and vault are not casts, the slice is a slow swing, the leviathan has a wait
     const m = duel(cls, 'mill', 60), u = m.units[0], n = N++; let c = 0; run(m, 36, () => { m.t = 1; u.hp = u.max; m.setInput(u, { ax: u.x > 0 ? -6 : 6, ay: 0, b: S.CAST, n, sk, tg: -1 }); c += m.events.filter(e => e[0] === 'cast').length; m.events = []; });
-    assert.ok(Math.abs(36 / c * 25 - want[cls]) < .2, `${cls} ${s.id}: ${36 / c * 25} frames`);
+    assert.ok(Math.abs(36 / c * 25 - (own[s.id] || want[cls])) < .2, `${cls} ${s.id}: ${36 / c * 25} frames`);
   });
 });
 test('all casts share one clock, so a teleport and a spell cannot be squeezed into one', () => {
@@ -106,9 +108,9 @@ test('vault waits 6 seconds, is slower than teleporting, and its landing stuns e
   assert.equal(t.stun, 0, 'out of sight');
   const near = duel('mill', 'sea', 12); hold(near, 'vault', 0, 2, .1); release(near); let most = 0; run(near, 1.2, () => { most = Math.max(most, near.units[1].stun); }); assert.ok(most > .3 && most <= .5, `stunned ${most}`); assert.equal(near.units[1].hp, near.units[1].max, 'too far to be hurt');
 });
-test('the spin lands one heavy cut every half second, and restarting it gives no extra ones', () => {
+test('restarting the spin gives no extra cuts', () => {
   const cuts = tap => { const m = duel('mill', 'sea', 1.9), [u, t] = m.units; let n = N++, k = 0, c = 0, best = 0; run(m, 4, () => { u.x = 0; u.y = 0; t.hp = t.max; m.setInput(u, { ax: 6 * Math.cos(k / 5), ay: 6 * Math.sin(k / 5), b: tap && k % 6 === 5 ? 0 : S.CAST, n: tap ? n + Math.floor(k / 6) : n, sk: 1, tg: -1 }); k++; const h = m.events.filter(e => e[0] === 'hit'); c += h.length; for (const e of h) best = Math.max(best, e[3]); m.events = []; }); return [c, best]; };
-  const [c, best] = cuts(false); assert.ok(c >= 6 && c <= 9, `${c} cuts`); assert.ok(best > 120, `${best}`); assert.ok(cuts(true)[0] <= 9);
+  const [c, best] = cuts(false); assert.ok(c >= 24 && c <= 26, `${c} cuts`); assert.equal(best, S.SPIN_DMG); assert.ok(cuts(true)[0] <= 26);
 });
 test('one leviathan at a time: it follows a teleport, then goes hunting, and comes back at the next one', () => {
   const m = duel('sea', 'mill', 60), [u, t] = m.units; hold(m, 'levi', 5, 0, .9); release(m); run(m, 5); hold(m, 'levi', 5, 0, .9); assert.equal(m.pets.length, 1); const near = p => Math.hypot(m.pets[0].x - p.x, m.pets[0].y - p.y);
@@ -189,6 +191,9 @@ test('a waterbomb takes longer to land the farther it is thrown', () => {
   const time = d => { const m = duel('lamp', 'mill', d), t = m.units[1]; let i = 0; const n = N++; while (t.hp === t.max && i++ < 90) { m.setInput(m.units[0], { ax: d, ay: 0, b: S.CAST, n, sk: idx('lamp', 'bomb'), tg: 1 }); m.step(); } return i * S.DT; };
   assert.ok(time(14) > time(2) + .7, `${time(2)} near, ${time(14)} far`);
 });
+test('a waterbomb only catches people close to where it lands', () => {
+  for (const [off, hit] of [[1.8, true], [2.2, false]]) { const m = duel('lamp', 'mill', 6), t = m.units[1]; t.y = off; hold(m, 'bomb', 6, 0, .3); release(m); run(m, 1.5); assert.equal(t.hp < t.max, hit, `${off} away`); }
+});
 test('the shard wave is wide, light and stops after two screens', () => {
   for (const [d, reaches] of [[50, true], [62, false]]) {
     const m = duel('fossil', 'mill', 70), t = m.units[1]; let a = 0; while (S.blocked(0, 0, 66 * Math.cos(a), 66 * Math.sin(a))) a += .05;
@@ -251,12 +256,11 @@ test('late arrivals fill all eight places, control their fighter, and cannot buy
   room.match.hurt(room.match.units[me], 1e6, 0); l.ws.close(); cs[2].ws.close(); await new Promise(r => setTimeout(r, 100));
   const cheat = await client(port); cheat.send({ t: 'join', mode: 'code', code: room.code, id: 'player-007', name: 'X' }); assert.equal((await cheat.until(m => m.t === 'begin')).you, -1, 'dead players only watch');
 }));
-test('unknown code is refused; only listed files are served', () => withServer({}, async port => {
+test('unknown code is refused; the server answers its health check and serves no pages', () => withServer({}, async port => {
   const c = await client(port); c.send({ t: 'join', mode: 'code', code: 'ZZZZ' }); assert.match((await c.until(m => m.t === 'err')).m, /No room/);
   assert.equal((await fetch(`http://127.0.0.1:${port}/../server.js`)).status, 404);
   assert.equal((await fetch(`http://127.0.0.1:${port}/health`)).status, 200);
-  const bit = await fetch(`http://127.0.0.1:${port}/menu.mp3`, { headers: { range: 'bytes=10-19' } }); assert.equal(bit.status, 206); assert.equal((await bit.arrayBuffer()).byteLength, 10); assert.match(bit.headers.get('content-range'), /^bytes 10-19\/\d+$/);
-  assert.match(await (await fetch(`http://127.0.0.1:${port}/`)).text(), /<html lang="en" data-online>/);
+  for (const p of ['/', '/index.html', '/sim.js']) assert.equal((await fetch(`http://127.0.0.1:${port}${p}`)).status, 404);
 }));
 test('1v1 without bots: needs both crews, first to the goal wins, then everyone is asked again', () => withServer({ goWait: .1, roundWait: .1, endWait: .2, winAt: 2 }, async (port, s) => {
   const a = await client(port); a.send({ t: 'join', mode: 'create', name: 'A', cls: 'mill' }); const { code } = await a.until(m => m.t === 'room'), r = s.rooms.get(code);

@@ -100,7 +100,7 @@ func act(n: String, secs := 0.0, blend := 0.06) -> void:
 	var len := anim.get_animation(n).length
 	anim.stop(true); anim.play(n, blend, len / secs if secs > 0 else 1.0); acting = secs if secs > 0 else len
 func cast(id: String) -> void:
-	var t: float = Sim.CLASSES[cls].cast
+	var t: float = Sim.CLASSES[cls].skills.filter(func(s): return s.id == id)[0].cast
 	match id:
 		"whirl", "tele": pass
 		"vault": act("vault", 0.72, 0.05)
@@ -175,7 +175,13 @@ func _trail(dt: float) -> void:
 	var now: float = trail_t
 	if trail_on > 0:
 		var t := skel.global_transform * skel.get_bone_global_pose(tip_bone)
-		trail_pts.append([t * Vector3(0, 0, 1.7), t * Vector3(0, 0, 0.45), now])
+		var a := t * Vector3(0, 0, 1.7)
+		var b := t * Vector3(0, 0, 0.45)
+		if spinning: # the blade covers a lot of ground between frames: fill in the arc so the trail stays round
+			for j in range(3, 0, -1):
+				var back := Basis(Vector3.UP, TAU / Sim.SPIN_EVERY * dt * j / 4.0)
+				trail_pts.append([position + back * (a - position), position + back * (b - position), now - dt * j / 4.0])
+		trail_pts.append([a, b, now])
 	while trail_pts.size() and now - trail_pts[0][2] > 0.16: trail_pts.pop_front()
 	trail_mesh.clear_surfaces()
 	if trail_pts.size() < 2: return

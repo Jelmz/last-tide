@@ -1,5 +1,5 @@
 // Plays seeded bot matches with the server's rules and writes what happened, for parity.gd to repeat.
-const fs = require('fs'), S = require('../../public/sim.js'), out = [];
+const fs = require('fs'), S = require('../../sim.js'), out = [];
 for (let g = 0; g < 23; g++) {
   const rnd = S.seeded(4000 + g * 31), m = new S.Match(S.fillRoster([], rnd), rnd, g % 2 ? 7 : undefined), log = [];
   const roster = m.roster();

@@ -2,7 +2,7 @@ extends Node
 # Music on the menu, weather in a match, and the noise of the fight placed round you.
 const Sim = preload("res://core/sim.gd")
 const Prefs = preload("res://ui/prefs.gd")
-const MENU_LEVEL := 0.3 # the song is mastered loud: this is a quarter quieter than it was on the website
+const MENU_LEVEL := 0.3 # the song is mastered loud
 var streams := {}
 var voices: Array[AudioStreamPlayer3D] = []
 var flat: Array[AudioStreamPlayer] = []
@@ -23,7 +23,10 @@ func _ready() -> void:
 	for i in 6: var v := AudioStreamPlayer.new(); v.bus = "Sfx"; add_child(v); flat.append(v)
 	song = AudioStreamPlayer.new(); song.bus = "Music"; song.stream = get_stream("menu", ".mp3"); song.stream.loop = true; add_child(song)
 	air = AudioStreamPlayer.new(); air.bus = "Sfx"; air.stream = get_stream("ambience"); air.stream.loop = true; add_child(air)
-	for i in 8: var v := AudioStreamPlayer3D.new(); v.bus = "Sfx"; v.unit_size = 9; v.max_distance = 50; v.stream = get_stream("whirl"); v.stream.loop = true; add_child(v); whirls.append(v)
+	for i in 8:
+		var v := AudioStreamPlayer3D.new(); v.bus = "Sfx"; v.unit_size = 9; v.max_distance = 50; v.stream = get_stream("whirl"); v.stream.loop = true
+		v.pitch_scale = 1.0 / Sim.SPIN_EVERY / 3.5 # recorded at 3.5 turns a second
+		add_child(v); whirls.append(v)
 	song.volume_db = -60; air.volume_db = -60
 func get_stream(n: String, ext := ".ogg") -> AudioStream:
 	if not streams.has(n): streams[n] = load("res://art/snd/" + n + ext)

@@ -1,22 +1,16 @@
-// Last Tide server: static files plus an authoritative WebSocket game host.
+// Last Tide server: an authoritative WebSocket game host for the Windows game, and a health check.
 // Clients only ever send intentions (move, aim, buttons); all outcomes are decided here.
 const http = require('http');
-const fs = require('fs');
-const path = require('path');
 const crypto = require('crypto');
-const zlib = require('zlib');
 const { WebSocketServer } = require('ws');
-const Sim = require('./public/sim.js');
+const Sim = require('./sim.js');
 
-const PUB = path.join(__dirname, 'public');
-const FILES = { '/': 'index.html', '/index.html': 'index.html', '/style.css': 'style.css', '/sim.js': 'sim.js', '/client.js': 'client.js', '/scene.js': 'scene.js', '/three.module.min.js': 'three.module.min.js', '/menu.mp3': 'menu.mp3' };
-const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mp3': 'audio/mpeg' };
 const MAX_ROOMS = 100, MAX_CLIENTS = 500, LETTERS = 'BCDFGHJKLMNPQRSTVWXZ';
 
 function createServer(opts = {}) {
   // Seconds: gathering a public match, the last count once all are ready, between rounds, after a match.
   const cfg = { quickWait: 45, goWait: 3, roundWait: 5, endWait: 10, winAt: Sim.WIN_AT, ...opts };
-  const rooms = new Map(), packed = new Map();
+  const rooms = new Map();
 
   const server = http.createServer((req, res) => {
     const url = req.url.split('?')[0];
@@ -24,24 +18,7 @@ function createServer(opts = {}) {
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
       return res.end(JSON.stringify({ game: 'last-tide', ok: true, proto: Sim.PROTO, rooms: rooms.size, players: wss.clients.size }));
     }
-    const f = Object.hasOwn(FILES, url) && FILES[url];
-    if (!f || (req.method !== 'GET' && req.method !== 'HEAD')) { res.writeHead(404); return res.end('Not found'); }
-    fs.readFile(path.join(PUB, f), (err, data) => {
-      if (err) { res.writeHead(500); return res.end(); }
-      // Tell the page a game server is behind it, so the online buttons never depend on a second request.
-      if (f === 'index.html') data = Buffer.from(data.toString().replace('<html lang="en">', '<html lang="en" data-online>'));
-      if (f.endsWith('.mp3')) { // already compressed, and Safari only plays sound it can ask for in pieces
-        const n = data.length, r = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || ''), head = { 'content-type': TYPES['.mp3'], 'cache-control': 'max-age=604800', 'accept-ranges': 'bytes', 'x-content-type-options': 'nosniff' };
-        let a = 0, b = n - 1; const part = r && (r[1] || r[2]);
-        if (part) { if (r[1]) { a = +r[1]; if (r[2]) b = Math.min(b, +r[2]); } else a = Math.max(0, n - +r[2]); if (a > b) { res.writeHead(416, { 'content-range': `bytes */${n}` }); return res.end(); } head['content-range'] = `bytes ${a}-${b}/${n}`; }
-        res.writeHead(part ? 206 : 200, { ...head, 'content-length': b - a + 1 }); return res.end(req.method === 'HEAD' ? undefined : data.subarray(a, b + 1));
-      }
-      // The 3D library is large, so send it packed and let browsers keep it. It never changes under one name.
-      const gz = /\bgzip\b/.test(req.headers['accept-encoding'] || '');
-      if (gz) data = packed.get(f) || (packed.set(f, zlib.gzipSync(data)), packed.get(f));
-      res.writeHead(200, { 'content-type': TYPES[path.extname(f)], 'cache-control': f.startsWith('three') ? 'max-age=604800' : 'no-cache', 'x-content-type-options': 'nosniff', vary: 'accept-encoding', ...(gz && { 'content-encoding': 'gzip' }) });
-      res.end(req.method === 'HEAD' ? undefined : data);
-    });
+    res.writeHead(404); res.end('Not found');
   });
   const wss = new WebSocketServer({ server, maxPayload: 1024 });
 
@@ -128,7 +105,7 @@ function createServer(opts = {}) {
         const next = c.queue.shift(); c.ack = next.s; m.setInput(u, next);
       }
       m.step();
-      // Everyone gets the same picture, plus their own fighter's full state so their browser can run ahead of us.
+      // Everyone gets the same picture, plus their own fighter's full state so their game can run ahead of us.
       const body = JSON.stringify(m.snapshot()).slice(1), short = (k, v) => (typeof v === 'number' ? Math.round(v * 1e4) / 1e4 : v);
       for (const c of this.clients) if (c.ws.bufferedAmount < 65536) { const u = m.units[c.unit]; send(c, `{"t":"s","ack":${c.ack},${u?.alive ? `"me":${JSON.stringify(m.own(u), short)},` : ''}${body}`); }
       if (m.over && this.phase === 'play') {

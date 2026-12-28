@@ -1,25 +1,22 @@
-// Last Tide: the whole ruleset. Runs unchanged in Node (server) and the browser
-// (practice mode, movement prediction). No DOM, no network, no timers in here.
-(function (root, make) {
-  if (typeof module === 'object' && module.exports) module.exports = make();
-  else root.Sim = make();
-})(typeof self !== 'undefined' ? self : this, function () {
+// Last Tide: the whole ruleset, run by the server. The Windows game has its own copy in game/core/sim.gd.
+// No network and no timers in here.
+module.exports = (function () {
   const DT = 1 / 30;
   const ARENA = 105;          // island radius in tiles
-  const PROTO = 7;            // raised whenever game and server must be updated together
+  const PROTO = 8;            // raised whenever game and server must be updated together
   const WIN_AT = 5;           // rounds a crew needs to take the match
-  const SPIN_DMG = 190, SPIN_EVERY = 0.5; // the spin lands one heavy cut per turn of the blade
-  const WHIRL = 13;           // tiles a second at full spin; the nearer the mouse, the slower and tighter you turn
+  const SPIN_DMG = 61, SPIN_EVERY = 0.16; // the spin cuts everyone in reach once per turn of the blade, 6.25 times a second, always for the same
+  const WHIRL = 10;           // tiles a second at full spin; the nearer the mouse, the slower and tighter you turn
   // Leviathan: body radius, how far out it circles, and its bite and landing damage
   const PETS = { levi: { hp: 900, r: 0.95, orbit: 1.35, bite: 12, every: 1, reach: 2.2, stomp: 20 } };
   // Hit recovery: how long a hit keeps its victim from starting a skill, by what hit them. Core skills hold longest, and
   // a hit of STAGGER or more also knocks a spell out of their hands. Running is slowed meanwhile. Teleport always works,
   // it just takes REC_TELE longer to get going. Below zero: never, not even on a swirling target.
-  const REC = { whirl: 0.42, graze: 0.14, slice: 0.7, tusk: 0.5, spout: 0.45, zap: 0.2, ammo: 0.3, wave: -1, storm: 0.06, bomb: 0.5, geyser: 0.4 }, REC_TELE = 0.12, STAGGER = 0.3;
+  const REC = { whirl: 0.42, slice: 0.7, tusk: 0.5, spout: 0.45, zap: 0.2, ammo: 0.3, wave: -1, storm: 0.06, bomb: 0.5, geyser: 0.4 }, REC_TELE = 0.12, STAGGER = 0.3;
   // Swirling, from a live puddle: every hit holds its victim much longer, and even a scratch holds them a little.
   const SWIRL = 4, SWIRL_K = 1.7, SWIRL_MIN = 0.2;
   const UNIT_R = 0.45;        // a character is 0.9 tiles across
-  const PUDDLE_R = 3.6, GEYSER_R = 2.9, BOMB_R = 2.6;
+  const PUDDLE_R = 3.6, GEYSER_R = 2.9, BOMB_R = 1.5;
   const STORM_R = 4.8, STORM_TIME = 25;
   const LEASH = 56;           // two screens: a lamp goes out when its owner is farther than this
   const SPAWN = 38;           // each crew starts here on both axes, over 100 tiles from the other
@@ -34,7 +31,8 @@
   const F = { ALIVE: 1, SPIN: 2, VAULT: 4, STORM: 8, STUN: 16, REC: 32, WET: 64, BUSY: 128, SWIRL: 256 };
 
   // Casting speed, counted the old way: in frames of a 25-frame second. Each class has one value (frames, below) and
-  // every cast it makes, Teleport included, takes exactly that long before the next cast can start.
+  // every cast it makes, Teleport included, takes exactly that long before the next cast can start. A skill with its own
+  // frames (the storm lamp) uses those instead.
   // at: when in the cast the effect happens. The game itself still runs at 30 steps a second; the remainder carries over.
   // Skills marked move (spin, vault) are not casts: they chain out of anything. A swing also has its own pace.
   const FPS = 25, frames = n => n / FPS;
@@ -44,7 +42,7 @@
       name: 'Millwright', role: 'Spinning melee', frames: 12, hp: 2350, speed: 11, left: 3, right: 1,
       blurb: 'He took the blade from a drowned mill and never set it down.',
       skills: [TELEPORT,
-        { id: 'whirl', name: 'Mill turn', at: 0, cd: 0, move: true, text: 'Hold and steer the spin with your mouse. Each turn of the blade lands one heavy cut with its tip, so keep small circles tight around someone. Sitting on them barely scratches. Cannot be locked.' },
+        { id: 'whirl', name: 'Mill turn', at: 0, cd: 0, move: true, text: 'Hold and steer the spin with your mouse. The blade cuts everyone in reach just over six times a second, always just as hard. You travel a little slower than you run. Cannot be locked.' },
         { id: 'vault', name: 'Vault', at: 0, cd: 6, move: true, text: 'Leap to the spot. The landing hurts anyone close and briefly stuns every enemy on your screen.' },
         { id: 'slice', name: 'Mill slice', at: frames(11), cd: 0, swing: frames(25), text: 'One slow, enormous swing at close range.' },
       ],
@@ -53,7 +51,7 @@
       name: 'Lampwright', role: 'Trap layer', frames: 13, hp: 2300, speed: 11, left: 2, right: 1,
       blurb: 'Keeps the storm in glass, and lets it out near people.',
       skills: [TELEPORT,
-        { id: 'lamp', name: 'Storm lamp', cd: 0, text: 'Plant a lamp that shocks the nearest enemy. Five at most. They go out if you travel two screens away.' },
+        { id: 'lamp', name: 'Storm lamp', frames: 6, at: frames(2), cd: 0, text: 'Plant a lamp that shocks the nearest enemy. Five at most. They go out if you travel two screens away.' },
         { id: 'puddle', name: 'Live puddle', cd: 0, text: 'A wide burst of charged water, as often as you like. Barely hurts, but stuns, and leaves enemies swirling for 4 seconds: every hit then holds them far longer.' },
         { id: 'bomb', name: 'Waterbomb', cd: 0, text: 'Lob a heavy shell of water into the air. The farther you throw it, the longer it takes to come down, so stand close.' },
       ],
@@ -78,7 +76,7 @@
       ],
     },
   };
-  for (const c of Object.values(CLASSES)) { c.cast = frames(c.frames); c.skills = c.skills.map(s => ({ ...s, cast: s.move ? 0 : c.cast, at: s.at ?? frames(5) })); }
+  for (const c of Object.values(CLASSES)) { c.cast = frames(c.frames); c.skills = c.skills.map(s => ({ ...s, cast: s.move ? 0 : s.frames ? frames(s.frames) : c.cast, at: s.at ?? frames(5) })); }
   const CLASS_IDS = Object.keys(CLASSES);
   const OWN = ['x', 'y', 'face', 'n', 'sk', 'lock', 'jump', 'press', 'dest', 'act', 'whirl', 'vault', 'atk', 'swung', 'spun', 'cd', 'stun', 'stunSafe', 'rec', 'swirl', 'storm', 'wet', 'input'];
 
@@ -369,7 +367,7 @@
 
     stepUnit(u) {
       for (let n = 0; n < u.cd.length; n++) u.cd[n] = Math.max(0, u.cd[n] - DT);
-      u.atk = Math.max(-DT, u.atk - DT); u.swung = Math.max(0, u.swung - DT); u.rec = Math.max(0, u.rec - DT); u.spun = Math.max(0, u.spun - DT); u.swirl = Math.max(0, u.swirl - DT);
+      u.atk = Math.max(-DT, u.atk - DT); u.swung = Math.max(0, u.swung - DT); u.rec = Math.max(0, u.rec - DT); u.spun = Math.max(-DT, u.spun - DT); u.swirl = Math.max(0, u.swirl - DT);
       u.stun = Math.max(0, u.stun - DT); u.stunSafe = Math.max(0, u.stunSafe - DT);
       u.wet = !u.vault && hyp(u.x, u.y) > tideRadius(this.t);
       if (u.wet) {
@@ -405,11 +403,8 @@
           const d = hyp(w.x - u.x, w.y - u.y), x0 = u.x, y0 = u.y, sp = steer ? Math.min(WHIRL, d * 8) : WHIRL, there = d < 0.05 || runTo(u, w, sp, DT);
           if (d > 0.3) u.face = Math.atan2(w.y - y0, w.x - x0);
           if (u.spun <= 1e-6) {
-            u.spun = SPIN_EVERY; const pace = Math.min(1, hyp(u.x - x0, u.y - y0) / DT / 5); // a spin needs to travel to bite
-            for (const f of this.near(u.x, u.y, 1.9, u.team)) {
-              const tip = hyp(f.x - u.x, f.y - u.y) > 0.8, k = (tip ? 1 : 0.4) * (0.35 + 0.65 * pace);
-              this.hurt(f, SPIN_DMG * k, u.i, k > 0.7 ? REC.whirl : REC.graze);
-            }
+            u.spun = Math.min(0, u.spun) + SPIN_EVERY; // the remainder carries over, so the rate is exact
+            for (const f of this.near(u.x, u.y, 1.9, u.team)) this.hurt(f, SPIN_DMG, u.i, REC.whirl);
             this.cutThings(u, 1.9, SPIN_DMG);
           }
           if (!steer && (there || w.t <= 0)) u.whirl = null;
@@ -532,9 +527,9 @@
         (u.alive && F.ALIVE) | (u.whirl && F.SPIN) | (u.vault && F.VAULT) | (u.storm > 0 && F.STORM) | (u.stun > 0 && F.STUN) | (u.rec > 0 && F.REC) | (u.wet && F.WET) | (u.swirl > 0 && F.SWIRL) | ((u.act || u.press) && F.BUSY),
         Math.ceil(u.storm), u.cd.map(c => Math.round(c * 10) / 10), u.vault ? r2(u.vault.t / u.vault.d) : 0, this.lockOf(u)];
     }
-    // Everything a player's own browser needs to carry on simulating their fighter ahead of the server.
+    // Everything a player's own game needs to carry on simulating their fighter ahead of the server.
     own(u) { return Object.fromEntries(OWN.map(k => [k, u[k]])); }
-    // The browser's side of that: a match in which only one fighter moves and nobody can be hurt.
+    // The player's side of that, as the Windows game does it: a match in which only one fighter moves and nobody can be hurt.
     adopt(s, me) {
       this.t = s.k; s.u.forEach((r, i) => { const u = this.units[i]; u.x = r[0]; u.y = r[1]; u.alive = !!(r[4] & F.ALIVE); });
       this.pets = s.m.map(q => ({ id: q[0], k: 'levi', x: q[2], y: q[3], team: q[4], hp: q[5], by: q[6], stomp: 1 }));
@@ -644,4 +639,4 @@
   }
 
   return { DT, PROTO, WIN_AT, ARENA, SPIN_DMG, WHIRL, SPIN_EVERY, SWIRL, UNIT_R, PUDDLE_R, GEYSER_R, BOMB_R, onScreen, PETS, STORM_R, STORM_TIME, LEASH, REC, FPS, LOCK_RANGE, SPAWN, SIGHT, TELE_RANGE, TIDE, RUN, CAST, F, CLASSES, CLASS_IDS, SOLIDS, gap, hidden, blocked, collide, seeded, Match, runTo, tideRadius, cleanInput, fillRoster, idle };
-});
+})();

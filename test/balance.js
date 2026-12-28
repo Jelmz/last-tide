@@ -1,5 +1,5 @@
 // Bots only. Prints how each class does when teams are drawn at random.
-const S = require('../public/sim.js');
+const S = require('../sim.js');
 const N = +process.argv[2] || 200, st = {}, wins = [0, 0, 0]; let time = 0, slow = 0;
 for (const c of S.CLASS_IDS) st[c] = { n: 0, win: 0, kills: 0, dealt: 0, live: 0 };
 const t0 = Date.now(); let steps = 0;

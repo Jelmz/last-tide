@@ -1,4 +1,4 @@
-# Puts the game, the website and the server back to how they were at an earlier build.
+# Puts the game and the server back to how they were at an earlier build.
 # GitHub > Actions > Roll back > Run workflow, and type the build's number. Everyone's launcher then fetches that build.
 # Nothing is lost: it adds a commit on top, and every build stays, so you can come forward again with a newer number.
 name: Roll back
