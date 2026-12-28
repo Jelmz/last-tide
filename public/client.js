@@ -37,7 +37,7 @@ import { createScene, TW, TH, TEAM, iso, uniso } from './scene.js';
     const on = screen === 'menu' && !muted && !document.hidden; clearInterval(fade);
     if (on && song.paused) { song.volume = 0; song.play().catch(() => {}); }
     if (muted) return song.pause();
-    let t = performance.now(); fade = setInterval(() => { const n = performance.now(), v = song.volume + (n - t) * (on ? .0004 : -.001); t = n; song.volume = Math.min(.4, Math.max(0, v)); if (on ? v >= .4 : v <= 0) { clearInterval(fade); if (!on) song.pause(); } }, 50);
+    let t = performance.now(); fade = setInterval(() => { const n = performance.now(), v = song.volume + (n - t) * (on ? .0003 : -.001); t = n; song.volume = Math.min(.3, Math.max(0, v)); if (on ? v >= .3 : v <= 0) { clearInterval(fade); if (!on) song.pause(); } }, 50);
   }
   for (const e of ['pointerup', 'keyup', 'visibilitychange']) document.addEventListener(e, () => { if (e[0] === 'v' || song.paused) music(); });
   addEventListener('pointerdown', () => { if (!ac && window.AudioContext) { try { ac = new AudioContext(); } catch { /* no sound */ } } ac?.resume?.(); });
