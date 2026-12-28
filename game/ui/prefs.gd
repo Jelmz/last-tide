@@ -3,16 +3,18 @@ extends RefCounted
 const PATH := "user://settings.cfg"
 const SERVER := "https://last-tide.onrender.com"
 const PRESETS := {
-	"Low": {"scale": 0.77, "aa": 1, "shadows": 1, "ink": 1, "lights": 0, "fog": 0, "glow": 1, "detail": 0, "tex": 1},
-	"Medium": {"scale": 1.0, "aa": 2, "shadows": 2, "ink": 1, "lights": 0, "fog": 0, "glow": 1, "detail": 1, "tex": 2},
-	"High": {"scale": 1.0, "aa": 5, "shadows": 3, "ink": 1, "lights": 0, "fog": 1, "glow": 1, "detail": 2, "tex": 3},
-	"Ultra": {"scale": 1.0, "aa": 5, "shadows": 4, "ink": 1, "lights": 1, "fog": 2, "glow": 1, "detail": 3, "tex": 3},
+	"Low": {"scale": 0.77, "aa": 1, "shadows": 1, "ink": 1, "pbr": 0, "mirror": 0, "lights": 0, "fog": 0, "glow": 1, "detail": 0, "tex": 1},
+	"Medium": {"scale": 1.0, "aa": 2, "shadows": 2, "ink": 1, "pbr": 1, "mirror": 0, "lights": 0, "fog": 0, "glow": 1, "detail": 1, "tex": 2},
+	"High": {"scale": 1.0, "aa": 5, "shadows": 3, "ink": 1, "pbr": 1, "mirror": 1, "lights": 0, "fog": 1, "glow": 1, "detail": 2, "tex": 3},
+	"Ultra": {"scale": 1.0, "aa": 5, "shadows": 4, "ink": 1, "pbr": 1, "mirror": 2, "lights": 1, "fog": 2, "glow": 1, "detail": 3, "tex": 3},
 }
 # Name, the values it can take, and their labels.
 const GFX := [
 	["scale", "Render resolution", [0.5, 0.59, 0.67, 0.77, 0.9, 1.0], ["50%", "59%", "67%", "77%", "90%", "100%"]],
 	["aa", "Anti-aliasing", [0, 1, 2, 5, 3, 4], ["Off", "FXAA", "SMAA", "MSAA 4x and SMAA", "TAA", "FSR 2 upscaling"]],
-	["shadows", "Shadows", [0, 1, 2, 3, 4], ["Off", "Low", "Medium", "High", "Ultra"]],
+	["shadows", "Shadows", [0, 1, 2, 3, 4], ["Off", "Low", "Medium", "High", "Ultra, soft with distance"]],
+	["pbr", "Surface detail and shine", [0, 1], ["Off", "On"]],
+	["mirror", "Reflections in water", [0, 1, 2], ["Sky only", "On", "Full resolution"]],
 	["ink", "Drawn outlines", [0, 1], ["Off", "On"]],
 	["lights", "Shadows from lamps", [0, 1, 2], ["Off", "Large lamps", "Everything"]],
 	["fog", "Mist", [0, 1, 2], ["Off", "On", "High"]],
