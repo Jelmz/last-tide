@@ -3,20 +3,19 @@ extends RefCounted
 const PATH := "user://settings.cfg"
 const SERVER := "https://last-tide.onrender.com"
 const PRESETS := {
-	"Low": {"scale": 0.77, "aa": 1, "shadows": 1, "gi": 0, "ao": 0, "fog": 0, "ssr": 0, "glow": 1, "detail": 0, "tex": 1},
-	"Medium": {"scale": 1.0, "aa": 2, "shadows": 2, "gi": 0, "ao": 1, "fog": 1, "ssr": 0, "glow": 1, "detail": 1, "tex": 2},
-	"High": {"scale": 1.0, "aa": 2, "shadows": 3, "gi": 1, "ao": 2, "fog": 1, "ssr": 1, "glow": 1, "detail": 2, "tex": 3},
-	"Ultra": {"scale": 1.0, "aa": 5, "shadows": 4, "gi": 2, "ao": 3, "fog": 2, "ssr": 2, "glow": 1, "detail": 3, "tex": 3},
+	"Low": {"scale": 0.77, "aa": 1, "shadows": 1, "ink": 1, "lights": 0, "fog": 0, "glow": 1, "detail": 0, "tex": 1},
+	"Medium": {"scale": 1.0, "aa": 2, "shadows": 2, "ink": 1, "lights": 0, "fog": 0, "glow": 1, "detail": 1, "tex": 2},
+	"High": {"scale": 1.0, "aa": 5, "shadows": 3, "ink": 1, "lights": 0, "fog": 1, "glow": 1, "detail": 2, "tex": 3},
+	"Ultra": {"scale": 1.0, "aa": 5, "shadows": 4, "ink": 1, "lights": 1, "fog": 2, "glow": 1, "detail": 3, "tex": 3},
 }
 # Name, the values it can take, and their labels.
 const GFX := [
 	["scale", "Render resolution", [0.5, 0.59, 0.67, 0.77, 0.9, 1.0], ["50%", "59%", "67%", "77%", "90%", "100%"]],
 	["aa", "Anti-aliasing", [0, 1, 2, 5, 3, 4], ["Off", "FXAA", "SMAA", "MSAA 4x and SMAA", "TAA", "FSR 2 upscaling"]],
 	["shadows", "Shadows", [0, 1, 2, 3, 4], ["Off", "Low", "Medium", "High", "Ultra"]],
-	["gi", "Bounced light", [0, 1, 2], ["Off", "Screen space", "Global illumination"]],
-	["ao", "Contact shadows", [0, 1, 2, 3], ["Off", "Low", "High", "Ultra"]],
-	["fog", "Volumetric fog", [0, 1, 2], ["Off", "On", "High"]],
-	["ssr", "Reflections", [0, 1, 2], ["Off", "On", "High"]],
+	["ink", "Drawn outlines", [0, 1], ["Off", "On"]],
+	["lights", "Shadows from lamps", [0, 1, 2], ["Off", "Large lamps", "Everything"]],
+	["fog", "Mist", [0, 1, 2], ["Off", "On", "High"]],
 	["glow", "Bloom", [0, 1], ["Off", "On"]],
 	["detail", "Ground detail", [0, 1, 2, 3], ["Low", "Medium", "High", "Ultra"]],
 	["tex", "Texture filtering", [0, 1, 2, 3], ["2x", "4x", "8x", "16x"]],
@@ -45,6 +44,7 @@ static func load_all() -> void:
 				for q in d[k]:
 					if v.has(q) and typeof(v[q]) in [typeof(d[k][q]), TYPE_INT, TYPE_FLOAT]: d[k][q] = v[q]
 			else: d[k] = v
+	if PRESETS.has(d.preset): d.gfx = PRESETS[d.preset].duplicate() # what a preset means can change between builds
 	if d.id == "":
 		d.id = Marshalls.raw_to_base64(Crypto.new().generate_random_bytes(12)).replace("+", "a").replace("/", "b")
 		save()

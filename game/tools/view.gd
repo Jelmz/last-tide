@@ -17,7 +17,7 @@ func _initialize() -> void:
 		if ":" in an[i]: c0 = an[i].get_slice(":", 0); an[i] = an[i].get_slice(":", 1)
 		var f: Node3D = load("res://art/models/%s.glb" % c0).instantiate(); root.add_child(f)
 		for m in f.find_children("*", "MeshInstance3D", true, false):
-			for s in m.mesh.get_surface_count(): m.set_surface_override_material(s, Mats.wear(m.mesh.surface_get_material(s).resource_name, "m" if c0 in ["mill", "lamp", "fossil"] else "f"))
+			for s in m.mesh.get_surface_count(): m.set_surface_override_material(s, Mats.wear(m.mesh.surface_get_material(s).resource_name, c0))
 			m.set_instance_shader_parameter("team", Color(0.1, 0.35, 0.95) if i % 2 == 0 else Color(0.9, 0.08, 0.05))
 		var p: AnimationPlayer = f.find_children("*", "AnimationPlayer", true, false)[0]; p.play(an[i].get_slice("@", 0)); p.seek(float(an[i].get_slice("@", 1)), true); p.pause()
 		f.position.x = (i - (an.size() - 1) / 2.0) * gap; f.rotation.y = {"front": 0.35, "back": PI - 0.4, "side": PI / 2, "iso": 0.6, "face": 0.4, "big": 0.5}[how]

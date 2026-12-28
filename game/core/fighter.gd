@@ -3,8 +3,8 @@ extends Node3D
 const Sim = preload("res://core/sim.gd")
 const Mats = preload("res://core/mats.gd")
 const SCALE := 1.36
-const SEX := {"mill": "m", "lamp": "m", "sea": "f", "fossil": "m"}
-const STIFF := {"skirt": 1.6, "tasset": 4.0, "over": 1.4, "sash": 0.7, "lining": 1.4, "cape": 0.6, "hair": 0.7, "beard": 1.8, "rag": 0.25, "swing": 0.2, "hang": 0.35}
+const CREW := [Color("3f8cff"), Color("ff4650")]
+const STIFF := {"skirt": 2.2, "over": 2.0, "sash": 1.4, "cape": 1.3, "hair": 1.6, "hairs": 1.8, "rag": 0.5, "hang": 0.5}
 var world
 var cls := ""
 var body: Node3D
@@ -38,14 +38,15 @@ var husk_skel: Skeleton3D
 var husk_mesh: MeshInstance3D
 var staggered := false
 var jumping := false
+const WAKE := 0.2 # seconds the blade leaves its crescent behind it
 
 func setup(c: String, is_foe: bool, is_me: bool, w) -> void:
 	cls = c; foe = is_foe; mine = is_me; world = w
-	team_col = Color(1.0, 0.06, 0.03) if foe else Color(0.08, 0.32, 1.0)
+	team_col = CREW[int(foe)]
 	body = load("res://art/models/%s.glb" % cls).instantiate(); body.scale = Vector3.ONE * SCALE; add_child(body)
 	mesh = body.find_children("*", "MeshInstance3D", true, false)[0]; skel = body.find_children("*", "Skeleton3D", true, false)[0]; anim = body.find_children("*", "AnimationPlayer", true, false)[0]
-	for i in mesh.mesh.get_surface_count(): mesh.set_surface_override_material(i, Mats.wear(mesh.mesh.surface_get_material(i).resource_name, SEX[cls]))
-	mesh.extra_cull_margin = 2.0; mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	for i in mesh.mesh.get_surface_count(): mesh.set_surface_override_material(i, Mats.wear(mesh.mesh.surface_get_material(i).resource_name, cls))
+	mesh.layers = 2; mesh.extra_cull_margin = 2.0; mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	mesh.set_instance_shader_parameter("team", team_col)
 	for n in ["idle", "run", "whirl", "stun"]:
 		if anim.has_animation(n): anim.get_animation(n).loop_mode = Animation.LOOP_LINEAR
@@ -71,8 +72,8 @@ func _cloth() -> void:
 	var s := SpringBoneSimulator3D.new(); cloth = s; skel.add_child(s); s.setting_count = ch.size()
 	for i in ch.size():
 		s.set_root_bone_name(i, ch[i][0]); s.set_end_bone_name(i, ch[i][1])
-		s.set_stiffness(i, STIFF.get(ch[i][2], 1.0)); s.set_drag(i, 0.45); s.set_gravity(i, 0.55 if ch[i][2] in ["rag", "swing", "hang", "hair"] else 0.3); s.set_gravity_direction(i, Vector3.DOWN); s.set_radius(i, 0.035); s.set_enable_all_child_collisions(i, not ch[i][2] in ["rag", "swing", "hang", "beard"])
-	for q in [["L_Thigh", 0.085, 0.5], ["R_Thigh", 0.085, 0.5], ["L_Calf", 0.065, 0.48], ["R_Calf", 0.065, 0.48], ["Spine1", 0.14, 0.42]]:
+		s.set_stiffness(i, STIFF.get(ch[i][2], 1.0)); s.set_drag(i, 0.45); s.set_gravity(i, 0.6 if ch[i][2] == "hang" else 0.22); s.set_gravity_direction(i, Vector3.DOWN); s.set_radius(i, 0.03); s.set_enable_all_child_collisions(i, not ch[i][2] in ["rag", "hang", "hair", "hairs"])
+	for q in [["L_Thigh", 0.085, 0.5], ["R_Thigh", 0.085, 0.5], ["L_Calf", 0.065, 0.48], ["R_Calf", 0.065, 0.48]]:
 		var b := skel.find_bone(q[0])
 		if b < 0: continue
 		var c := SpringBoneCollisionCapsule3D.new(); c.radius = q[1]; c.height = q[2]; c.bone_name = q[0]; s.add_child(c)
@@ -89,7 +90,7 @@ func _husk() -> void:
 	for a in husk.find_children("*", "AnimationPlayer", true, false): a.free()
 	add_child(husk); husk_mesh = husk.find_children("*", "MeshInstance3D", true, false)[0]; husk_skel = husk.find_children("*", "Skeleton3D", true, false)[0]
 	for i in husk_mesh.mesh.get_surface_count(): husk_mesh.set_surface_override_material(i, mesh.get_surface_override_material(i))
-	husk_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; husk_mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; husk_mesh.set_instance_shader_parameter("team", team_col)
+	husk_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; husk_mesh.layers = 2; husk_mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; husk_mesh.set_instance_shader_parameter("team", team_col)
 func leave_husk(at: Vector3) -> void:
 	for i in skel.get_bone_count(): husk_skel.set_bone_pose(i, skel.get_bone_pose(i))
 	husk.global_transform = Transform3D(Basis(Vector3.UP, rotation.y).scaled(Vector3.ONE * SCALE), at); husk.visible = true; husk_mesh.set_instance_shader_parameter("hurt", hurt)
@@ -132,6 +133,7 @@ func show_state(u: Dictionary, dt: float, _own: bool) -> void:
 	var p := Vector3(u.x, 0, u.y)
 	if last == Vector3.INF or last.distance_to(p) > 3.0: speed = 0.0 if last == Vector3.INF else speed
 	elif dt > 0: speed = lerpf(speed, last.distance_to(p) / dt, min(1.0, dt * 18))
+	if last != Vector3.INF and last.distance_to(p) > 3.0: jumping = true
 	last = p
 	if u.fl & Sim.VAULT: p.y = sin(clampf(u.vt, 0, 1) * PI) * 3.2
 	position = p
@@ -173,22 +175,23 @@ func _trail(dt: float) -> void:
 	if trail == null: return
 	trail_on = max(0.0, trail_on - dt); trail_t += dt
 	var now: float = trail_t
+	var wake := minf(WAKE, Sim.SPIN_EVERY * 0.7) if spinning else WAKE # a crescent, never a closed disc
 	if trail_on > 0:
 		var t := skel.global_transform * skel.get_bone_global_pose(tip_bone)
-		var a := t * Vector3(0, 0, 1.7)
-		var b := t * Vector3(0, 0, 0.45)
+		var a := t * Vector3(0, 0, 2.0)
+		var b := t * Vector3(0, 0, 0.5)
 		if spinning: # the blade covers a lot of ground between frames: fill in the arc so the trail stays round
 			for j in range(3, 0, -1):
 				var back := Basis(Vector3.UP, TAU / Sim.SPIN_EVERY * dt * j / 4.0)
 				trail_pts.append([position + back * (a - position), position + back * (b - position), now - dt * j / 4.0])
 		trail_pts.append([a, b, now])
-	while trail_pts.size() and now - trail_pts[0][2] > 0.16: trail_pts.pop_front()
+	while trail_pts.size() and now - trail_pts[0][2] > wake: trail_pts.pop_front()
 	trail_mesh.clear_surfaces()
 	if trail_pts.size() < 2: return
 	trail_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 	for i in trail_pts.size():
 		var q: Array = trail_pts[i]
-		var k: float = 1.0 - (now - q[2]) / 0.16
+		var k: float = 1.0 - (now - q[2]) / wake
 		trail_mesh.surface_set_color(Color(1, 1, 1, k)); trail_mesh.surface_set_uv(Vector2(k, 0)); trail_mesh.surface_add_vertex(q[0])
 		trail_mesh.surface_set_color(Color(1, 1, 1, k)); trail_mesh.surface_set_uv(Vector2(k, 1)); trail_mesh.surface_add_vertex(q[1])
 	trail_mesh.surface_end()

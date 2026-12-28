@@ -6,11 +6,11 @@ Last Tide is an original game. It stands on these works:
 |---|---|---|
 | Engine | [Godot Engine](https://godotengine.org) 4.7.1, © 2014-present Godot Engine contributors, © 2007-2014 Juan Linietsky, Ariel Manzur | MIT |
 | Base bodies and motion capture for the fighters | [Microsoft Rocketbox Avatar Library](https://github.com/microsoft/Microsoft-Rocketbox), © 2020 Microsoft | MIT |
-| Scanned surfaces and props (stone, timber, ground, rocks, ships and more) | [Poly Haven](https://polyhaven.com) | CC0 |
+| Scanned props and grain (timber, rocks, ships and more), redrawn in flat tones by our shaders | [Poly Haven](https://polyhaven.com) | CC0 |
 | Fonts: Alegreya Sans, Grenze Gotisch | Google Fonts | SIL OFL 1.1, see `ui/fonts/LICENSE.txt` |
 | Menu music: "Sport Intense Metal (Fast and Strong)" by strawberry_candy | supplied by the game's owner | as given by its source |
 
-The buildings, armour, weapons, creatures and sound effects are made by the scripts in `tools/art`.
+The fighters’ faces, hair, clothes and weapons, the buildings, creatures, painted sky, icons and sound effects are made by the scripts in `tools/art`.
 
 ## MIT License (Godot Engine, Microsoft Rocketbox)
 

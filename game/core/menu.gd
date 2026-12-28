@@ -45,9 +45,9 @@ func _panel_page() -> CenterContainer:
 # ---- Main menu ----
 func _menu() -> void:
 	page = Control.new(); Kit.fill(page); page.mouse_filter = MOUSE_FILTER_IGNORE; add_child(page)
-	var l := _shade(Color(0, 0, 0, 0.86), Color(0, 0, 0, 0)); l.set_anchors_preset(PRESET_LEFT_WIDE); l.anchor_right = 0.42; page.add_child(l)
-	var l2 := _shade(Color(0, 0, 0, 0), Color(0, 0, 0, 0.88)); l2.set_anchors_preset(PRESET_RIGHT_WIDE); l2.anchor_left = 0.62; page.add_child(l2)
-	var r := _shade(Color(0, 0, 0, 0), Color(0, 0, 0, 0.86)); r.set_anchors_preset(PRESET_FULL_RECT); r.anchor_left = 0.6; page.add_child(r)
+	var l := _shade(Color(0.04, 0.025, 0.12, 0.86), Color(0.04, 0.025, 0.12, 0)); l.set_anchors_preset(PRESET_LEFT_WIDE); l.anchor_right = 0.42; page.add_child(l)
+	var l2 := _shade(Color(0.04, 0.025, 0.12, 0), Color(0.04, 0.025, 0.12, 0.88)); l2.set_anchors_preset(PRESET_RIGHT_WIDE); l2.anchor_left = 0.62; page.add_child(l2)
+	var r := _shade(Color(0.04, 0.025, 0.12, 0), Color(0.04, 0.025, 0.12, 0.86)); r.set_anchors_preset(PRESET_FULL_RECT); r.anchor_left = 0.6; page.add_child(r)
 	var m := _margin(56); page.add_child(m)
 	var name_box := LineEdit.new(); name_box.text = Prefs.d.name; name_box.placeholder_text = "Castaway"; name_box.max_length = 14; name_box.custom_minimum_size.y = 44
 	name_box.text_changed.connect(func(t): Prefs.d.name = t; Prefs.save())
@@ -58,7 +58,7 @@ func _menu() -> void:
 	code.text_submitted.connect(func(_t): join.call())
 	note_l = Kit.para(message, 18, Color("f0c27a"))
 	var gap := Control.new(); gap.size_flags_vertical = SIZE_EXPAND_FILL
-	var title := Kit.label("Last Tide", 132, Kit.BONE, true); title.add_theme_color_override("font_shadow_color", Color.BLACK); title.add_theme_constant_override("shadow_offset_y", 5)
+	var title := Kit.label("Last Tide", 132, Kit.BONE, true); title.add_theme_color_override("font_shadow_color", Color("d8385c")); title.add_theme_constant_override("shadow_offset_y", 6); title.add_theme_constant_override("shadow_offset_x", 5); title.add_theme_color_override("font_outline_color", Color("140c2c")); title.add_theme_constant_override("outline_size", 16)
 	var left := Kit.col([title, Kit.para("Four against four. One life each. The sea takes the rest.", 22), gap, Kit.label("Your name", 16, Kit.DIM), name_box,
 		Kit.button("Find a match", main.connect_to.bind({"mode": "quick"}), true), Kit.button("Make a private room", main.connect_to.bind({"mode": "create"})), Kit.row([Kit.grow(code), Kit.button("Join", join)]),
 		Kit.button("Practice against bots", main.start_local), Kit.button("Settings", settings), Kit.button("Exit game", main.quit), note_l], 12)
@@ -77,19 +77,22 @@ func _picker() -> void:
 	var c: Dictionary = Sim.CLASSES[id]
 	pick_box.add_child(Kit.label(c.name, 58, Kit.BONE, true))
 	pick_box.add_child(Kit.para(c.blurb, 20))
-	pick_box.add_child(Kit.label("%s. Casts in %d frames." % [c.role, c.frames], 18, Color("c9c1b3")))
+	pick_box.add_child(Kit.label("%s. Casts in %d frames." % [c.role, c.frames], 18, Color("d6cfe8")))
 	for i in c.skills.size():
 		var q: Dictionary = c.skills[i]
 		var ic := TextureRect.new(); ic.custom_minimum_size = Vector2(52, 52); ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; ic.size_flags_vertical = SIZE_SHRINK_BEGIN
 		var path := "res://art/icons/%s.png" % q.id
 		if ResourceLoader.exists(path): ic.texture = load(path)
-		pick_box.add_child(Kit.row([ic, Kit.grow(Kit.col([Kit.label("%s   [%s]" % [q.name, Prefs.key_name(Prefs.d.keys["r%d" % i])], 19), Kit.para(q.text, 18, Color("c9c1b3"))], 2))], 12))
+		pick_box.add_child(Kit.row([ic, Kit.grow(Kit.col([Kit.label("%s   [%s]" % [q.name, Prefs.key_name(Prefs.d.keys["r%d" % i])], 19), Kit.para(q.text, 18, Color("d6cfe8"))], 2))], 12))
 	var g := GridContainer.new(); g.columns = 2
 	for k in Sim.CLASS_IDS:
-		var b := Kit.grow(Kit.button(Sim.CLASSES[k].name, func(): Prefs.d.cls = k; Prefs.save(); main.world.stage(k); _picker()))
-		if k == id: b.add_theme_stylebox_override("normal", Kit.box(Color("3a1a1c"), Kit.BRASS, 2))
+		var b := Kit.grow(Kit.button(Sim.CLASSES[k].name, func(): Prefs.d.cls = k; Prefs.save(); main.world.stage(k); _picker())); _face(b, k)
+		if k == id: b.add_theme_stylebox_override("normal", Kit.slant(Kit.PICKED, Kit.BRASS, 2))
 		g.add_child(b)
 	pick_box.add_child(g)
+
+func _face(b: Button, k: String) -> void:
+	b.icon = load("res://art/icons/card_%s.png" % k); b.expand_icon = true; b.custom_minimum_size.y = 64; b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.add_theme_constant_override("icon_max_width", 60)
 
 # A build can come out while you play. Say so here; the launcher fetches it.
 func _look_for_update() -> void:
@@ -125,13 +128,13 @@ func lobby(m: Dictionary) -> void:
 		var list: Array = m.members.filter(func(p): return int(p.team) == t)
 		for i in 4:
 			if i >= list.size(): l.add_child(Kit.label("Bot" if m.bots else "Open place", 19, Kit.DIM)); continue
-			l.add_child(Kit.row([Kit.grow(Kit.label("%s%s, %s" % [list[i].name, " (you)" if list[i].you else "", Sim.CLASSES[list[i].cls].name], 19)), Kit.label("Ready" if list[i].ready else "Not ready", 17, Color("8fd18a") if list[i].ready else Color("c08a5a"))]))
+			l.add_child(Kit.row([Kit.grow(Kit.label("%s%s, %s" % [list[i].name, " (you)" if list[i].you else "", Sim.CLASSES[list[i].cls].name], 19)), Kit.label("Ready" if list[i].ready else "Not ready", 17, Color("7fe8b0") if list[i].ready else Color("ffab5e"))]))
 		var p := PanelContainer.new(); p.add_child(l); crews.add_child(Kit.grow(p))
 	inner.add_child(crews)
 	var g := Kit.row([])
 	for k in Sim.CLASS_IDS:
-		var b := Kit.grow(Kit.button(Sim.CLASSES[k].name, func(): Prefs.d.cls = k; Prefs.save(); main.tell({"t": "cls", "cls": k})))
-		if k == mine: b.add_theme_stylebox_override("normal", Kit.box(Color("3a1a1c"), Kit.BRASS, 2))
+		var b := Kit.grow(Kit.button(Sim.CLASSES[k].name, func(): Prefs.d.cls = k; Prefs.save(); main.tell({"t": "cls", "cls": k}))); _face(b, k)
+		if k == mine: b.add_theme_stylebox_override("normal", Kit.slant(Kit.PICKED, Kit.BRASS, 2))
 		g.add_child(b)
 	inner.add_child(g)
 	var foot := Kit.row([])
@@ -153,7 +156,7 @@ func escape() -> void:
 	else: pause()
 func _overlay(content: Control, back: Callable) -> void:
 	if over and is_instance_valid(over): over.queue_free()
-	over = ColorRect.new(); over.color = Color(0, 0, 0, 0.62); Kit.fill(over); over.set_meta("back", back)
+	over = ColorRect.new(); over.color = Color(0.04, 0.025, 0.12, 0.68); Kit.fill(over); over.set_meta("back", back)
 	var c := CenterContainer.new(); Kit.fill(c); over.add_child(c)
 	var p := PanelContainer.new(); p.add_child(content); c.add_child(p); add_child(over)
 func pause() -> void:

@@ -2,8 +2,8 @@ extends Node3D
 # Everything that flies, burns, bleeds or bursts. Repeated things are kept in pools and reused.
 const Sim = preload("res://core/sim.gd")
 const Mats = preload("res://core/mats.gd")
-const ALLY := Color(0.12, 0.42, 1.0)
-const FOE := Color(1.0, 0.1, 0.04)
+const ALLY := Color("3f8cff") # the same two colours everywhere
+const FOE := Color("ff4650")
 var world
 var live := {} # id -> node, for shots, lamps, pools and creatures
 var storms := {}
@@ -25,32 +25,29 @@ static func col(team: int) -> Color: return FOE if team else ALLY
 
 func _ready() -> void:
 	for i in 96:
-		var d := Decal.new(); d.texture_albedo = load("res://art/fx/blood_%d.png" % (i % 5)); d.texture_normal = load("res://art/fx/blood_n.png"); d.texture_orm = load("res://art/fx/blood_orm.png"); d.size = Vector3(1, 1.2, 1); d.visible = false; d.normal_fade = 0.4; d.distance_fade_enabled = true; d.distance_fade_begin = 45; add_child(d); decals.append(d)
+		var d := Decal.new(); d.texture_albedo = load("res://art/fx/blood_%d.png" % (i % 5)); d.cull_mask = 1; d.size = Vector3(1, 1.2, 1); d.visible = false; d.normal_fade = 0.4; d.distance_fade_enabled = true; d.distance_fade_begin = 45; add_child(d); decals.append(d)
 	for i in 14:
 		var l := OmniLight3D.new(); l.visible = false; l.shadow_enabled = false; l.omni_attenuation = 1.2; add_child(l); lights.append(l)
 	var sh := ShaderMaterial.new(); sh.shader = load("res://shaders/burst.gdshader")
 	for i in 40:
 		var m := MeshInstance3D.new(); m.mesh = PlaneMesh.new(); m.material_override = sh; m.visible = false; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m); bursts.append(m)
-	# Particle recipes: count, seconds, spread, speed, gravity, size, colour ramp, texture, light-emitting
-	_recipe("blood", 14, 46, 0.75, 70, [3, 9.5], -19, [0.05, 0.2], [Color(0.4, 0.008, 0.005), Color(0.2, 0.0, 0.0), Color(0.1, 0, 0, 0)], "dot", 0.0, true)
-	_recipe("mist", 10, 9, 0.55, 80, [0.6, 2.4], -2, [0.7, 1.7], [Color(0.11, 0.004, 0.003, 0.3), Color(0.06, 0, 0, 0)], "smoke", 0.0)
-	_recipe("gush", 5, 150, 1.0, 85, [3, 13], -20, [0.06, 0.3], [Color(0.42, 0.008, 0.005), Color(0.2, 0, 0), Color(0.1, 0, 0, 0)], "dot", 0.0, true)
-	_recipe("dust", 8, 26, 1.3, 88, [1.5, 6], 0.6, [0.8, 2.4], [Color(0.3, 0.29, 0.28, 0.45), Color(0.2, 0.2, 0.21, 0)], "smoke", 0.0)
-	_recipe("spark", 12, 34, 0.5, 80, [4, 13], -9, [0.03, 0.1], [Color(1, 1, 1), Color(1, 1, 1, 0)], "dot", 6.0, true)
-	_recipe("ash", 12, 40, 0.9, 60, [0.4, 2.8], 2.4, [0.04, 0.13], [Color(1, 1, 1), Color(1, 1, 1, 0)], "dot", 5.0)
-	_recipe("spray", 12, 34, 0.8, 75, [2, 9], -14, [0.08, 0.35], [Color(0.2, 0.25, 0.28, 0.7), Color(0.12, 0.16, 0.19, 0)], "dot", 0.0, true)
-	_recipe("chips", 10, 22, 0.8, 75, [3, 9], -18, [0.04, 0.13], [Color(0.75, 0.66, 0.5), Color(0.5, 0.44, 0.35), Color(0.4, 0.35, 0.3, 0)], "dot", 0.0)
+	# Particle recipes: count, seconds, spread, speed, gravity, size, first and last colour, picture, brightness, stretched along its flight
+	_recipe("blood", 14, 34, 0.7, 65, [3, 10], -19, [0.10, 0.30], [Color(0.72, 0.008, 0.035), Color(0.36, 0.0, 0.02)], "dot", 1.0, true)
+	_recipe("mist", 10, 7, 0.45, 80, [0.8, 3.0], -2, [0.5, 1.2], [Color(0.62, 0.012, 0.04), Color(0.30, 0.0, 0.02)], "smoke", 1.0)
+	_recipe("gush", 5, 110, 1.0, 85, [3, 13], -20, [0.12, 0.42], [Color(0.75, 0.008, 0.035), Color(0.34, 0.0, 0.02)], "dot", 1.0, true)
+	_recipe("dust", 8, 16, 0.85, 88, [1.5, 6], 0.6, [0.6, 1.6], [Color(0.42, 0.36, 0.50), Color(0.24, 0.20, 0.36)], "smoke", 1.0)
+	_recipe("spark", 12, 22, 0.45, 80, [4, 13], -9, [0.16, 0.42], [Color(1, 1, 1), Color(1, 1, 1)], "star", 1.0)
+	_recipe("ash", 12, 26, 0.8, 60, [0.4, 2.8], 2.4, [0.08, 0.22], [Color(1, 1, 1), Color(1, 1, 1)], "star", 1.0)
+	_recipe("spray", 12, 26, 0.75, 75, [2, 9], -14, [0.10, 0.36], [Color(0.75, 0.95, 1.0), Color(0.22, 0.55, 0.75)], "dot", 1.0, true)
+	_recipe("chips", 10, 18, 0.8, 75, [3, 9], -18, [0.08, 0.22], [Color(0.85, 0.74, 0.60), Color(0.45, 0.35, 0.40)], "dot", 1.0)
 	_weather()
 
 func _recipe(n: String, copies: int, count: int, life: float, spread: float, sp: Array, grav: float, size: Array, ramp: Array, tex: String, glow: float, streak := false) -> void:
 	var p := ParticleProcessMaterial.new(); p.direction = Vector3.UP; p.spread = spread; p.initial_velocity_min = sp[0]; p.initial_velocity_max = sp[1]; p.gravity = Vector3(0, grav, 0); p.scale_min = size[0]; p.scale_max = size[1]; p.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE; p.emission_sphere_radius = 0.18; p.damping_min = 0.6; p.damping_max = 2.0; p.angle_max = 360
 	var g := Gradient.new(); g.colors = PackedColorArray(ramp); g.offsets = PackedFloat32Array(range(ramp.size()).map(func(i): return i / float(ramp.size() - 1)))
 	var gt := GradientTexture1D.new(); gt.gradient = g; p.color_ramp = gt
-	if tex == "smoke": var c := Curve.new(); c.add_point(Vector2(0, 0.4)); c.add_point(Vector2(1, 1)); var ct := CurveTexture.new(); ct.curve = c; p.scale_curve = ct
-	var m := StandardMaterial3D.new(); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.albedo_texture = load("res://art/fx/%s.png" % tex); m.vertex_color_use_as_albedo = true; m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; m.billboard_keep_scale = true
-	if glow > 0: m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; m.albedo_color = Color(glow, glow, glow)
-	elif tex == "dot": m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; m.alpha_scissor_threshold = 0.25; m.roughness = 0.2
-	else: m.proximity_fade_enabled = true; m.proximity_fade_distance = 0.6
+	var c := Curve.new(); c.add_point(Vector2(0, 0.35)); c.add_point(Vector2(0.18, 1)); c.add_point(Vector2(1, 0)); var ct := CurveTexture.new(); ct.curve = c; p.scale_curve = ct # drawn things shrink away, they do not fade
+	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; m.alpha_scissor_threshold = 0.5; m.albedo_texture = load("res://art/fx/%s.png" % tex); m.vertex_color_use_as_albedo = true; m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; m.billboard_keep_scale = true; m.albedo_color = Color(glow, glow, glow)
 	var q := QuadMesh.new(); q.material = m; q.size = Vector2.ONE if not streak else Vector2(0.45, 1.6)
 	if streak: p.particle_flag_align_y = true; m.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED; m.cull_mode = BaseMaterial3D.CULL_DISABLED; p.angle_max = 0
 	pools[n] = []; pool_at[n] = 0
@@ -58,11 +55,13 @@ func _recipe(n: String, copies: int, count: int, life: float, spread: float, sp:
 		var e := GPUParticles3D.new(); e.one_shot = true; e.emitting = false; e.amount = count; e.lifetime = life; e.explosiveness = 0.95; e.process_material = p; e.draw_pass_1 = q; e.randomness = 0.6; e.local_coords = false; e.visibility_aabb = AABB(Vector3(-9, -3, -9), Vector3(18, 14, 18)); e.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if streak: e.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY
 		add_child(e); pools[n].append(e)
-var rain: GPUParticles3D
-func _weather() -> void:
-	rain = GPUParticles3D.new(); var p := ParticleProcessMaterial.new(); p.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX; p.emission_box_extents = Vector3(24, 1, 24); p.direction = Vector3(0.18, -1, 0.05); p.spread = 2; p.initial_velocity_min = 24; p.initial_velocity_max = 30; p.gravity = Vector3.ZERO; p.particle_flag_align_y = true
-	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.albedo_color = Color(0.55, 0.66, 0.78, 0.13); m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var q := QuadMesh.new(); q.size = Vector2(0.012, 0.75); q.material = m; rain.draw_pass_1 = q; rain.process_material = p; rain.amount = 1500; rain.lifetime = 0.62; rain.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY; rain.visibility_aabb = AABB(Vector3(-30, -20, -30), Vector3(60, 40, 60)); rain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(rain)
+var leaves: GPUParticles3D
+func _weather() -> void: # leaves on the wind
+	leaves = GPUParticles3D.new(); var p := ParticleProcessMaterial.new(); p.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX; p.emission_box_extents = Vector3(20, 3, 20); p.direction = Vector3(-1, -0.45, 0.5); p.spread = 18; p.initial_velocity_min = 0.9; p.initial_velocity_max = 2.0; p.gravity = Vector3(0, -0.12, 0); p.scale_min = 0.12; p.scale_max = 0.22; p.particle_flag_rotate_y = true
+	p.turbulence_enabled = true; p.turbulence_noise_strength = 0.8; p.turbulence_noise_scale = 3.0; p.turbulence_influence_min = 0.02; p.turbulence_influence_max = 0.08; p.angle_min = 0; p.angle_max = 360; p.angular_velocity_min = -160; p.angular_velocity_max = 160
+	var g := Gradient.new(); g.colors = PackedColorArray([Color("f07a55"), Color("d6425a"), Color("ffb27a")]); g.offsets = PackedFloat32Array([0, 0.5, 1]); var gt := GradientTexture1D.new(); gt.gradient = g; p.color_initial_ramp = gt
+	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.vertex_color_use_as_albedo = true; m.vertex_color_is_srgb = true; m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var q: ArrayMesh = world._leaf_mesh(); q.surface_set_material(0, m); leaves.draw_pass_1 = q; leaves.process_material = p; leaves.amount = 90; leaves.lifetime = 5.0; leaves.preprocess = 5.0; leaves.visibility_aabb = AABB(Vector3(-30, -20, -30), Vector3(60, 40, 60)); leaves.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(leaves)
 
 func puff(n: String, p: Vector3, tint := Color.WHITE, dir := Vector3.UP) -> void:
 	if p.distance_squared_to(world.focus3) > 1600: return
@@ -72,7 +71,7 @@ func puff(n: String, p: Vector3, tint := Color.WHITE, dir := Vector3.UP) -> void
 	if n in ["spark", "ash"]:
 		var k := n + tint.to_html()
 		if not pools.has(k): # glowing particles need their own colour
-			var m: QuadMesh = e.draw_pass_1.duplicate(); var sm: StandardMaterial3D = m.material.duplicate(); sm.albedo_color = Color(tint.r * 3, tint.g * 3, tint.b * 3); m.material = sm; pools[k] = m
+			var m: QuadMesh = e.draw_pass_1.duplicate(); var sm: StandardMaterial3D = m.material.duplicate(); sm.albedo_color = Color(tint.lerp(Color.WHITE, 0.35) * 1.35, 1.0); m.material = sm; pools[k] = m
 		e.draw_pass_1 = pools[k]
 	e.restart()
 func glow(p: Vector3, c: Color, e: float, r: float, life: float) -> void:
@@ -89,7 +88,7 @@ func burst(kind: float, p: Vector3, size: Vector2, c: Color, life: float, basis_
 	_until(m, life, func(k): m.set_instance_shader_parameter("k", k))
 func stain(p: Vector3, size: float) -> void:
 	var d := decals[next_decal]; next_decal = (next_decal + 1) % decals.size()
-	d.position = Vector3(p.x, 0.1, p.z); d.rotation.y = randf() * TAU; d.size = Vector3(size, 1.4, size) * Vector3(1.6, 1, 1.6); d.visible = true
+	d.position = Vector3(p.x, 0.1, p.z); d.rotation.y = randf() * TAU; d.size = Vector3(size, 1.4, size) * Vector3(1.5, 1, 1.5); d.visible = true
 func stump(f, bone: int, p: Vector3) -> void:
 	puff("gush", p); puff("mist", p)
 	var a := BoneAttachment3D.new(); f.skel.add_child(a); a.bone_idx = f.skel.get_bone_parent(bone)
@@ -108,7 +107,7 @@ func _worn(file: String) -> Dictionary: # models made of the same stuff fighters
 	s.free(); return out
 func fling(p: Vector3, dir: Vector3, n: int) -> void:
 	for i in n:
-		var m := MeshInstance3D.new(); m.mesh = _bit(randi()); add_child(m); m.position = p + Vector3(randf() - 0.5, randf() * 0.8, randf() - 0.5); m.scale = Vector3.ONE * randf_range(0.9, 1.7)
+		var m := MeshInstance3D.new(); m.mesh = _bit(randi()); m.layers = 2; add_child(m); m.position = p + Vector3(randf() - 0.5, randf() * 0.8, randf() - 0.5); m.scale = Vector3.ONE * randf_range(0.9, 1.7)
 		bits.append({"n": m, "v": dir * randf_range(1, 6) + Vector3(randfn(0, 3.4), randf_range(3, 10), randfn(0, 3.4)), "w": Vector3(randfn(0, 9), randfn(0, 9), randfn(0, 9)), "t": 0.0, "d": false})
 	while bits.size() > 70: bits.pop_front().n.queue_free()
 
@@ -127,7 +126,7 @@ func clear() -> void:
 	clocks = []
 func tick(dt: float) -> void:
 	t += dt
-	rain.position = world.focus3 + Vector3(-1, 13, -1)
+	leaves.position = world.focus3 + Vector3(3, 5, -2)
 	for i in range(clocks.size() - 1, -1, -1):
 		var c: Array = clocks[i]; var k: float = (t - c[1]) / c[2]
 		if k >= 1.0:
@@ -151,6 +150,7 @@ func _keep(seen: Dictionary, key, make: Callable) -> Node3D:
 	return live[key]
 func _mi(m: Mesh, mat: Material = null, shadow := true) -> MeshInstance3D:
 	var n := MeshInstance3D.new(); n.mesh = m
+	n.layers = 2
 	if mat: n.material_override = mat
 	if not shadow: n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return n
@@ -199,7 +199,7 @@ func _shot(q: Dictionary) -> Node3D:
 	_team(n, q.team); return n
 func _creature(q: Dictionary) -> Node3D:
 	var n := Node3D.new(); var b: Node3D = load("res://art/models/%s.glb" % "levi").instantiate(); n.add_child(b); b.scale = Vector3.ONE * 1.25
-	var m: MeshInstance3D = b.find_children("*", "MeshInstance3D", true, false)[0]
+	var m: MeshInstance3D = b.find_children("*", "MeshInstance3D", true, false)[0]; m.layers = 2
 	for i in m.mesh.get_surface_count(): m.set_surface_override_material(i, Mats.wear(m.mesh.surface_get_material(i).resource_name))
 	var an: AnimationPlayer = b.find_children("*", "AnimationPlayer", true, false)[0]; an.get_animation("idle").loop_mode = Animation.LOOP_LINEAR; an.play("idle"); an.seek(randf())
 	n.set_meta("an", an); n.set_meta("m", m); n.set_meta("up", 0.0); _team(n, q.team); _light(n, q.team, 1.4, 5, 3.6)
@@ -259,7 +259,7 @@ func frame(s: Dictionary, dt: float) -> void:
 		if storms.has(i): var n: Node3D = storms[i]; n.position = Vector3(u.x, 0.05, u.y); n.rotation.y -= dt * 2.6; n.scale = n.scale.lerp(Vector3.ONE * (1.0 if u.st > 3 else 0.86 + 0.08 * sin(t * 9)), min(1.0, dt * 7))
 		if u.fl & Sim.ALIVE and u.fl & Sim.WET and randf() < dt * 14: puff("spray", Vector3(u.x, 0.2, u.y))
 		if u.fl & Sim.ALIVE and u.hp / u.max < 0.4 and randf() < dt * 3.0: stain(Vector3(u.x + randfn(0, 0.2), 0, u.y + randfn(0, 0.2)), randf_range(0.25, 0.6))
-		if u.fl & Sim.STUN and u.fl & Sim.ALIVE and randf() < dt * 16: puff("spark", Vector3(u.x, 1.4, u.y), Color(0.5, 0.85, 1.0))
+		if u.fl & Sim.STUN and u.fl & Sim.ALIVE and randf() < dt * 16: puff("spark", Vector3(u.x, 1.4, u.y), Color(1.0, 0.86, 0.35))
 
 var _sm: ShaderMaterial
 func _swirl_mat() -> ShaderMaterial:
@@ -297,11 +297,11 @@ func bolt(a: Vector3, b: Vector3, c: Color) -> void:
 		var p := a.lerp(b, i / float(n))
 		if i < n: p += side * randfn(0, 0.4) + Vector3(0, randfn(0, 0.3), 0)
 		_streak(prev, p, 0.42, c, 0.17); prev = p
-func _streak(a: Vector3, b: Vector3, w: float, c: Color, life: float) -> void:
+func _streak(a: Vector3, b: Vector3, w: float, c: Color, life: float, kind := 1.0) -> void:
 	var x := b - a
 	if x.length() < 0.05: return
 	var mid := (a + b) / 2; var y: Vector3 = (world.cam.global_position - mid).normalized(); var z := x.normalized().cross(y).normalized(); y = z.cross(x.normalized())
-	burst(1, mid, Vector2(x.length() * 1.06, w), c, life, Basis(x.normalized(), y, z))
+	burst(kind, mid, Vector2(x.length() * 1.06, w), c, life, Basis(x.normalized(), y, z))
 func event(e: Array, s: Dictionary) -> void:
 	match e[0]:
 		"hit":
@@ -316,7 +316,7 @@ func event(e: Array, s: Dictionary) -> void:
 			for i in 7: stain(p + Vector3(randfn(0, 1.2), 0, randfn(0, 1.2)), randf_range(1.2, 3.4))
 		"tele":
 			var c := col(world.side.call(world.main.roster[int(e[5])].team)); var a := Vector3(e[1], 1.3, e[2]); var b := Vector3(e[3], 1.3, e[4])
-			_streak(a, b, 1.7, c, 0.3); _streak(b + Vector3(0, -1.3, 0), b + Vector3(0, 2.6, 0), 1.5, c, 0.28); puff("ash", a, c); puff("ash", b, c); puff("spark", b, c); glow(b + Vector3(0, 0.6, 0), c, 3, 7, 0.35); glow(a, c, 1.5, 6, 0.3)
+			_streak(a, b, 1.15, c, 0.3, 2.0); _streak(b + Vector3(0, -1.3, 0), b + Vector3(0, 3.0, 0), 0.9, c, 0.26, 2.0); puff("ash", a, c); puff("ash", b, c); puff("spark", b, c); glow(b + Vector3(0, 0.6, 0), c, 3, 7, 0.35); glow(a, c, 1.5, 6, 0.3)
 		"cast":
 			var i := int(e[1]); var u = s.u[i]; var c := col(world.side.call(world.main.roster[i].team)); var id: String = Sim.CLASSES[world.main.roster[i].cls].skills[int(e[2])].id
 			if id in ["tusk", "wave", "ammo", "spout", "storm", "levi", "geyser", "bomb", "lamp", "puddle"]:
@@ -324,7 +324,7 @@ func event(e: Array, s: Dictionary) -> void:
 		"zap":
 			var c := col(world.side.call(int(e[5]))); var a := Vector3(e[1], 1.5, e[2]); var b := Vector3(e[3], 1.3, e[4]); bolt(a, b, c.lerp(Color.WHITE, 0.25)); bolt(a, b, c); puff("spark", b, c.lerp(Color.WHITE, 0.4)); glow(b, c, 3.5, 7, 0.16)
 		"boom":
-			var p := Vector3(e[2], 0.14, e[3]); burst(0, p, Vector2.ONE * float(e[4]) * 2.6, Color(1, 0.75, 0.5), 0.5); burst(0, p, Vector2(34, 34), Color(0.6, 0.5, 0.4), 0.6); puff("dust", p); puff("dust", p + Vector3(0.6, 0, 0.3)); puff("chips", p)
+			var p := Vector3(e[2], 0.14, e[3]); burst(0, p, Vector2.ONE * float(e[4]) * 2.6, Color(1, 0.72, 0.42), 0.5); burst(3, p, Vector2(34, 34), Color(1.0, 0.8, 0.5), 0.6); puff("dust", p); puff("dust", p + Vector3(0.6, 0, 0.3)); puff("chips", p)
 		"burst":
 			var c := col(world.side.call(int(e[4]))); var p := Vector3(e[2], 0.3, e[3])
 			match e[1]:
@@ -335,7 +335,7 @@ func event(e: Array, s: Dictionary) -> void:
 				"bomb":
 					glow(p + Vector3(0, 1, 0), c, 6, 9, 0.35); burst(0, p * Vector3(1, 0, 1) + Vector3(0, 0.12, 0), Vector2.ONE * Sim.BOMB_R * 2.5, c.lerp(Color.WHITE, 0.3), 0.45); puff("dust", p); puff("spark", p, c)
 					for i in 6: var a := i * TAU / 6; puff("spray", p + Vector3(cos(a), 0.2, sin(a)) * 1.2, Color.WHITE, Vector3(cos(a), 1.2, sin(a)))
-		"stun": var u = s.u[int(e[1])]; puff("spark", Vector3(u[0], 1.6, u[1]), Color(0.5, 0.85, 1.0))
+		"stun": var u = s.u[int(e[1])]; puff("spark", Vector3(u[0], 1.6, u[1]), Color(1.0, 0.86, 0.35))
 		"puff": puff("dust", Vector3(e[1], 0.6, e[2])); puff("spray", Vector3(e[1], 0.6, e[2]))
 		"block": puff("chips", Vector3(e[1], 1.2, e[2])); puff("spark", Vector3(e[1], 1.2, e[2]), Color(1, 0.8, 0.5))
 		"bite":

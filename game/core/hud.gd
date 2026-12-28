@@ -3,7 +3,7 @@ extends Control
 const Sim = preload("res://core/sim.gd")
 const Kit = preload("res://ui/kit.gd")
 const Prefs = preload("res://ui/prefs.gd")
-const YOU := Color("f4ead0")
+const YOU := Color("fff3df")
 var icons := {}
 var main
 var nums := [] # floating numbers
@@ -35,13 +35,13 @@ func event(e: Array, _s: Dictionary) -> void:
 	match e[0]:
 		"hit":
 			var who := int(e[4])
-			if int(e[5]) == me or who == me: nums.append({"t": t, "d": 0.8, "x": e[1], "y": e[2], "v": str(roundi(e[3])), "size": 20 + min(20, e[3] / 11.0), "c": Color("ff5a48") if who == me else Color("f3e7cf"), "o": randf_range(-14, 14)})
+			if int(e[5]) == me or who == me: nums.append({"t": t, "d": 0.8, "x": e[1], "y": e[2], "v": str(roundi(e[3])), "size": 20 + min(20, e[3] / 11.0), "c": Color("ff5b62") if who == me else Color("fff0c8"), "o": randf_range(-14, 14)})
 		"phit":
-			if int(e[4]) == me: nums.append({"t": t, "d": 0.6, "x": e[1], "y": e[2], "v": str(roundi(e[3])), "size": 18, "c": Color("a9c4c8"), "o": randf_range(-10, 10)})
+			if int(e[4]) == me: nums.append({"t": t, "d": 0.6, "x": e[1], "y": e[2], "v": str(roundi(e[3])), "size": 18, "c": Color("9fe0f0"), "o": randf_range(-10, 10)})
 		"stun":
 			var p: Array = _s.u[int(e[1])]
 			nums.append({"t": t, "d": 0.9, "x": p[0], "y": p[1], "v": "Stunned", "size": 22, "c": Color("9feaff"), "o": 0})
-		"block": nums.append({"t": t, "d": 0.6, "x": e[1], "y": e[2], "v": "Blocked", "size": 20, "c": Color("cbd6dc"), "o": 0})
+		"block": nums.append({"t": t, "d": 0.6, "x": e[1], "y": e[2], "v": "Blocked", "size": 20, "c": Color("d9d2ff"), "o": 0})
 		"kill":
 			var by := int(e[1])
 			var who := int(e[2])
@@ -74,10 +74,12 @@ func text(f: Font, p: Vector2, t: String, size: int, c: Color, align := 0, outli
 	p.x -= w * align / 2.0
 	if outline: draw_string_outline(f, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, size, outline, Color(0, 0, 0, 0.85 * c.a))
 	draw_string(f, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, size, c)
+func lean(r: Rect2, c: Color, k := 0.32) -> void: # a slanted slab
+	var d := r.size.y * k; draw_colored_polygon(PackedVector2Array([r.position + Vector2(d, 0), r.position + Vector2(r.size.x + d, 0), r.end, r.position + Vector2(0, r.size.y)]), c)
 func bar(r: Rect2, k: float, c: Color) -> void:
-	draw_rect(r.grow(1.5), Color(0, 0, 0, 0.85))
-	draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(k, 0, 1), r.size.y)), c)
-	draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(k, 0, 1), r.size.y * 0.4)), Color(1, 1, 1, 0.13))
+	k = clampf(k, 0, 1); lean(r.grow(2), Color("120c26e6"))
+	if k <= 0.005: return
+	lean(Rect2(r.position, Vector2(r.size.x * k, r.size.y)), c.darkened(0.25)); lean(Rect2(r.position + Vector2(r.size.y * 0.16, 0), Vector2(r.size.x * k, r.size.y * 0.5)), c.lightened(0.12))
 func screen_of(x: float, y: float, h: float) -> Vector2: return main.world.screen_of(x, y, h)
 
 func _draw() -> void:
@@ -96,7 +98,7 @@ func _plates() -> void:
 		if p.x < -80 or p.x > size.x + 80 or p.y < -40 or p.y > size.y + 60: continue
 		var w := 74.0 if i == main.me else 62.0
 		bar(Rect2(p.x - w / 2, p.y, w, 5), u.hp / u.max, col_of(i))
-		text(bold_f, p - Vector2(0, 7), main.roster[i].name, 16, YOU if i == main.me else (Color("ff9a8c") if main.side(main.roster[i].team) else Color("a9d4ff")), 1)
+		text(bold_f, p - Vector2(0, 7), main.roster[i].name, 16, YOU if i == main.me else (Color("ffa0a4") if main.side(main.roster[i].team) else Color("a8d2ff")), 1)
 	for q in s.m:
 		if q.hp > 0.995 and main.hover != 8 + q.id and main.lock != 8 + q.id: continue
 		var p := screen_of(q.x, q.y, 5.1)
@@ -118,23 +120,23 @@ func _top() -> void:
 	# Rounds won: a mark for each, filling towards the middle.
 	for t in 2:
 		var won: int = main.wins[_ours() if t == 0 else 1 - _ours()]
-		for i in main.goal: var x: float = c + (-82.0 - i * 18 if t == 0 else 82.0 + i * 18); draw_circle(Vector2(x, 52), 6.5, Color(0, 0, 0, 0.85)); draw_circle(Vector2(x, 52), 4.5, (Kit.ALLY if t == 0 else Kit.FOE) if i < won else Color("3a3530"))
+		for i in main.goal: var x: float = c + (-100.0 - i * 18 if t == 0 else 100.0 + i * 18); draw_circle(Vector2(x, 52), 6.5, Color(0, 0, 0, 0.85)); draw_circle(Vector2(x, 52), 4.5, (Kit.ALLY if t == 0 else Kit.FOE) if i < won else Color("3b3368"))
 	var T: Dictionary = Sim.TIDE
 	var k: float = s.k
 	var v: float = clampf(T.start - k, 0, T.start) if k < T.start else max(0.0, T.end - k)
-	draw_rect(Rect2(c - 74, 0, 148, 66), Kit.PANEL); draw_line(Vector2(c - 74, 66), Vector2(c + 74, 66), Kit.LINE, 2)
+	draw_colored_polygon(PackedVector2Array([Vector2(c - 90, 0), Vector2(c + 90, 0), Vector2(c + 66, 68), Vector2(c - 66, 68)]), Kit.PANEL); draw_line(Vector2(c - 66, 68), Vector2(c + 66, 68), Kit.BRASS, 3)
 	text(title_f, Vector2(c, 36), "%d:%02d" % [int(v) / 60, int(v) % 60], 34, Kit.BONE, 1, 0)
 	text(body_f, Vector2(c, 57), "until the tide" if k < T.start else "tide rising" if k < T.end else "high tide", 15, Kit.DIM, 1, 0)
 	var n := [0, 0]
 	for i in s.u.size():
 		var t: int = main.side(main.roster[i].team)
-		var x: float = c - 74 - 8 - (n[0] + 1) * 92 + 4 if t == 0 else c + 74 + 8 + n[1] * 92 - 4
+		var x: float = c - 92 - 8 - (n[0] + 1) * 92 + 4 if t == 0 else c + 92 + 8 + n[1] * 92 - 4
 		n[t] += 1
 		var alive: bool = (s.u[i].fl & Sim.ALIVE) != 0
-		draw_rect(Rect2(x, 0, 88, 40), Kit.PANEL)
-		text(bold_f, Vector2(x + 44, 18), main.roster[i].name.left(10), 15, (col_of(i) if alive else Color("6b645b")), 1, 0)
+		draw_rect(Rect2(x, 0, 88, 40), Kit.PANEL); draw_rect(Rect2(x, 38, 88, 2), col_of(i) if alive else Kit.LINE)
+		text(bold_f, Vector2(x + 44, 18), main.roster[i].name.left(10), 15, (col_of(i) if alive else Color("7d759f")), 1, 0)
 		if alive: bar(Rect2(x + 6, 28, 76, 5), s.u[i].hp / s.u[i].max, col_of(i))
-		else: text(body_f, Vector2(x + 44, 34), "dead", 13, Color("8f1a22"), 1, 0)
+		else: text(body_f, Vector2(x + 44, 34), "dead", 13, Color("ff5560"), 1, 0)
 
 func _feed() -> void:
 	var t: float = main.now()
@@ -156,14 +158,14 @@ func _skills() -> void:
 	var W := list.size() * S + (list.size() - 1) * gap
 	var x0 := (size.x - W) / 2
 	var y := size.y - S - 34
-	bar(Rect2(x0, y - 50, W, 17), u.hp / u.max, Color("9c1c26"))
+	bar(Rect2(x0, y - 50, W, 17), u.hp / u.max, Color("e2385a"))
 	text(bold_f, Vector2(size.x / 2, y - 36), str(int(u.hp)) if own else "You are down. Click to follow another crewmate", 15, Color.WHITE, 1, 4)
 	for i in list.size():
 		var q: Dictionary = list[i]
 		var r := Rect2(x0 + i * (S + gap), y, S, S)
 		var L: bool = sl.left == i
 		var R: bool = sl.right == i
-		draw_rect(r, Color("0d0c0e"))
+		draw_rect(r, Color("171132"))
 		if not icons.has(q.id): icons[q.id] = load("res://art/icons/%s.png" % q.id) # kept: a texture let go inside _draw is drawn white
 		if icons[q.id]: draw_texture_rect(icons[q.id], r.grow(-2), false, Color.WHITE if own else Color(0.35, 0.35, 0.35))
 		var cd: float = u.cd[i] if i < u.cd.size() else 0.0
@@ -171,14 +173,14 @@ func _skills() -> void:
 			draw_rect(Rect2(r.position, Vector2(S, S * cd / q.cd)), Color(0, 0, 0, 0.72))
 			text(title_f, r.position + Vector2(S / 2, S / 2 + 12), str(int(ceil(cd))), 34, Kit.BONE, 1)
 		var edge: Color = Kit.LINE
-		if R or L: edge = Color("d9b36a") if R else Color("b9c2c6")
+		if R or L: edge = Color("ffc264") if R else Color("9fdcff")
 		draw_rect(r, edge, false, 3 if R or L else 1.5)
 		var tag := ""
 		var hot := Kit.BONE
 		match q.id:
 			"storm":
 				if u.st > 0: tag = "%ds" % u.st
-				if own and u.st < 5: hot = Color("ff5a48"); draw_rect(r.grow(2), Color(1, 0.25, 0.2, 0.55 + 0.45 * sin(main.now() * 8)), false, 3)
+				if own and u.st < 5: hot = Color("ff5b62"); draw_rect(r.grow(2), Color(1, 0.25, 0.2, 0.55 + 0.45 * sin(main.now() * 8)), false, 3)
 			"lamp": tag = "%d/5" % s.l.filter(func(l): return l.by == main.me).size()
 			"levi":
 				for p in s.m:
@@ -187,7 +189,7 @@ func _skills() -> void:
 		if R or L:
 			var t := "Both" if L and R else "Right" if R else "Left"
 			text(bold_f, r.position + Vector2(S / 2, -9), t, 15, edge, 1)
-		text(bold_f, r.position + Vector2(6, 19), Prefs.key_name(K["r%d" % i]), 16, Color("e9cf96"), 0)
+		text(bold_f, r.position + Vector2(6, 19), Prefs.key_name(K["r%d" % i]), 16, Color("ffe09a"), 0)
 		text(body_f, r.position + Vector2(S / 2, S + 18), q.name, 15, Kit.BONE if own else Kit.DIM, 1)
 
 func _target() -> void:
@@ -214,21 +216,21 @@ func _map() -> void:
 	var sq := 0.68
 	var at := func(x: float, y: float) -> Vector2: return mid + Vector2((x - y) * 0.7071, (x + y) * 0.7071 * sq) * k
 	draw_set_transform(mid, 0, Vector2(1, sq))
-	draw_circle(Vector2.ZERO, Sim.ARENA * k + 3, Color(0.02, 0.03, 0.04, 0.9))
+	draw_circle(Vector2.ZERO, Sim.ARENA * k + 3, Color(0.05, 0.05, 0.17, 0.92))
 	var R := Sim.tide_radius(s.k)
-	draw_circle(Vector2.ZERO, R * k, Color("2e2925"))
-	draw_arc(Vector2.ZERO, R * k, 0, TAU, 96, Color("8fa3a5"), 2, true)
-	if R > Sim.TIDE.min + 1: draw_arc(Vector2.ZERO, Sim.TIDE.min * k, 0, TAU, 32, Color("c9bfa888"), 1, true)
+	draw_circle(Vector2.ZERO, R * k, Color("2f3a5c"))
+	draw_arc(Vector2.ZERO, R * k, 0, TAU, 96, Color("9fe0f0"), 2, true)
+	if R > Sim.TIDE.min + 1: draw_arc(Vector2.ZERO, Sim.TIDE.min * k, 0, TAU, 32, Color("ffc26488"), 1, true)
 	draw_set_transform(Vector2.ZERO)
 	for q in Sim.SOLIDS:
-		if q.kind == "tree": draw_circle(at.call(q.x, q.y), 1.5, Color("4b4f42")); continue
-		if q.r > 0: draw_circle(at.call(q.x, q.y), q.r * k * 1.1, Color("857b6f")); continue
+		if q.kind == "tree": draw_circle(at.call(q.x, q.y), 1.5, Color("e0647a")); continue
+		if q.r > 0: draw_circle(at.call(q.x, q.y), q.r * k * 1.1, Color("a99fd0")); continue
 		var pts := PackedVector2Array()
 		for c in [[-1, -1], [1, -1], [1, 1], [-1, 1]]:
 			var a: float = c[0] * q.hw
 			var b: float = c[1] * q.hh
 			pts.append(at.call(q.x + a * q.cos - b * q.sin, q.y + a * q.sin + b * q.cos))
-		draw_colored_polygon(pts, Color("857b6f"))
+		draw_colored_polygon(pts, Color("a99fd0"))
 	var spots := []
 	for i in s.u.size():
 		if s.u[i].fl & Sim.ALIVE:
@@ -243,4 +245,4 @@ func _map() -> void:
 			for m in n:
 				if abs(spots[m].p.x - spots[n].p.x) < 54 and abs(spots[m].ty - spots[n].ty) < 13: spots[n].ty = spots[m].ty - 13; again = true
 	for q in spots: draw_circle(q.p, 6.5 if q.i == main.me else 5.5, Color.BLACK, true, -1, true); draw_circle(q.p, 5.0 if q.i == main.me else 4.0, Color.WHITE if q.i == main.me else col_of(q.i), true, -1, true)
-	for q in spots: text(bold_f, Vector2(clampf(q.p.x, o.x + 26, o.x + W - 26), max(13.0, q.ty)), main.roster[q.i].name, 13, Color.WHITE if q.i == main.me else (Color("ff9a8c") if main.side(main.roster[q.i].team) else Color("a9d4ff")), 1, 4)
+	for q in spots: text(bold_f, Vector2(clampf(q.p.x, o.x + 26, o.x + W - 26), max(13.0, q.ty)), main.roster[q.i].name, 13, Color.WHITE if q.i == main.me else (Color("ffa0a4") if main.side(main.roster[q.i].team) else Color("a8d2ff")), 1, 4)

@@ -1,81 +1,84 @@
 extends RefCounted
-# Every surface in the game by name. Scans bring their own textures; these are the overrides and the tiling ones.
-# d: texture set, s: tiles per metre of UV, then grading.
+# Every surface in the game by name: a lit colour, a shaded colour, and how it is drawn.
+# ink: width of the drawn outline. pic: a scan read as three flat tones, for grain and planks. s: how often it repeats.
 const SET := {
-	"stone": {"d": "rock", "sat": 0.16, "bright": 0.42, "moss": 0.75, "wet": 0.55, "see": true, "bump": 1.4, "s": 1.0},
-	"trim": {"d": "rock", "sat": 0.1, "bright": 0.52, "moss": 0.35, "wet": 0.5, "see": true, "s": 1.3},
-	"slate": {"d": "stone", "sat": 0.2, "bright": 0.95, "wet": 0.8, "moss": 0.5, "see": true, "s": 1.0, "tint": Color(0.75, 0.85, 1.0)},
-	"wood": {"d": "wood", "sat": 0.6, "bright": 0.7, "see": true, "s": 1.0},
-	"iron": {"d": "rust", "sat": 0.5, "bright": 0.55, "see": true, "s": 1.0},
-	"brass": {"d": "iron", "sat": 0.9, "bright": 1.0, "see": true, "s": 1.0, "tint": Color(1.0, 0.75, 0.4)},
-	"bark": {"d": "bark", "sat": 0.3, "bright": 0.85, "moss": 0.5, "see": true, "bump": 1.6, "s": 1.0},
-	"bone": {"d": "stone", "sat": 0.25, "bright": 2.6, "s": 3.0, "wet": 0.3, "tint": Color(1.0, 0.92, 0.76)},
-	"dutch_ship_medium_hull": {"sat": 0.4, "bright": 0.62, "see": true, "moss": 0.7, "wet": 0.6}, "dutch_ship_medium_rigging": {"sat": 0.35, "bright": 0.6, "see": true}, "dutch_ship_medium_sails": {"cut": true, "sat": 0.3, "bright": 0.42, "see": true},
-	"gothic_statue": {"sat": 0.12, "bright": 0.42, "moss": 0.5, "metal": 0.25, "see": true}, "cannon_01": {"sat": 0.5, "bright": 0.7},
-	"grass_medium_01": {"cut": true, "sway": 0.8, "sat": 0.5, "bright": 0.62}, "grass_medium_02": {"cut": true, "sway": 0.8, "sat": 0.45, "bright": 0.45}, "nettle_plant": {"cut": true, "sway": 0.8, "sat": 0.4, "bright": 0.5}, "fern_02": {"cut": true, "sway": 0.5, "sat": 0.42, "bright": 0.42},
-	"rock_moss_set_02": {"sat": 0.35, "bright": 0.62}, "boulder_03": {"sat": 0.12, "bright": 0.45, "moss": 0.5}, "coast_land_rocks_03": {"sat": 0.25, "bright": 0.45, "wet": 0.8}, "coastal_cliff_02": {"sat": 0.3, "bright": 0.6, "wet": 0.7},
-	"brass_candleholders_flame": {"flame": Color(1.0, 0.5, 0.16), "e": 9.0}, "street_lamp_01_bulb": {"flame": Color(1.0, 0.56, 0.2), "e": 14.0}, "street_lamp_01_glass": {"glass": Color(1.0, 0.55, 0.2), "e": 1.6}, "Lantern_01_glass": {"glass": Color(1.0, 0.55, 0.2), "e": 1.0},
-	"coal": {"flame": Color(1.0, 0.32, 0.07), "e": 7.0}, "glass": {"window": true},
+	"stone": {"c": ["8f84a6", "40386a"], "fade": 0.7, "rim": 0.15, "pic": "rock", "s": 0.7, "see": true}, "trim": {"c": ["b9a9bd", "594c7a"], "rim": 0.3, "see": true}, "slate": {"c": ["3c4a80", "1d214c"], "fade": 1.0, "rim": 0.25, "see": true},
+	"wood": {"c": ["75504a", "36263f"], "pic": "wood", "see": true}, "iron": {"c": ["56617c", "262848"], "see": true}, "brass": {"c": ["e6b04a", "7d4a35"], "metal": 1.0, "see": true}, "bark": {"c": ["57405f", "281d40"], "pic": "bark", "ink": 0.9, "rim": 0.4, "see": true},
+	"bone": {"c": ["efe3cd", "9c87a0"], "ink": 0.8}, "coal": {"c": ["ff9a4a", "ff7030"], "glow": 1.0, "rim": 0.0}, "glass": {"window": true},
+	"dutch_ship_medium_hull": {"c": ["80504a", "3a2642"], "pic": "dutch_ship_medium_hull", "rim": 0.3, "see": true}, "dutch_ship_medium_rigging": {"c": ["5c4250", "2c2140"], "pic": "dutch_ship_medium_rigging", "rim": 0.1, "see": true}, "dutch_ship_medium_sails": {"c": ["d3c2c0", "7c6790"], "pic": "dutch_ship_medium_sails", "cut": true, "rim": 0.1, "see": true},
+	"gothic_statue": {"c": ["a79fbd", "4c4476"], "pic": "gothic_statue", "ink": 0.9, "see": true}, "cannon_01": {"c": ["4f5a78", "20223f"], "pic": "cannon_01", "ink": 1.2},
+	"rock_moss_set_02": {"c": ["6f7a94", "2f3260"], "pic": "rock_moss_set_02", "ink": 0.9}, "boulder_03": {"c": ["857da0", "3a3364"], "pic": "boulder_03", "ink": 1.2}, "coast_land_rocks_03": {"c": ["7a7396", "2f2b58"], "pic": "coast_land_rocks_03"}, "coastal_cliff_02": {"c": ["8b7f9f", "3a3266"], "pic": "coastal_cliff_02"},
+	"dead_tree_trunk_02": {"c": ["6d5268", "302246"], "pic": "dead_tree_trunk_02", "ink": 1.0}, "root_cluster_02": {"c": ["5f465c", "2a1e40"], "pic": "root_cluster_02"}, "dry_branches_medium_01": {"c": ["6a5062", "2c2040"], "pic": "dry_branches_medium_01"},
+	"street_lamp_01": {"c": ["444c6c", "1c1d38"], "pic": "street_lamp_01", "ink": 0.9}, "street_lamp_01_glass": {"flame": "ffcf80", "a": 0.45}, "street_lamp_01_bulb": {"flame": "fff0c0"}, "Lantern_01_brass": {"c": ["e6b04a", "7d4a35"], "metal": 1.0}, "Lantern_01_glass": {"flame": "ffcf80", "a": 0.45},
+	"treasure_chest": {"c": ["a06a48", "4c2c44"], "pic": "treasure_chest", "ink": 1.2}, "wooden_crate_02": {"c": ["97705a", "46304c"], "pic": "wooden_crate_02", "ink": 1.2}, "wooden_barrels_01_barrel01": {"c": ["8d604c", "3f2a46"], "pic": "wooden_barrels_01_barrel01", "ink": 1.2}, "wooden_barrels_01_barrel02": {"c": ["7d5a54", "382846"], "pic": "wooden_barrels_01_barrel02", "ink": 1.2}, "wooden_barrels_01_pieces": {"c": ["8d604c", "3f2a46"], "pic": "wooden_barrels_01_pieces", "ink": 1.0},
+	"large_castle_door": {"c": ["7a5450", "38263f"], "pic": "large_castle_door", "see": true}, "large_iron_gate": {"c": ["4f5a78", "20223f"], "pic": "large_iron_gate", "see": true},
+	"brass_candleholders_01": {"c": ["e6b04a", "7d4a35"], "pic": "brass_candleholders_01"}, "brass_candleholders_02": {"c": ["e6b04a", "7d4a35"], "pic": "brass_candleholders_02"}, "brass_candleholders_03": {"c": ["e6b04a", "7d4a35"], "pic": "brass_candleholders_03"}, "brass_candleholders_candles": {"c": ["f6e6cc", "b48a96"]}, "brass_candleholders_flame": {"flame": "ffd27a"},
 }
-# What fighters wear. d: texture set, s: tiles per metre of cloth.
+# What fighters and creatures are made of. Third and fourth values: the colour of hair at its tips, and how much.
 const WEAR := {
-	"skin": {"av": "body", "skin": 1.0, "sat": 0.55, "bright": 0.62, "wet": 0.5, "tint": Color(0.95, 0.97, 1.0)}, "face": {"av": "head", "skin": 1.0, "sat": 0.55, "bright": 0.66, "wet": 0.35, "tint": Color(0.95, 0.97, 1.0)},
-	"linen_dark": {"d": "linen", "s": 2.6, "sat": 0.2, "bright": 0.22, "sheen": 0.2}, "hessian": {"d": "linen", "s": 2.2, "sat": 0.45, "bright": 0.36, "sheen": 0.2},
-	"team_cloth": {"d": "linen", "s": 2.6, "sat": 0.05, "bright": 0.42, "sheen": 0.25}, "robe": {"d": "linen", "s": 2.8, "sat": 0.1, "bright": 0.2, "sheen": 0.3, "tint": Color(0.8, 0.95, 1.1)},
-	"leather": {"d": "leather", "s": 1.0, "sat": 0.45, "bright": 0.32, "rough": 1.0, "wet": 0.12, "wear": 0.35, "wear_col": Color(0.3, 0.2, 0.13)}, "hide": {"d": "hide", "s": 1.0, "sat": 0.5, "bright": 0.4, "wear": 0.3, "wear_col": Color(0.4, 0.28, 0.18)},
-	"iron": {"d": "iron", "s": 0.8, "sat": 0.3, "bright": 0.42, "rough": 1.0, "metal_add": 0.75, "rough_add": 0.05, "bump": 1.5, "wear": 0.8, "wear_col": Color(0.72, 0.72, 0.74)}, "iron_bright": {"rim": 0.0, "d": "iron", "s": 0.7, "sat": 0.15, "bright": 0.72, "rough": 0.7, "metal_add": 0.9, "bump": 1.6, "wear": 0.9, "wear_col": Color(0.85, 0.86, 0.88)},
-	"edge": {"d": "iron", "s": 1.0, "sat": 0.0, "bright": 1.5, "rough": 0.3, "metal_add": 1.0, "wear": 1.0, "wear_col": Color(0.95, 0.95, 0.97)}, "rust": {"d": "rust", "s": 0.8, "sat": 0.75, "bright": 0.5, "metal_add": 0.45, "bump": 1.4, "wear": 0.5, "wear_col": Color(0.6, 0.55, 0.5)},
-	"mail": {"mail": true, "d": "iron", "s": 1.0, "sat": 0.1, "bright": 0.5, "metal_add": 0.8, "wear": 0.2}, "brass": {"d": "iron", "s": 1.0, "sat": 0.9, "bright": 0.62, "metal_add": 0.9, "rough": 0.8, "tint": Color(1.0, 0.72, 0.38), "wear": 0.8, "wear_col": Color(1.0, 0.8, 0.45)},
-	"wood": {"rim": 0.0, "d": "wood", "s": 1.4, "sat": 0.6, "bright": 0.45, "wear": 0.25, "wear_col": Color(0.4, 0.3, 0.2)}, "fur": {"d": "fur", "s": 2.0, "sat": 0.5, "bright": 0.2, "wet": 0.3, "sheen": 0.4, "tint": Color(1.0, 0.85, 0.7)}, "hair_dark": {"d": "fur", "s": 2.0, "sat": 0.2, "bright": 0.1, "wet": 0.5, "sheen": 0.3, "rough": 0.7}, "hair_pale": {"d": "fur", "s": 2.0, "sat": 0.1, "bright": 0.32, "wet": 0.6, "sheen": 0.3, "rough": 0.6, "tint": Color(0.75, 0.9, 0.88)},
-	"bone": {"d": "stone", "s": 1.5, "sat": 0.25, "bright": 2.0, "rough": 0.75, "bump": 0.7, "tint": Color(1.0, 0.88, 0.68), "wear": 0.35, "wear_col": Color(0.85, 0.76, 0.58), "wet": 0.2}, "bone_dark": {"d": "stone", "s": 1.5, "sat": 0.25, "bright": 0.6, "rough": 0.7, "tint": Color(1.0, 0.86, 0.66), "wear": 0.5, "wear_col": Color(0.62, 0.52, 0.36)},
-	"coral": {"d": "rock", "s": 2.0, "sat": 0.1, "bright": 1.0, "bump": 1.6, "tint": Color(0.95, 0.34, 0.26), "skin": 0.4, "wear": 0.6, "wear_col": Color(0.95, 0.72, 0.6), "wet": 0.7}, "shell": {"d": "stone", "s": 1.0, "sat": 0.1, "bright": 1.35, "rough": 0.35, "bump": 0.5, "tint": Color(0.72, 0.84, 0.86), "wear": 0.5, "wear_col": Color(0.9, 0.86, 0.8), "wet": 0.8},
-	"scale": {"scale": true, "d": "stone", "s": 1.0, "sat": 0.2, "bright": 0.6, "rough": 0.4, "tint": Color(0.5, 0.8, 0.8), "metal_add": 0.35, "wet": 0.9}, "weed": {"d": "leather", "s": 1.0, "sat": 0.2, "bright": 0.42, "tint": Color(0.5, 0.75, 0.55), "wet": 0.6, "rough": 0.8},
-	"flesh": {"rim": 0.3, "d": "hide", "s": 1.0, "sat": 0.1, "bright": 0.5, "tint": Color(0.5, 0.72, 0.78), "wet": 1.0, "rough": 0.45, "skin": 0.7, "bump": 1.4}, "gum": {"d": "hide", "s": 1.0, "sat": 0.1, "bright": 0.7, "tint": Color(0.9, 0.22, 0.2), "wet": 1.0, "skin": 0.6}, "gore": {"d": "hide", "s": 2.0, "sat": 0.1, "bright": 0.7, "tint": Color(0.75, 0.05, 0.04), "wet": 1.0, "skin": 0.5},
-	"lampglow": {"d": "stone", "s": 1.0, "bright": 0.4, "e": 3.2, "team": 1.0}, "warmglow": {"d": "stone", "s": 1.0, "bright": 0.4, "e": 3.5, "glow": Color(1.0, 0.55, 0.18)}, "eye": {"d": "stone", "s": 1.0, "bright": 0.3, "e": 5.0, "team": 1.0}, "black": {"d": "leather", "s": 1.0, "bright": 0.05},
+	"skin_mill": {"c": ["f0b48c", "b06a5c"]}, "skin_lamp": {"c": ["a8684a", "6a3a3e"]}, "skin_sea": {"c": ["c98a62", "874a4a"]}, "skin_fossil": {"c": ["efe0e4", "ab8fb4"]},
+	"team": {"c": ["ffffff", "808080"], "crew": 1.0},
+	"black": {"c": ["34303f", "17131f"]}, "navy": {"c": ["39415f", "1d2038"]}, "night": {"c": ["2d2b55", "15132c"]}, "night_s": {"c": ["2d2b55", "15132c"], "hard": 1.0}, "leather": {"c": ["7a4a34", "432430"]}, "coat": {"c": ["463a52", "211a30"]}, "lining": {"c": ["d9b27c", "94684f"]}, "cream": {"c": ["f2e6cf", "ab93a2"]}, "fur": {"c": ["f4ead9", "a896ae"], "ink": 1.1},
+	"violet": {"c": ["554a86", "2a2150"]}, "violet_in": {"c": ["6a4c8c", "38265a"]}, "amber": {"c": ["f0a63c", "a85a34"]}, "wood": {"c": ["6d4a3c", "3a2430"]}, "deep": {"c": ["17455f", "0c2340"]}, "teal": {"c": ["1f9a9c", "125572"]}, "pearl": {"c": ["e8f3ee", "93a9c6"]}, "foam": {"c": ["bfeee4", "68a5bd"]}, "coral": {"c": ["ff8a7a", "b1486a"]}, "plum": {"c": ["4b2f66", "241638"]}, "cope": {"c": ["2c3c5c", "151b36"]}, "bone": {"c": ["efe3c8", "a08a92"], "ink": 1.3}, "sail": {"c": ["f3e3c4", "b0929a"], "hard": 1.0},
+	"hair_mill": {"c": ["f3efee", "a79fc0", "ffffff"], "tips": 0.0, "ink": 1.1}, "hair_lamp": {"c": ["2f3f86", "171c48", "43dcea"], "tips": 0.55}, "hair_lit": {"c": ["52e4f2", "2590b8", "c8ffff"], "tips": 0.5}, "hair_sea": {"c": ["18707c", "0d3a55", "6ff0d2"], "tips": 0.9}, "hair_foam": {"c": ["7ff0d6", "2f9fae", "e8fff4"], "tips": 0.6}, "hair_flood": {"c": ["d9dcf2", "8b88b8", "b9a0f0"], "tips": 0.5},
+	"gold": {"c": ["e6b04a", "7d4a35"], "metal": 1.0, "ink": 1.3}, "iron": {"c": ["6f7a90", "2f3348"], "metal": 1.0, "hard": 1.0}, "steel": {"c": ["d5e0ec", "6d7a9a"], "metal": 1.0, "hard": 1.0}, "brass": {"c": ["e6b04a", "7d4a35"], "metal": 1.0}, "glow": {"c": ["8ff6ff", "8ff6ff"], "glow": 1.6}, "glow_sea": {"c": ["7dffe0", "7dffe0"], "glow": 1.6}, "glow_flood": {"c": ["c78bff", "c78bff"], "glow": 1.6},
+	"flesh": {"c": ["1c7f8c", "0c3a5c"], "rim": 0.9, "ink": 1.6}, "bone_dark": {"crew": 1.0, "c": ["ff6a66", "a0385e"], "ink": 0.5}, "gum": {"c": ["b8385a", "601a48"], "rim": 0.0}, "eye": {"c": ["ffd84a", "ffb020"], "glow": 0.9, "rim": 0.0}, "weed": {"c": ["2f8a78", "154a58"], "ink": 0.6}, "gore": {"c": ["c8102e", "5e0520"], "ink": 1.3}, "lampglow": {"c": ["ffffff", "ffffff"], "crew": 1.0, "glow": 1.7, "rim": 0.0, "ink": 0.0},
 }
+static var shaders := {}
+static func _shader(file: String, defs: Array) -> Shader: # one file, several builds: only pay for what a surface uses
+	var k := file + "".join(defs)
+	if not shaders.has(k):
+		var base: Shader = load("res://shaders/%s.gdshader" % file)
+		if defs.is_empty(): shaders[k] = base
+		else:
+			var s := Shader.new(); s.code = base.code.replace("shader_type spatial;", "shader_type spatial;\n" + "\n".join(defs.map(func(d): return "#define " + d))); shaders[k] = s
+	return shaders[k]
+static var inked := [] # [material, outline]
+static var ink_on := true
+static func ink(on: bool) -> void:
+	ink_on = on
+	for q in inked: q[0].next_pass = q[1] if on else null
+static func toon(q: Dictionary, defs: Array, crew := false, width := 0.0) -> ShaderMaterial:
+	var m := ShaderMaterial.new(); m.shader = _shader("toon", defs)
+	m.set_shader_parameter("lite", Color(q.c[0])); m.set_shader_parameter("dark", Color(q.c[1]))
+	for k in ["metal", "hard", "glow", "rim", "fade", "crew", "tips"]:
+		if q.has(k): m.set_shader_parameter(k, q[k])
+	if q.has("tips"): m.set_shader_parameter("hair", 1.0); m.set_shader_parameter("tip", Color(q.c[2]))
+	if q.has("glow") and crew: m.set_shader_parameter("rim", 0.0)
+	if q.has("pic"): m.set_shader_parameter("pic", tex(q.pic)); m.set_shader_parameter("tile", q.get("s", 1.0))
+	var px: float = q.get("ink", width)
+	if px > 0:
+		var i := ShaderMaterial.new(); i.shader = _shader("ink", ["SEE"] if "SEE" in defs else []); i.set_shader_parameter("px", px); i.set_shader_parameter("crew", 1.0 if crew else 0.0)
+		i.set_shader_parameter("col", Color(q.c[1]).darkened(0.62).lerp(Color("120c1e"), 0.55)); inked.append([m, i]); m.next_pass = i if ink_on else null
+	return m
 static var worn := {}
-static func wear(name: String, g := "m") -> Material:
-	var key := name + (g if WEAR.get(name, {}).has("av") else "")
+static func wear(name: String, cls := "") -> Material:
+	var key := name + (cls if name in ["skin", "face"] else "")
 	if worn.has(key): return worn[key]
-	var q: Dictionary = WEAR.get(name, WEAR.leather)
-	var s := ShaderMaterial.new(); s.shader = load("res://shaders/fighter.gdshader"); s.resource_name = name
-	var d: String = "%s_%s" % [g, q.av] if q.has("av") else q.d
-	s.set_shader_parameter("tex_d", tex(d + "_d")); s.set_shader_parameter("tex_n", tex(("mail" if q.has("mail") else "scales" if q.has("scale") else d) + "_n")); s.set_shader_parameter("tex_a", tex(("mail" if q.has("mail") else "scales" if q.has("scale") else d) + "_a"))
-	for k in [["s", "tile"], ["sat", "sat"], ["bright", "bright"], ["rough", "rough"], ["rough_add", "rough_add"], ["metal", "metal"], ["metal_add", "metal_add"], ["bump", "bump"], ["wear", "wear"], ["wear_col", "wear_col"], ["skin", "skin"], ["wet", "wet"], ["sheen", "sheen"], ["tint", "tint"], ["glow", "glow"], ["e", "glow_e"], ["team", "glow_team"], ["rim", "rimlit"]]:
-		if q.has(k[0]): s.set_shader_parameter(k[1], q[k[0]])
-	worn[key] = s
-	return s
+	var m := toon(WEAR.get("skin_" + cls if name in ["skin", "face"] else name, WEAR.leather), ["CREW"], true, 1.9)
+	if name == "face": m.set_shader_parameter("face", 1.0); m.set_shader_parameter("paint", load("res://art/faces/%s.png" % cls))
+	m.resource_name = name; worn[key] = m
+	return m
 static var cache := {}
-static var plain: Shader
-static var cut: Shader
 static func tex(n: String) -> Texture2D:
-	for e in [".jpg", ".webp", ".png"]:
-		if ResourceLoader.exists("res://art/tex/" + n + e): return load("res://art/tex/" + n + e)
+	for e in [".jpg", ".webp"]:
+		if ResourceLoader.exists("res://art/tex/" + n + "_d" + e): return load("res://art/tex/" + n + "_d" + e)
 	return null
 static func get_mat(name: String) -> Material:
 	if cache.has(name): return cache[name]
-	var q: Dictionary = SET.get(name, {})
+	var q: Dictionary = SET.get(name, SET.stone)
 	var m: Material
-	if q.has("flame") or q.has("glass"):
-		var b := StandardMaterial3D.new()
-		var c: Color = q.get("flame", q.get("glass"))
-		b.albedo_color = Color(c.r * 0.3, c.g * 0.3, c.b * 0.3, 0.35 if q.has("glass") else 1.0); b.emission_enabled = true; b.emission = c; b.emission_energy_multiplier = q.e
-		if q.has("glass"): b.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; b.roughness = 0.1
+	if q.has("flame"):
+		var b := StandardMaterial3D.new(); b.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; b.albedo_color = Color(Color(q.flame) * 1.5, q.get("a", 1.0))
+		if q.has("a"): b.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		m = b
-	elif q.has("window"):
-		var w := ShaderMaterial.new(); w.shader = load("res://shaders/window.gdshader"); m = w
+	elif q.has("window"): var w := ShaderMaterial.new(); w.shader = load("res://shaders/window.gdshader"); m = w
 	else:
-		if plain == null:
-			plain = load("res://shaders/scan.gdshader")
-			cut = Shader.new(); cut.code = plain.code.replace("shader_type spatial;", "shader_type spatial;\n#define CUTOUT")
-		var s := ShaderMaterial.new(); s.shader = cut if q.get("cut", false) else plain
-		var d: String = q.get("d", name)
-		s.set_shader_parameter("tex_d", tex(d + "_d")); s.set_shader_parameter("tex_n", tex(d + "_n")); s.set_shader_parameter("tex_a", tex(d + "_a"))
-		for k in [["sat", "sat"], ["bright", "bright"], ["moss", "moss"], ["wet", "wet"], ["bump", "bump"], ["metal", "metal"], ["sway", "sway"], ["see", "see_through"]]:
-			if q.has(k[0]): s.set_shader_parameter(k[1], q[k[0]])
-		if q.has("s"): s.set_shader_parameter("uv_scale", Vector2(q.s, q.s))
-		if q.has("tint"): s.set_shader_parameter("tint", q.tint)
-		m = s
+		var defs := []
+		if q.get("see", false): defs.append("SEE")
+		if q.has("pic"): defs.append("MAP")
+		if q.get("cut", false): defs.append("CUTOUT")
+		m = toon(q, defs)
 	cache[name] = m
 	return m
 # Dress a mesh from our own files. Import keeps the material names; everything else is decided here.
@@ -95,5 +98,9 @@ static func model(file: String) -> Dictionary:
 	s.free(); meshes[file] = out
 	return out
 static func set_all(k: String, v) -> void:
-	for m in cache.values():
+	for m in cache.values() + inked.map(func(q): return q[1]) + leaves:
 		if m is ShaderMaterial: m.set_shader_parameter(k, v)
+static var leaves := []
+static func leaf(lite: String, mid: String, dark: String, sway: float, see: float) -> ShaderMaterial:
+	var m := ShaderMaterial.new(); m.shader = load("res://shaders/leaf.gdshader"); m.set_shader_parameter("lite", Color(lite)); m.set_shader_parameter("mid", Color(mid)); m.set_shader_parameter("dark", Color(dark)); m.set_shader_parameter("sway", sway); m.set_shader_parameter("see", see); leaves.append(m)
+	return m

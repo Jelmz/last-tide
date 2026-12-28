@@ -1,12 +1,12 @@
 shader_type spatial;
-render_mode depth_draw_never, blend_mix, shadows_disabled;
 #include "res://shaders/noise.gdshaderinc"
+render_mode unshaded, depth_draw_never, blend_mix, shadows_disabled;
 uniform vec3 col : source_color = vec3(.2, .5, 1.0);
 instance uniform float life = 1.0;
-// A charged pool: black water with lightning crawling over it.
+// A charged pool: flat light with lightning jumping across it.
 void fragment() {
-	vec2 p = UV * 2.0 - 1.0; float r = length(p), a = atan(p.y, p.x); float lim = .96 - .12 * fbm(vec2(cos(a), sin(a)) * 2.0 + 3.0); float m = smoothstep(lim, lim - .06, r);
-	float t = floor(TIME * 14.0); vec2 q = p * 3.2 + vec2(fbm(p * 5.0 + t), fbm(p * 5.0 - t + 9.0)) * 1.3; float v = abs(vnoise(q + t * 3.7) - .5); float arc = smoothstep(.035, .0, v) * step(.35, hash(vec2(t, 1.0)) + .3);
-	ALBEDO = vec3(.008, .012, .016); ROUGHNESS = .04; SPECULAR = .8; NORMAL_MAP = vec3(.5 + .06 * sin(p.x * 30.0 + TIME * 6.0), .5 + .06 * cos(p.y * 27.0 - TIME * 5.0), 1.0);
-	EMISSION = col * (arc * 6.0 + smoothstep(.09, .0, abs(r - lim + .05)) * 2.2 + .1); ALPHA = m * .9 * smoothstep(0.0, .15, life);
+	vec2 p = UV * 2.0 - 1.0; float r = length(p), a = atan(p.y, p.x); float lim = .95 + .018 * sin(a * 5.0 + TIME * 3.0) + .014 * sin(a * 9.0 - TIME * 4.0); if (r > lim) discard;
+	float t = floor(TIME * 14.0); vec2 q = p * 2.8 + vec2(vnoise(p * 6.0 + t), vnoise(p * 6.0 - t + 9.0)) * 1.2; float v = abs(vnoise(q + t * 3.7) - .5); float arc = step(v, .035);
+	float rim = step(lim - .055, r), in_ = step(abs(r - .70), .014) * step(.45, fract(a * .4775 + TIME * .5));
+	vec3 pale = mix(col, vec3(1.0), .65); ALBEDO = mix(mix(col * .55, col * .85, step(r, .62 + .05 * sin(a * 4.0 - TIME * 2.0))), pale * 1.25, max(max(arc, rim), in_)); ALPHA = mix(.62, 1.0, max(max(arc, rim), in_)) * smoothstep(0.0, .15, life);
 }

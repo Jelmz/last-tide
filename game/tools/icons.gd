@@ -1,7 +1,7 @@
 extends SceneTree
 # Photographs the game's own models for the skill bar, the app icon and the class cards. godto --path . -s tools/icons.gd -- OUT_DIR
 const Mats = preload("res://core/mats.gd")
-const L := [["tele", "lamp", "tele@0.16", 2.2, 1.0], ["whirl", "mill", "whirl@0.1", 2.4, 1.0], ["vault", "mill", "vault@0.25", 2.2, 1.25], ["slice", "mill", "slice@0.28", 2.2, 1.3], ["lamp", "trap", "idle@0", 1.9, 0.7], ["puddle", "", "pool", 3.0, 0.0], ["spout", "", "spout", 6.0, 2.2], ["storm", "sea", "cast2@0.2", 4.6, 1.0], ["levi", "levi", "bite@0.06", 3.4, 3.3], ["geyser", "", "geyser", 7.0, 3.0], ["bomb", "", "bomb", 1.8, 0.0], ["tusk", "", "tusk", 1.9, 0.1], ["wave", "", "wave", 3.0, 0.3], ["ammo", "", "ammo", 2.0, 0.0], ["app", "levi", "bite@0.06", 2.7, 3.3], ["card_mill", "mill", "idle@0.5", 1.5, 1.5], ["card_lamp", "lamp", "idle@0.5", 1.5, 1.5], ["card_sea", "sea", "idle@0.5", 1.5, 1.45], ["card_fossil", "fossil", "idle@0.5", 1.5, 1.45]]
+const L := [["tele", "lamp", "tele@0.16", 2.2, 1.0], ["whirl", "mill", "whirl@0.1", 2.4, 1.0], ["vault", "mill", "vault@0.25", 2.2, 1.25], ["slice", "mill", "slice@0.28", 2.2, 1.3], ["lamp", "trap", "idle@0", 1.9, 0.7], ["puddle", "", "pool", 3.0, 0.0], ["spout", "", "spout", 6.0, 2.2], ["storm", "sea", "cast2@0.2", 4.6, 1.0], ["levi", "levi", "bite@0.06", 3.4, 3.3], ["geyser", "", "geyser", 7.0, 3.0], ["bomb", "", "bomb", 1.8, 0.0], ["tusk", "", "tusk", 1.9, 0.1], ["wave", "", "wave", 3.0, 0.3], ["ammo", "", "ammo", 2.0, 0.0], ["app", "levi", "bite@0.06", 3.2, 3.3], ["card_mill", "mill", "idle@0.5", 0.62, 1.86], ["card_lamp", "lamp", "idle@0.5", 0.72, 1.86], ["card_sea", "sea", "idle@0.5", 0.66, 1.80], ["card_fossil", "fossil", "idle@0.5", 0.74, 1.88]]
 var i := -1
 var w := 0
 var n: Node3D
@@ -9,16 +9,17 @@ var cam := Camera3D.new()
 var fxs
 func _initialize() -> void:
 	root.size = Vector2i(320, 320)
-	var e := Environment.new(); e.background_mode = Environment.BG_COLOR; e.background_color = Color(0.012, 0.016, 0.022); e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color = Color(0.45, 0.6, 0.8); e.ambient_light_energy = 0.7; e.tonemap_mode = Environment.TONE_MAPPER_AGX; e.tonemap_exposure = 2.2; e.glow_enabled = true; e.glow_intensity = 0.9; e.adjustment_enabled = true; e.adjustment_contrast = 1.15
+	root.transparent_bg = true
+	var e := Environment.new(); e.background_mode = Environment.BG_CLEAR_COLOR; e.tonemap_mode = Environment.TONE_MAPPER_LINEAR; e.adjustment_enabled = true; e.adjustment_contrast = 1.08; e.adjustment_saturation = 1.12
 	var we := WorldEnvironment.new(); we.environment = e; root.add_child(we)
-	for q in [[Vector3(3, 4, 4), Color(1, 0.78, 0.52), 3.2], [Vector3(-5, 3, -4), Color(0.5, 0.75, 1), 4.5], [Vector3(4, 1, -4), Color(0.4, 0.6, 1), 1.6]]: var l := DirectionalLight3D.new(); l.look_at_from_position(q[0], Vector3.ZERO); l.light_color = q[1]; l.light_energy = q[2]; root.add_child(l)
+	var l := DirectionalLight3D.new(); root.add_child(l); l.look_at_from_position(Vector3(3, 4, 4.5), Vector3.ZERO)
 	cam.fov = 28; root.add_child(cam); cam.make_current()
 func mi(m: Mesh, mat: Material = null) -> MeshInstance3D: var q := MeshInstance3D.new(); q.mesh = m; q.material_override = mat; n.add_child(q); return q
 func _process(_d: float) -> bool:
 	w -= 1
 	if w > 0: return false
 	if i >= 0:
-		var im := root.get_texture().get_image(); im.resize(256 if L[i][0] in ["app"] else 160, 256 if L[i][0] in ["app"] else 160, Image.INTERPOLATE_LANCZOS); im.save_png(OS.get_cmdline_user_args()[0] + "/" + L[i][0] + ".png")
+		var im := root.get_texture().get_image(); im.save_png(OS.get_cmdline_user_args()[0] + "/" + L[i][0] + ".png")
 	i += 1; w = 4
 	if i >= L.size(): return true
 	if n: n.queue_free()
@@ -28,10 +29,10 @@ func _process(_d: float) -> bool:
 	if q[1] != "":
 		var f: Node3D = load("res://art/models/%s.glb" % q[1]).instantiate(); n.add_child(f)
 		for m in f.find_children("*", "MeshInstance3D", true, false):
-			for s in m.mesh.get_surface_count(): m.set_surface_override_material(s, Mats.wear(m.mesh.surface_get_material(s).resource_name, "f" if q[1] == "sea" else "m"))
-			m.set_instance_shader_parameter("team", Color(0.15, 0.45, 1.0))
+			for s in m.mesh.get_surface_count(): m.set_surface_override_material(s, Mats.wear(m.mesh.surface_get_material(s).resource_name, q[1]))
+			m.set_instance_shader_parameter("team", Color("3f8cff"))
 			if q[0] == "tele": m.set_instance_shader_parameter("gone", 0.42)
-		var p: AnimationPlayer = f.find_children("*", "AnimationPlayer", true, false)[0]; p.play(q[2].get_slice("@", 0)); p.seek(float(q[2].get_slice("@", 1)), true); p.pause(); f.rotation.y = 0.5
+		var p: AnimationPlayer = f.find_children("*", "AnimationPlayer", true, false)[0]; p.play(q[2].get_slice("@", 0)); p.seek(float(q[2].get_slice("@", 1)), true); p.pause(); f.rotation.y = 0.5 if q[1] == "mill" or not q[0].begins_with("card") else -0.12
 	var fx = load("res://core/fx.gd").new()
 	if q[2] == "pool": var pm := PlaneMesh.new(); pm.size = Vector2(3, 3); mi(pm, fx._mat("pool", 0)).set_instance_shader_parameter("life", 1.0)
 	elif q[2] == "spout" or q[0] == "storm":
