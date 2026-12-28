@@ -3,11 +3,11 @@ extends RefCounted
 # Without a card that can do it, or with the setting off, the bones in the cloth swing instead (core/fighter.gd).
 const WEARERS := 16
 const EACH := 4 # sheets a fighter may wear
-const KNOTS := 128
+const KNOTS := 512 # 32 across, 16 down
 const WF := 104 # floats that describe a wearer
 const CAPS := [["L_Thigh", "L_Calf", 0.080], ["R_Thigh", "R_Calf", 0.080], ["L_Calf", "L_Foot", 0.074], ["R_Calf", "R_Foot", 0.074], ["Pelvis", "Spine2", 0.105], ["L_Thigh", "R_Thigh", 0.085], ["L_Foot", "L_Toe0", 0.076], ["R_Foot", "R_Toe0", 0.076]]
 # How strongly each kind keeps the shape it was cut to, and how much the air holds it.
-const KIND := {"skirt": [0.030, 1.6], "over": [0.022, 1.7], "sash": [0.030, 3.2], "cape": [0.012, 1.9]}
+const KIND := {"skirt": [0.0045, 1.0], "over": [0.0035, 1.1], "sash": [0.0130, 1.6], "cape": [0.0032, 0.75]}
 static var one = null # shared by everything that is drawn
 static var dead := false # this machine cannot
 static func get_one():
@@ -36,7 +36,7 @@ static func spec(cls: String) -> Array:
 	return specs[cls]
 func _start() -> bool:
 	rd = RenderingServer.get_rendering_device()
-	if rd == null or rd.limit_get(RenderingDevice.LIMIT_MAX_COMPUTE_WORKGROUP_INVOCATIONS) < KNOTS or not ResourceLoader.exists("res://shaders/cloth.glsl"): return false
+	if rd == null or rd.limit_get(RenderingDevice.LIMIT_MAX_COMPUTE_WORKGROUP_INVOCATIONS) < KNOTS or rd.limit_get(RenderingDevice.LIMIT_MAX_COMPUTE_WORKGROUP_SIZE_X) < KNOTS or rd.limit_get(RenderingDevice.LIMIT_MAX_COMPUTE_SHARED_MEMORY_SIZE) < KNOTS * 48 or not ResourceLoader.exists("res://shaders/cloth.glsl"): return false
 	var spirv: RDShaderSPIRV = load("res://shaders/cloth.glsl").get_spirv()
 	if spirv.compile_error_compute != "": push_warning("Cloth: " + spirv.compile_error_compute); return false
 	shader = rd.shader_create_from_spirv(spirv)
@@ -47,7 +47,7 @@ func _start() -> bool:
 	for q in [["rest", n * KNOTS * 16], ["state", n * KNOTS * 48], ["sheet", n * 32], ["wearer", WEARERS * WF * 4], ["order", n * 4]]:
 		var z := PackedByteArray(); z.resize(q[1]); bufs[q[0]] = rd.storage_buffer_create(q[1], z)
 	data.resize(WEARERS * WF)
-	var f := RDTextureFormat.new(); f.format = RenderingDevice.DATA_FORMAT_R32G32B32A32_SFLOAT; f.width = KNOTS * 3 + 3; f.height = n; f.usage_bits = RenderingDevice.TEXTURE_USAGE_STORAGE_BIT | RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice.TEXTURE_USAGE_CAN_UPDATE_BIT | RenderingDevice.TEXTURE_USAGE_CAN_COPY_TO_BIT
+	var f := RDTextureFormat.new(); f.format = RenderingDevice.DATA_FORMAT_R32G32B32A32_SFLOAT; f.width = KNOTS * 3; f.height = n; f.usage_bits = RenderingDevice.TEXTURE_USAGE_STORAGE_BIT | RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice.TEXTURE_USAGE_CAN_UPDATE_BIT | RenderingDevice.TEXTURE_USAGE_CAN_COPY_TO_BIT
 	tex = rd.texture_create(f, RDTextureView.new()); rd.texture_clear(tex, Color(0, 0, 0, 0), 0, 1, 0, 1)
 	picture = Texture2DRD.new(); picture.texture_rd_rid = tex
 	var u := []
@@ -73,14 +73,19 @@ func wear(f: Node3D, skel: Skeleton3D, mesh: MeshInstance3D, cls: String) -> int
 	var under := -1
 	for j in sp.size():
 		var q: Dictionary = sp[j]; var id := at * EACH + j; var kind: Array = KIND.get(q.kind, KIND.cape); var R := PackedFloat32Array(); R.resize(KNOTS * 4)
-		for c in int(q.cols):
-			for r in int(q.rows):
-				var p := skel.get_bone_global_rest(skel.find_bone("%s%d_%d" % [q.name, c, r])).origin; var k := (r * 16 + c) * 4; R[k] = p.x; R[k + 1] = p.y; R[k + 2] = p.z
+		# A bone at every other knot, and a smooth curve through them for the ones between.
+		var C := int(q.cols); var N := int(q.rows); var round_ := bool(q.closed); var W := C * 2 if round_ else C * 2 - 1; var H := N * 2 - 1
+		var at_ := func(c: int, r: int) -> Vector3: return skel.get_bone_global_rest(skel.find_bone("%s%d_%d" % [q.name, posmod(c, C) if round_ else clampi(c, 0, C - 1), clampi(r, 0, N - 1)])).origin
+		var row := func(x: int, r: int) -> Vector3: var c := x / 2; return at_.call(c, r) if x % 2 == 0 else at_.call(c, r).cubic_interpolate(at_.call(c + 1, r), at_.call(c - 1, r), at_.call(c + 2, r), 0.5)
+		for x in W:
+			for y in H:
+				var r := y / 2; var p: Vector3 = row.call(x, r) if y % 2 == 0 else row.call(x, r).cubic_interpolate(row.call(x, r + 1), row.call(x, r - 1), row.call(x, r + 2), 0.5)
+				var k := (y * 32 + x) * 4; R[k] = p.x; R[k + 1] = p.y; R[k + 2] = p.z
 		rd.buffer_update(bufs.rest, id * KNOTS * 16, KNOTS * 16, R.to_byte_array())
 		var inner: bool = q.kind == "skirt"
 		if inner: under = id
 		w["inner" if inner else "outer"].append(id)
-		rd.buffer_update(bufs.sheet, id * 32, 32, PackedInt32Array([at + 256 * int(q.parent == "Spine2"), int(q.cols), int(q.rows), int(q.closed)]).to_byte_array() + PackedFloat32Array([kind[0], kind[1], -1.0 if inner else float(under), 0.0]).to_byte_array())
+		rd.buffer_update(bufs.sheet, id * 32, 32, PackedInt32Array([at + 256 * int(q.parent == "Spine2"), W, H, int(q.closed)]).to_byte_array() + PackedFloat32Array([kind[0], kind[1], -1.0 if inner else float(under), 0.0]).to_byte_array())
 	worn[at] = w; w.on = _pose.bind(w); skel.skeleton_updated.connect(w.on); _order()
 	return at * EACH
 func take_off(at: int) -> void:
