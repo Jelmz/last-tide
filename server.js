@@ -4,17 +4,18 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const zlib = require('zlib');
 const { WebSocketServer } = require('ws');
 const Sim = require('./public/sim.js');
 
 const PUB = path.join(__dirname, 'public');
-const FILES = { '/': 'index.html', '/index.html': 'index.html', '/style.css': 'style.css', '/sim.js': 'sim.js', '/art.js': 'art.js', '/client.js': 'client.js' };
+const FILES = { '/': 'index.html', '/index.html': 'index.html', '/style.css': 'style.css', '/sim.js': 'sim.js', '/client.js': 'client.js', '/scene.js': 'scene.js', '/three.module.min.js': 'three.module.min.js' };
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8' };
 const MAX_ROOMS = 100, MAX_CLIENTS = 500, LETTERS = 'BCDFGHJKLMNPQRSTVWXZ';
 
 function createServer(opts = {}) {
   const cfg = { quickWait: 20, fullWait: 4, endWait: 9, ...opts };
-  const rooms = new Map();
+  const rooms = new Map(), packed = new Map();
 
   const server = http.createServer((req, res) => {
     const url = req.url.split('?')[0];
@@ -28,7 +29,10 @@ function createServer(opts = {}) {
       if (err) { res.writeHead(500); return res.end(); }
       // Tell the page a game server is behind it, so the online buttons never depend on a second request.
       if (f === 'index.html') data = Buffer.from(data.toString().replace('<html lang="en">', '<html lang="en" data-online>'));
-      res.writeHead(200, { 'content-type': TYPES[path.extname(f)], 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' });
+      // The 3D library is large, so send it packed and let browsers keep it. It never changes under one name.
+      const gz = /\bgzip\b/.test(req.headers['accept-encoding'] || '');
+      if (gz) data = packed.get(f) || (packed.set(f, zlib.gzipSync(data)), packed.get(f));
+      res.writeHead(200, { 'content-type': TYPES[path.extname(f)], 'cache-control': f.startsWith('three') ? 'max-age=604800' : 'no-cache', 'x-content-type-options': 'nosniff', vary: 'accept-encoding', ...(gz && { 'content-encoding': 'gzip' }) });
       res.end(req.method === 'HEAD' ? undefined : data);
     });
   });

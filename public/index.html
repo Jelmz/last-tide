@@ -3,13 +3,15 @@
 <head>
 <meta charset="utf-8">
 <title>Last Tide</title>
-<meta name="claude:search" content="Last Tide, an isometric 4v4 arena fighting game where everyone has one life. Pick a spinning millwright, a trap-laying lampwright, a wind-calling kitekeeper or a bone-throwing fossilist and fight across a huge island while the sea closes in. Click to run, teleport without limit, swap two active skills with hotkeys and lock on to enemies by holding the button. Sunset beach look. An action RPG style dueling game, playable against bots.">
+<meta name="claude:search" content="Last Tide, a dark gothic 3D isometric 4v4 arena fighting game where everyone has one life. Pick a blade-spinning millwright, a trap-laying lampwright, a waterspout-calling kitekeeper or a bone-throwing fossilist and fight among wrecked ships, chapels and crypts on a huge drowned island while the sea closes in. Click to run, teleport without limit, and lock on to enemies by holding the button. Bloody, moonlit action RPG style dueling, playable against bots.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Cabin:wght@500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700&family=Grenze+Gotisch:wght@500;700&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <canvas id="game" aria-label="Game view"></canvas>
+<div id="veil"></div>
+<canvas id="over" aria-hidden="true"></canvas>
 
 <main id="menu">
   <h1>Last Tide</h1>
@@ -25,7 +27,7 @@
     <label for="code">Room code <input id="code" maxlength="4" autocomplete="off" size="5"></label>
     <button id="join">Join</button>
   </div>
-  <p id="note" role="status"></p>
+  <p id="note" role="status">Raising the island…</p>
   <div id="detail"></div>
 </main>
 
@@ -43,9 +45,9 @@
   <div id="banner" role="status"></div>
   <div id="target" hidden><span></span><div class="bar"><i></i></div></div>
   <canvas id="map" aria-label="Map"></canvas>
-  <div id="bars"><div class="bar hp"><i></i><em></em><span></span></div></div>
+  <div id="bars"><div class="bar hp"><i></i><span></span></div></div>
   <div id="skills"></div>
-  <div id="corner"><button id="mute" aria-pressed="false">Sound on</button><button id="quit">Leave</button></div>
+  <div id="corner"><button id="gfx" title="Lower this if the game stutters">Graphics</button><button id="mute" aria-pressed="false">Sound on</button><button id="quit">Leave</button></div>
 </div>
 
 <section id="result" hidden>
@@ -54,7 +56,6 @@
 </section>
 
 <script src="sim.js"></script>
-<script src="art.js"></script>
-<script src="client.js"></script>
+<script type="module" src="client.js"></script>
 </body>
 </html>

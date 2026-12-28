@@ -1,6 +1,6 @@
 # Last Tide
 
-An isometric online 4v4 dueling game on a huge island. One life each. The sea closes in after a minute, so every match ends.
+A dark, bloody, isometric online 4v4 dueling game on a huge drowned island, drawn in real-time 3D. One life each. The sea closes in after a minute, so every match ends.
 
 ## Run it
 
@@ -23,9 +23,18 @@ Everything happens at the mouse. Keys only choose which skills your two buttons 
 - **Right click**: use your right skill. **Shift + left click**: use your left skill. Hold either to repeat.
 - **Q W E R A S** put a skill on the right button, **1 to 6** on the left. Click a key label under the skill bar to change it.
 - **Teleport** is the first skill (Q or 1) for every fighter. It is free and unlimited, and the main way to get around.
-- **M** toggles sound.
+- **M** toggles sound. **Graphics** steps through High, Medium and Low; until you pick one it adjusts itself.
 
-**Name-locking:** press a skill while the mouse is on an enemy and keep holding. Every cast follows that enemy, wherever they or your mouse go, until you let go. While you hold you cannot run, teleport or change skill. The server enforces this.
+**Name-locking:** press a skill while the mouse is on an enemy and keep holding. Every cast follows that enemy, wherever they or your mouse go, until you let go. While you hold you cannot run, teleport or change skill. The server enforces this. Teleport is the exception: its lock is good for one jump, and after that it goes wherever your mouse is, so you must keep the mouse on someone to chase them.
+
+## Fighters
+
+Everyone has Teleport.
+
+- **Millwright**: Mill turn (core), Vault (brief stun on landing), Mill slice.
+- **Lampwright**: Storm lamp (core; lamps go out when their owner is two screens, 56 tiles, away), Live puddle.
+- **Kitekeeper**: Waterspout (core), Drowning ring (25 seconds, recast to keep it up).
+- **Fossilist**: Tusk lance (core), Shard wave, Ammonite.
 
 On a phone: tap or drag to run, hold a skill to lock the nearest enemy, and Teleport takes you toward your last tap.
 
@@ -33,8 +42,9 @@ On a phone: tap or drag to run, hold a skill to lock the nearest enemy, and Tele
 
 - `public/sim.js`: every rule and number. Shared by the server, the browser and the bots. Class stats are in `CLASSES`, effects in `fire()`.
 - `server.js`: web server, lobbies, and the authoritative 30-steps-a-second match loop.
-- `public/client.js`: input, movement prediction, drawing order, HUD, menus.
-- `public/art.js`: all the artwork, drawn in code.
+- `public/client.js`: input, movement prediction, HUD, menus.
+- `public/scene.js`: the 3D world. Textures, buildings, characters, water and blood are all generated in code.
+- `public/three.module.min.js`: [three.js](https://threejs.org) 0.170.0, MIT licence in `three.LICENSE.txt`.
 
 `npm test` checks the rules and the network. `npm run balance` plays 200 bot matches and prints win rates per class.
 
