@@ -1,0 +1,35 @@
+# Puts the game, the website and the server back to how they were at an earlier build.
+# GitHub > Actions > Roll back > Run workflow, and type the build's number. Everyone's launcher then fetches that build.
+# Nothing is lost: it adds a commit on top, and every build stays, so you can come forward again with a newer number.
+name: Roll back
+on:
+  workflow_dispatch:
+    inputs:
+      build: { description: 'Build number to go back to, such as 5', required: true }
+      rehearse: { description: 'Only check that it would work, and change nothing', type: boolean, default: false }
+concurrency: { group: build, cancel-in-progress: true }
+permissions: { contents: write }
+jobs:
+  back:
+    runs-on: ubuntu-latest
+    env: { GH_TOKEN: '${{ github.token }}', N: '${{ inputs.build }}' }
+    steps:
+      - uses: actions/checkout@v5
+        with: { ref: main, fetch-depth: 0 }
+      - name: Look at that build
+        run: |
+          [[ "$N" =~ ^[0-9]+$ ]] || { echo "::error::Type just the number, such as 5"; exit 1; }
+          gh release view "build-$N" --json assets --jq '.assets[].name' > /tmp/a || { echo "::error::There is no build $N. The Releases page lists them all."; exit 1; }
+          for f in LastTide.exe art.pck game.pck manifest.json; do grep -qx $f /tmp/a || { echo "::error::Build $N is missing $f"; exit 1; }; done
+          git fetch -q origin "refs/tags/build-$N:refs/tags/build-$N"
+      - name: Put the files back
+        run: |
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -rq -- . ':!.github'; git checkout "build-$N" -- . ':!.github'
+          git diff --cached --stat | tail -1; git diff --cached --quiet || git commit -qm "Roll back to build $N"
+          npm ci --silent && npm test
+      - name: Go live
+        if: ${{ !inputs.rehearse }}
+        run: |
+          git push origin HEAD:main # the server redeploys from this by itself
+          gh release edit "build-$N" --latest

@@ -7,6 +7,7 @@ const FOE := Color(1.0, 0.1, 0.04)
 var world
 var live := {} # id -> node, for shots, lamps, pools and creatures
 var storms := {}
+var swirls := {}
 var clocks := [] # [node, born, life, update]
 var decals: Array[Decal] = []
 var next_decal := 0
@@ -111,20 +112,8 @@ func fling(p: Vector3, dir: Vector3, n: int) -> void:
 		bits.append({"n": m, "v": dir * randf_range(1, 6) + Vector3(randfn(0, 3.4), randf_range(3, 10), randfn(0, 3.4)), "w": Vector3(randfn(0, 9), randfn(0, 9), randfn(0, 9)), "t": 0.0, "d": false})
 	while bits.size() > 70: bits.pop_front().n.queue_free()
 
-# A teleport leaves the old body behind for a moment, burning away.
-func burn(f, at: Vector3) -> void:
-	if at.distance_squared_to(world.focus3) > 2500: return
-	var b: Node3D = f.body.duplicate(0); add_child(b); b.global_transform = Transform3D(Basis(Vector3.UP, f.rotation.y).scaled(Vector3.ONE * f.SCALE), at)
-	var sk: Skeleton3D = b.find_children("*", "Skeleton3D", true, false)[0]
-	for c in sk.get_children(): if c is SpringBoneSimulator3D or c is BoneAttachment3D: c.queue_free()
-	for c in b.find_children("*", "AnimationPlayer", true, false): c.queue_free()
-	for i in sk.get_bone_count(): sk.set_bone_global_pose(i, f.skel.get_bone_global_pose(i))
-	var m: MeshInstance3D = b.find_children("*", "MeshInstance3D", true, false)[0]; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	m.set_instance_shader_parameter("team", f.team_col); m.set_instance_shader_parameter("hurt", f.hurt); m.set_instance_shader_parameter("gone", 0.15)
-	_until(b, 0.36, func(k): m.set_instance_shader_parameter("gone", 0.15 + k * 0.95)); b.set_meta("free", true)
-
 func clear_state() -> void:
-	for s in [live, storms]:
+	for s in [live, storms, swirls]:
 		for n in s.values(): n.queue_free()
 		s.clear()
 func clear() -> void:
@@ -191,7 +180,7 @@ func _funnel(r0: float, r1: float, h: float, bulge: float) -> ArrayMesh: # an op
 	return st.commit()
 var funnels := {}
 func funnel(k: String) -> ArrayMesh:
-	if not funnels.has(k): funnels[k] = {"in": _funnel(0.3, 1.0, 4.2, -0.15), "out": _funnel(0.65, 1.7, 4.8, -0.2), "storm": _funnel(3.3, 3.9, 1.9, 0.3), "storm2": _funnel(2.5, 2.9, 1.2, 0.2)}[k]
+	if not funnels.has(k): funnels[k] = {"in": _funnel(0.3, 1.0, 4.2, -0.15), "out": _funnel(0.65, 1.7, 4.8, -0.2), "storm": _funnel(4.1, 4.7, 1.9, 0.3), "storm2": _funnel(3.2, 3.6, 1.2, 0.2), "swirl": _funnel(0.18, 0.75, 0.85, 0.0), "geyser": _funnel(1.1, 1.9, 6.0, -0.5), "splash": _funnel(1.6, 2.6, 2.4, 0.2)}[k]
 	return funnels[k]
 func _spout(team: int) -> Node3D:
 	var n := Node3D.new()
@@ -209,11 +198,13 @@ func _shot(q: Dictionary) -> Node3D:
 			_light(n, q.team, 1.6, 7, 0.6)
 	_team(n, q.team); return n
 func _creature(q: Dictionary) -> Node3D:
-	var n := Node3D.new(); var b: Node3D = load("res://art/models/%s.glb" % ("levi" if q.k else "angler")).instantiate(); n.add_child(b); b.scale = Vector3.ONE * (1.05 if q.k else 1.15)
+	var n := Node3D.new(); var b: Node3D = load("res://art/models/%s.glb" % "levi").instantiate(); n.add_child(b); b.scale = Vector3.ONE * 1.25
 	var m: MeshInstance3D = b.find_children("*", "MeshInstance3D", true, false)[0]
 	for i in m.mesh.get_surface_count(): m.set_surface_override_material(i, Mats.wear(m.mesh.surface_get_material(i).resource_name))
 	var an: AnimationPlayer = b.find_children("*", "AnimationPlayer", true, false)[0]; an.get_animation("idle").loop_mode = Animation.LOOP_LINEAR; an.play("idle"); an.seek(randf())
-	n.set_meta("an", an); n.set_meta("m", m); n.set_meta("up", 0.0); _team(n, q.team); _light(n, q.team, 1.4 if q.k else 0.8, 5 if q.k else 2.5, 3.0 if q.k else 0.9)
+	n.set_meta("an", an); n.set_meta("m", m); n.set_meta("up", 0.0); _team(n, q.team); _light(n, q.team, 1.4, 5, 3.6)
+	# It rises out of its own patch of deep water.
+	var pm := PlaneMesh.new(); pm.size = Vector2(5.2, 5.2); var w := _mi(pm, _mat("basin", q.team), false); w.set_meta("water", true); w.position.y = 0.09; n.add_child(w); n.set_meta("w", w)
 	puff("spray", Vector3(q.x, 0.4, q.y)); return n
 func frame(s: Dictionary, dt: float) -> void:
 	tick(dt)
@@ -238,17 +229,24 @@ func frame(s: Dictionary, dt: float) -> void:
 			for i in m.mesh.get_surface_count(): m.set_surface_override_material(i, Mats.wear(m.mesh.surface_get_material(i).resource_name))
 			_team(b, q.team); _light(b, q.team, 3.4, 7.5, 1.1); puff("dust", Vector3(q.x, 0.2, q.y)); b.set_meta("born", t); return b)
 		var k: float = clampf((t - n.get_meta("born")) / 0.16, 0, 1); n.position = Vector3(q.x, (1 - k) * 1.2, q.y); n.scale = Vector3.ONE * (1.15 + 0.2 * sin(k * PI)); n.get_child(n.get_child_count() - 1).light_energy = 2.8 + sin(t * 31 + q.id) * 0.7
-	for q in s.f:
-		var n := _keep(seen, "f%d" % q.id, func():
-			var pm := PlaneMesh.new(); pm.size = Vector2.ONE * Sim.PUDDLE_R * 2.08; var m := _mi(pm, _mat("pool", q.team), false); m.position = Vector3(q.x, 0.09, q.y); m.rotation.y = randf() * TAU; _light(m, q.team, 2.6, 6, 0.8); return m)
-		var g: float = clampf(q.t / 0.15, 0.1, 1); n.scale = Vector3(g, 1, g); n.set_instance_shader_parameter("life", 1.8 - q.t); n.get_child(0).light_energy = 2.0 + 2.2 * randf()
+	for q in s.f: _field(q, seen)
 	for q in s.m:
 		var n := _keep(seen, "m%d" % q.id, _creature.bind(q)); var p := Vector3(q.x, 0, q.y); var up: float = min(1.0, n.get_meta("up") + dt * 3.2); n.set_meta("up", up); var d := p - n.position
-		if d.length() > 6 and up >= 1 and q.k: up = 0.3; n.set_meta("up", up); puff("spray", p + Vector3(0, 0.5, 0)); puff("dust", p)
+		if d.length() > 6 and up >= 1: up = 0.3; n.set_meta("up", up); puff("spray", p + Vector3(0, 0.5, 0)); puff("dust", p)
 		if d.length() > 0.02 and d.length() < 4: n.rotation.y = lerp_angle(n.rotation.y, atan2(d.x, d.z), min(1.0, dt * 9))
-		n.position = Vector3(p.x, (-(1 - up) * (1 - up) * 3.6 if q.k else 0.25 + 0.12 * sin(t * 3 + q.id)), p.z); n.get_meta("m").set_instance_shader_parameter("hurt", 1.0 - q.hp)
+		n.position = p; n.get_child(0).position.y = -1.0 - (1 - up) * (1 - up) * 4.0 + 0.07 * sin(t * 1.7); n.get_meta("w").scale = Vector3.ONE * clampf(0.2 + up, 0.2, 1.0); n.get_meta("w").rotation.y = -n.rotation.y
+		if d.length() > 0.01 and randf() < dt * 12: puff("spray", p + Vector3(randfn(0, 0.8), 0.1, randfn(0, 0.8)))
+		n.get_meta("m").set_instance_shader_parameter("hurt", 1.0 - q.hp)
 		var an: AnimationPlayer = n.get_meta("an")
 		if not an.is_playing(): an.play("idle", 0.15)
+	for i in s.u.size(): # the mark a live puddle leaves on you: water turning over your head
+		var u: Dictionary = s.u[i]; var on: bool = u.fl & Sim.SWIRLING and u.fl & Sim.ALIVE
+		if on and not swirls.has(i):
+			var n := Node3D.new(); var m := _mi(funnel("swirl"), _swirl_mat(), false); n.add_child(m)
+			for j in 3: var b := SphereMesh.new(); b.radius = 0.07; b.height = 0.14; b.radial_segments = 10; b.rings = 6; var o := _mi(b, _bead(), false); o.position = Vector3(cos(j * TAU / 3) * 0.9, 0.45 + j * 0.09, sin(j * TAU / 3) * 0.9); n.add_child(o)
+			add_child(n); swirls[i] = n
+		elif not on and swirls.has(i): swirls[i].queue_free(); swirls.erase(i)
+		if swirls.has(i): var n: Node3D = swirls[i]; n.position = Vector3(u.x, 2.65 + 0.05 * sin(t * 5) + (sin(u.vt * PI) * 3.2 if u.fl & Sim.VAULT else 0.0), u.y); n.rotation.y -= dt * 9.0
 	for k in live.keys():
 		if not seen.has(k): live[k].queue_free(); live.erase(k)
 	for i in s.u.size():
@@ -262,6 +260,36 @@ func frame(s: Dictionary, dt: float) -> void:
 		if u.fl & Sim.ALIVE and u.fl & Sim.WET and randf() < dt * 14: puff("spray", Vector3(u.x, 0.2, u.y))
 		if u.fl & Sim.ALIVE and u.hp / u.max < 0.4 and randf() < dt * 3.0: stain(Vector3(u.x + randfn(0, 0.2), 0, u.y + randfn(0, 0.2)), randf_range(0.25, 0.6))
 		if u.fl & Sim.STUN and u.fl & Sim.ALIVE and randf() < dt * 16: puff("spark", Vector3(u.x, 1.4, u.y), Color(0.5, 0.85, 1.0))
+
+var _sm: ShaderMaterial
+func _swirl_mat() -> ShaderMaterial:
+	if _sm == null: _sm = ShaderMaterial.new(); _sm.shader = load("res://shaders/water.gdshader"); _sm.set_shader_parameter("col", Color(0.45, 1.0, 0.85)); _sm.set_shader_parameter("swirl", 5.0); _sm.set_shader_parameter("twist", 2.0); _sm.set_shader_parameter("density", 2.2)
+	return _sm
+var _bm: StandardMaterial3D
+func _bead() -> StandardMaterial3D:
+	if _bm == null: _bm = StandardMaterial3D.new(); _bm.albedo_color = Color(0.1, 0.3, 0.28); _bm.roughness = 0.1; _bm.emission_enabled = true; _bm.emission = Color(0.4, 1.0, 0.85); _bm.emission_energy_multiplier = 3.0
+	return _bm
+# Puddles, geysers and bombs: first the warning, then the burst, then nothing.
+func _field(q: Dictionary, seen: Dictionary) -> void:
+	var R: float = {"puddle": Sim.PUDDLE_R, "geyser": Sim.GEYSER_R, "bomb": Sim.BOMB_R}[q.k]
+	var n := _keep(seen, "f%d" % q.id, func():
+		var b := Node3D.new(); b.position = Vector3(q.x, 0, q.y)
+		var pm := PlaneMesh.new(); pm.size = Vector2.ONE * R * 2.08; var g := _mi(pm, _mat("pool" if q.k == "puddle" else "basin", q.team), false); g.position.y = 0.09; b.add_child(g); _light(b, q.team, 2.0, R * 2.0, 0.9)
+		var rm := PlaneMesh.new(); rm.size = Vector2.ONE * R * 2.38; var ring := _mi(rm, _mat("ring", q.team), false); ring.position.y = 0.1; b.add_child(ring)
+		if q.k == "geyser": var c := _mi(funnel("geyser"), _mat("water", q.team, {"swirl": 1.2, "twist": 1.0, "density": 1.0}), false); c.scale = Vector3(1, 0.01, 1); b.add_child(c); b.set_meta("col", c)
+		if q.k == "bomb":
+			var sm := SphereMesh.new(); sm.radius = 0.55; sm.height = 1.1; var c := _mi(sm, _mat("water", q.team, {"swirl": 2.0, "twist": 3.0, "density": 1.8}), true); var core := SphereMesh.new(); core.radius = 0.3; core.height = 0.6; c.add_child(_mi(core, _bead(), false)); b.add_child(c); b.set_meta("ball", c)
+		return b)
+	var k: float = clampf(q.t / q.d, 0, 1); var after: float = maxf(0.0, q.t - q.d); var ring: Node3D = n.get_child(2)
+	match q.k:
+		"puddle": var e := clampf(after / 0.14, 0.12, 1); n.scale = Vector3(e, 1, e); n.get_child(0).set_instance_shader_parameter("life", 0.55 - after); ring.visible = after < 0.3; n.get_child(1).light_energy = (3.0 + 3.0 * randf()) * clampf(1 - after / 0.55, 0, 1)
+		"geyser":
+			n.get_child(0).scale = Vector3.ONE * (0.35 + 0.65 * k); n.get_child(0).set_instance_shader_parameter("life", 0.8 - after); var c: Node3D = n.get_meta("col"); ring.visible = after < 0.2
+			c.visible = after > 0; c.scale = Vector3(1, clampf(sin(minf(1.0, after / 0.8) * PI) * 1.15, 0.01, 1.0), 1); n.get_child(1).light_energy = 2.0 + 3.0 * k * clampf(1 - after / 0.8, 0, 1)
+			if after == 0 and randf() < 0.35: puff("spray", Vector3(q.x + randfn(0, 0.9), 0.1, q.y + randfn(0, 0.9)))
+		"bomb":
+			n.get_child(0).visible = false; var c: Node3D = n.get_meta("ball"); c.visible = after == 0; ring.scale = Vector3.ONE * (1.25 - 0.25 * k)
+			c.global_position = Vector3(lerpf(q.x0, q.x, k), 1.6 * (1 - k) + 0.3 + sin(k * PI) * (1.5 + 5.5 * (q.d - 0.4)), lerpf(q.y0, q.y, k)); c.rotation += Vector3(0.11, 0.07, 0)
 
 func bolt(a: Vector3, b: Vector3, c: Color) -> void:
 	var n := maxi(3, int(a.distance_to(b) / 0.9)); var prev := a; var side := (b - a).cross(Vector3.UP).normalized()
@@ -288,20 +316,30 @@ func event(e: Array, s: Dictionary) -> void:
 			for i in 7: stain(p + Vector3(randfn(0, 1.2), 0, randfn(0, 1.2)), randf_range(1.2, 3.4))
 		"tele":
 			var c := col(world.side.call(world.main.roster[int(e[5])].team)); var a := Vector3(e[1], 1.3, e[2]); var b := Vector3(e[3], 1.3, e[4])
-			_streak(a, b, 1.7, c, 0.3); burst(0, b * Vector3(1, 0, 1) + Vector3(0, 0.12, 0), Vector2(4.6, 4.6), c, 0.42); puff("ash", a, c); puff("spark", b, c); glow(b + Vector3(0, 0.6, 0), c, 3, 7, 0.35); glow(a, c, 1.5, 6, 0.3)
+			_streak(a, b, 1.7, c, 0.3); _streak(b + Vector3(0, -1.3, 0), b + Vector3(0, 2.6, 0), 1.5, c, 0.28); puff("ash", a, c); puff("ash", b, c); puff("spark", b, c); glow(b + Vector3(0, 0.6, 0), c, 3, 7, 0.35); glow(a, c, 1.5, 6, 0.3)
 		"cast":
 			var i := int(e[1]); var u = s.u[i]; var c := col(world.side.call(world.main.roster[i].team)); var id: String = Sim.CLASSES[world.main.roster[i].cls].skills[int(e[2])].id
-			if id in ["tusk", "wave", "ammo", "spout", "storm", "levi", "angler", "lamp", "puddle"]:
-				var p := Vector3(u[0] + cos(u[3]) * 0.8, 1.6, u[1] + sin(u[3]) * 0.8); glow(p, c, 4, 6, 0.3); puff({"spout": "spray", "storm": "spray", "levi": "spray", "angler": "spray", "lamp": "spark", "puddle": "spark"}.get(id, "chips"), p, c)
+			if id in ["tusk", "wave", "ammo", "spout", "storm", "levi", "geyser", "bomb", "lamp", "puddle"]:
+				var p := Vector3(u[0] + cos(u[3]) * 0.8, 1.6, u[1] + sin(u[3]) * 0.8); glow(p, c, 4, 6, 0.3); puff({"spout": "spray", "storm": "spray", "levi": "spray", "geyser": "spray", "bomb": "spray", "lamp": "spark", "puddle": "spark"}.get(id, "chips"), p, c)
 		"zap":
 			var c := col(world.side.call(int(e[5]))); var a := Vector3(e[1], 1.5, e[2]); var b := Vector3(e[3], 1.3, e[4]); bolt(a, b, c.lerp(Color.WHITE, 0.25)); bolt(a, b, c); puff("spark", b, c.lerp(Color.WHITE, 0.4)); glow(b, c, 3.5, 7, 0.16)
 		"boom":
-			var p := Vector3(e[2], 0.14, e[3]); burst(0, p, Vector2.ONE * float(e[4]) * 2.6, Color(1, 0.75, 0.5), 0.5); puff("dust", p); puff("dust", p + Vector3(0.6, 0, 0.3)); puff("chips", p)
+			var p := Vector3(e[2], 0.14, e[3]); burst(0, p, Vector2.ONE * float(e[4]) * 2.6, Color(1, 0.75, 0.5), 0.5); burst(0, p, Vector2(34, 34), Color(0.6, 0.5, 0.4), 0.6); puff("dust", p); puff("dust", p + Vector3(0.6, 0, 0.3)); puff("chips", p)
+		"burst":
+			var c := col(world.side.call(int(e[4]))); var p := Vector3(e[2], 0.3, e[3])
+			match e[1]:
+				"puddle":
+					glow(p + Vector3(0, 0.8, 0), c, 5, 8, 0.3); burst(0, p * Vector3(1, 0, 1) + Vector3(0, 0.12, 0), Vector2.ONE * Sim.PUDDLE_R * 2.3, c, 0.4)
+					for i in 5: var a := i * TAU / 5 + randf(); var q := p + Vector3(cos(a), 0, sin(a)) * Sim.PUDDLE_R * 0.8; bolt(p, q, c); puff("spray", q)
+				"geyser": glow(p + Vector3(0, 2, 0), c, 5, 9, 0.5); burst(0, p * Vector3(1, 0, 1) + Vector3(0, 0.12, 0), Vector2.ONE * Sim.GEYSER_R * 2.4, c, 0.5); for i in 5: puff("spray", p + Vector3(randfn(0, 0.8), i * 0.9, randfn(0, 0.8)))
+				"bomb":
+					glow(p + Vector3(0, 1, 0), c, 6, 9, 0.35); burst(0, p * Vector3(1, 0, 1) + Vector3(0, 0.12, 0), Vector2.ONE * Sim.BOMB_R * 2.5, c.lerp(Color.WHITE, 0.3), 0.45); puff("dust", p); puff("spark", p, c)
+					for i in 6: var a := i * TAU / 6; puff("spray", p + Vector3(cos(a), 0.2, sin(a)) * 1.2, Color.WHITE, Vector3(cos(a), 1.2, sin(a)))
 		"stun": var u = s.u[int(e[1])]; puff("spark", Vector3(u[0], 1.6, u[1]), Color(0.5, 0.85, 1.0))
 		"puff": puff("dust", Vector3(e[1], 0.6, e[2])); puff("spray", Vector3(e[1], 0.6, e[2]))
 		"block": puff("chips", Vector3(e[1], 1.2, e[2])); puff("spark", Vector3(e[1], 1.2, e[2]), Color(1, 0.8, 0.5))
 		"bite":
 			var n = live.get("m%d" % int(e[1]))
 			if n: n.rotation.y = atan2(e[2] - n.position.x, e[3] - n.position.z); n.get_meta("an").stop(); n.get_meta("an").play("bite", 0.05)
-		"pet": var p := Vector3(e[1], 0.15, e[2]); puff("spray", p); burst(0, p, Vector2(5, 5) if e[3] else Vector2(2, 2), Color(0.5, 0.7, 0.8), 0.5)
-		"petdead": var p := Vector3(e[1], 0.8, e[2]); puff("gush", p); puff("spray", p); stain(p, 2.6 if e[3] else 1.2); fling(p, Vector3.UP, 6 if e[3] else 2)
+		"pet": var p := Vector3(e[1], 0.15, e[2]); puff("spray", p); burst(0, p, Vector2(6, 6), Color(0.5, 0.7, 0.8), 0.5)
+		"petdead": var p := Vector3(e[1], 0.8, e[2]); puff("gush", p); puff("spray", p); stain(p, 2.6); fling(p, Vector3.UP, 6)

@@ -15,6 +15,6 @@ func _process(_d: float) -> bool:
 		if u and u.alive and t % 40 == 0: # a crude player: hold right click with changing skills, towards the nearest foe
 			m.choose("right", (t / 40) % m.my_skills().size()); m.let_go("right"); m.hold = null; m.start_cast("right")
 		for e in m.latest.get("ev", []): kinds[e[0]] = kinds.get(e[0], 0) + 1
-		if m.finished and t > 60: print("match ", n, " over at frame ", t, " ", kinds); kinds = {}; m.to_menu(); return n >= 4
+		if m.finished and (n % 2 == 0 or m.round_no > 1) and t > 60: print("match ", n, " over at frame ", t, " ", kinds); kinds = {}; m.to_menu(); return n >= 4
 		if t > 9000: print("too long"); return true
 	return false

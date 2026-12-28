@@ -76,10 +76,11 @@ func event(e: Array, s: Dictionary, _focus: Vector3) -> void:
 		"boom": at_place("boom", e[2], e[3], -1)
 		"zap": at_place("zap", e[1], e[2], -7, 2)
 		"stun": var u = s.u[int(e[1])]; at_place("stun", u[0], u[1], -4)
+		"burst": at_place({"puddle": "puddle", "geyser": "geyser", "bomb": "splash"}[e[1]], e[2], e[3], -3)
 		"puff": at_place("puff", e[1], e[2], -12)
 		"block": at_place("block", e[1], e[2], -5)
 		"bite": at_place("bite", e[2], e[3], -8)
-		"petdead": at_place("kill" if e[3] else "angler", e[1], e[2], -5)
+		"petdead": at_place("kill", e[1], e[2], -5)
 		"cast":
 			var id: String = Sim.CLASSES[get_parent().roster[int(e[1])].cls].skills[int(e[2])].id; var u = s.u[int(e[1])]
-			if id not in ["tele", "whirl"]: at_place(id, u[0], u[1], -4)
+			if id not in ["tele", "whirl", "puddle", "geyser"]: at_place(id, u[0], u[1], -4)

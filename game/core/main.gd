@@ -37,7 +37,15 @@ var seq := 0
 var net_acc := 0.0
 var clock = null
 var delay := 0.09
-var glide := Vector2.ZERO
+var glide := Vector2.ZERO # how far the camera still trails behind you after a teleport
+var glide_v := Vector2.ZERO
+var trust := 0.0 # until when to believe our own teleport while the server still says we are where we were
+var waiting := [] # what happened to others, shown when their picture gets there: [moment, event, state]
+var wins := [0, 0]
+var goal := 5
+var round_no := 1
+var next_round := 0.0
+var won_last := -1
 
 # Input
 var hold = null # {side, n, tg, up, sent}
@@ -100,14 +108,16 @@ func quit() -> void:
 
 # ---- Matches ----
 func begin(r: Array, you: int) -> void:
-	roster = r; me = you; snaps = []; latest = {}; log = []; pred = null; clock = null; glide = Vector2.ZERO
+	roster = r; me = you; snaps = []; latest = {}; log = []; pred = null; clock = null; glide = Vector2.ZERO; glide_v = Vector2.ZERO; trust = 0; waiting = []
 	press = 0; seq = 0; hold = null; running = false; watch = 0; finished = false; took = ""; net_acc = 0
 	for q in roster: q.team = int(q.team)
 	ghost = Sim.new(roster); ghost.ghost = true
 	world.reset(roster, me, side); hud.reset(); show_screen("play")
 func start_local() -> void:
 	if ws: ws.close(); ws = null
-	local = {"m": Sim.new(Sim.fill_roster([{"name": Prefs.player_name(), "cls": Prefs.d.cls, "team": 0}])), "acc": 0.0, "ack": 0, "done": false}
+	wins = [0, 0]; round_no = 0; _local_round(Sim.fill_roster([{"name": Prefs.player_name(), "cls": Prefs.d.cls, "team": 0}]))
+func _local_round(r: Array) -> void:
+	round_no += 1; local = {"m": Sim.new(r), "acc": 0.0, "ack": 0, "done": false, "rest": 0.0}
 	begin(local.m.roster(), 0)
 func step_local(dt: float) -> void:
 	if paused: return
@@ -121,7 +131,15 @@ func step_local(dt: float) -> void:
 		var s := m.snapshot()
 		if m.units[me].alive: s.me = m.own(m.units[me]).duplicate(true)
 		take(s, i.s)
-		if m.over and not local.done: local.done = true; finish(m.winner, m.stats())
+		if m.over and not local.done:
+			local.done = true
+			if m.winner >= 0: wins[m.winner] += 1
+			var last: bool = max(wins[0], wins[1]) >= Sim.WIN_AT
+			local.rest = INF if last else 5.0; goal = Sim.WIN_AT
+			finish({"winner": m.winner, "stats": m.stats(), "wins": wins, "final": last, "wait": 5.0})
+		if local.done:
+			local.rest -= Sim.DT
+			if local.rest <= 0: _local_round(roster.map(func(q): return {"name": q.name, "cls": q.cls, "team": q.team, "bot": q.get("bot", false)})); return
 
 # Others are drawn a moment in the past so they move evenly. How far depends on how steady the connection is.
 func keep_time(s: Dictionary, t: float) -> void:
@@ -139,7 +157,9 @@ func take(s: Dictionary, ack: int) -> void:
 	if snaps.size() > 40: snaps.pop_front()
 	latest = s
 	for e in s.ev:
-		if not mine_already(e): event(e, s)
+		if mine_already(e): continue
+		if about_me(e): event(e, s)
+		else: waiting.append([s.k, e, s])
 	if not s.has("me") or s.me == null: pred = null; return
 	# Start from the server's answer, then replay every input it has not seen yet. A difference is eased out, not snapped.
 	var old = pred
@@ -152,15 +172,23 @@ func take(s: Dictionary, ack: int) -> void:
 		var dx: float = u.x - pred.x
 		var dy: float = u.y - pred.y
 		pred.x = u.x; pred.y = u.y; pred.px += dx; pred.py += dy; pred.ex -= dx; pred.ey -= dy
-		if Vector2(pred.ex, pred.ey).length() > 6: pred.ex = 0.0; pred.ey = 0.0
+		# Hit in the middle of a teleport? The server holds you a moment longer than we guessed, then lets you go. Stay where
+		# you landed until it has caught up, instead of being thrown back and jumping again.
+		if Vector2(dx, dy).length() > 2.5: trust = now() + 0.4 if Vector2(pred.ex, pred.ey).length() > 2.5 else 0.0
 # Our own casts and landings were already shown the instant we made them.
 func mine_already(e: Array) -> bool:
 	return pred != null and ((e[0] == "cast" and int(e[1]) == me) or (e[0] in ["tele", "boom"] and int(e[5]) == me))
-func finish(winner: int, stats: Array) -> void:
+# What happens to you is shown at once. The rest waits until the others are drawn as they were at that moment.
+func about_me(e: Array) -> bool:
+	return me >= 0 and ((e[0] in ["hit"] and int(e[4]) == me) or (e[0] == "stun" and int(e[1]) == me) or (e[0] == "kill" and int(e[2]) == me))
+func finish(end: Dictionary) -> void:
+	var winner := int(end.winner)
+	won_last = winner; wins = end.wins; next_round = 0.0 if end.final else now() + float(end.wait)
 	finished = true
 	await get_tree().create_timer(1.6).timeout
 	if screen == "play" and finished:
-		sound.play("win" if me < 0 or roster[me].team == winner else "lose", -6); menu.result(winner, stats)
+		sound.play("win" if me < 0 or roster[me].team == winner else "lose", -6); 
+		if end.final: menu.result(winner, end.stats)
 func event(e: Array, s: Dictionary) -> void:
 	world.event(e, s); hud.event(e, s)
 
@@ -170,7 +198,7 @@ func connect_to(msg: Dictionary) -> void:
 	local = null
 	menu.note("Connecting. A sleeping server can take up to a minute to wake.")
 	ws = WebSocketPeer.new(); ws.inbound_buffer_size = 1 << 20; ws_open = false
-	ws_hello = {"t": "join", "id": Prefs.d.id, "name": Prefs.player_name(), "cls": Prefs.d.cls}
+	ws_hello = {"t": "join", "id": Prefs.d.id, "name": Prefs.player_name(), "cls": Prefs.d.cls, "v": Sim.PROTO}
 	ws_hello.merge(msg)
 	if ws.connect_to_url(Prefs.ws_url()) != OK: ws = null; to_menu("That server address does not work. Check it in Settings.")
 func tell(o: Dictionary) -> void:
@@ -190,12 +218,12 @@ func hear(m: Dictionary) -> void:
 	match m.t:
 		"s": if ghost and screen == "play": take(m, int(m.ack) if m.get("ack") != null else 0)
 		"begin":
-			local = null; begin(m.roster, int(m.you)); delay = 0.09
+			local = null; wins = m.wins; goal = int(m.goal); round_no = int(m.round); begin(m.roster, int(m.you)); delay = 0.09
 			if m.get("was"): took = "You took over %s, a %s" % [m.was, Sim.CLASSES[roster[me].cls].name]; took_until = now() + 4
 		"roster":
 			for i in roster.size(): roster[i].name = m.roster[i].name; roster[i].bot = m.roster[i].get("bot", false)
 			hud.reset_names(); hud.note("%s joined the fight" % roster[int(m.joined)].name)
-		"end": finish(int(m.winner), m.stats)
+		"end": finish(m)
 		"err": to_menu(m.m)
 		"room":
 			lobby_state = m
@@ -280,7 +308,10 @@ func send_input() -> Dictionary:
 		var ev := ghost.foresee(me, i.duplicate())
 		var jumped := ev.any(func(e): return e[0] == "tele")
 		if jumped:
-			glide += Vector2(pred.x + pred.ex - u.x, pred.y + pred.ey - u.y); pred.ex = 0.0; pred.ey = 0.0
+			var from := Vector2(pred.x + pred.ex, pred.y + pred.ey)
+			# The server has let us go after a wait and we were already drawn there: nothing more to show.
+			if from.distance_to(Vector2(u.x, u.y)) < 2.5 and Vector2(pred.ex, pred.ey).length() > 2.5: ev = ev.filter(func(e): return e[0] != "tele")
+			glide += from - Vector2(u.x, u.y); pred.ex = 0.0; pred.ey = 0.0; trust = 0.0
 		pred.px = u.x if jumped else pred.x; pred.py = u.y if jumped else pred.y; pred.x = u.x; pred.y = u.y
 		if ev.size():
 			var v := {"u": latest.u.duplicate()}
@@ -299,6 +330,7 @@ func step_net(dt: float) -> void:
 func between(t: float) -> Dictionary:
 	if snaps.is_empty(): return {}
 	if clock != null: t = t - clock.base - delay
+	while waiting.size() and waiting[0][0] <= t: var w: Array = waiting.pop_front(); event(w[1], w[2])
 	var a: Dictionary = snaps[0]
 	var b: Dictionary = a
 	for s in snaps:
@@ -319,7 +351,7 @@ func between(t: float) -> Dictionary:
 		var o: Array = old.get(int(p[0]), p)
 		out.p.append({"id": int(p[0]), "k": p[1], "x": lerpf(o[2], p[2], k), "y": lerpf(o[3], p[3], k), "a": p[4], "team": side(int(p[5])), "rr": lerpf(o[6], p[6], k)})
 	for l in b.l: out.l.append({"id": int(l[0]), "x": l[1], "y": l[2], "team": side(int(l[3])), "by": int(l[4])})
-	for p in b.f: out.f.append({"id": int(p[0]), "x": p[1], "y": p[2], "team": side(int(p[3])), "t": p[4]})
+	for p in b.f: out.f.append({"id": int(p[0]), "k": p[1], "x": p[2], "y": p[3], "team": side(int(p[4])), "t": p[5] - (b.k - out.k), "d": p[6], "x0": p[7], "y0": p[8]})
 	for p in b.m:
 		var o: Array = was.get(int(p[0]), p)
 		if Vector2(o[2] - p[2], o[3] - p[3]).length() > 2.5: o = p
@@ -342,13 +374,15 @@ func _process(dt: float) -> void:
 		var q := clampf((net_acc if ws else local.acc) / Sim.DT, 0, 1)
 		var row := ghost.row(g)
 		var e := exp(-dt * 14)
-		pred.ex *= e; pred.ey *= e
+		if now() < trust: pass
+		elif Vector2(pred.ex, pred.ey).length() > 2.5: glide += Vector2(pred.ex, pred.ey); pred.ex = 0.0; pred.ey = 0.0 # it never happened: go back, smoothly for the camera
+		else: pred.ex *= e; pred.ey *= e
 		u.x = lerpf(pred.px, pred.x, q) + pred.ex; u.y = lerpf(pred.py, pred.y, q) + pred.ey
 		u.face = row[3]; u.fl = row[4] | Sim.ALIVE; u.st = row[5]; u.cd = row[6]; u.vt = row[7]
 		if hold != null and not hold.up: lock = row[8]
 		var o: Array = latest.u[me]
 		for p in s.m: # your sea creatures keep up with you, not with the server's older picture of you
-			if p.by == me and Vector2(u.x - o[0], u.y - o[1]).length() < 30: p.x += u.x - o[0]; p.y += u.y - o[1]
+			if p.by == me and Vector2(u.x - o[0], u.y - o[1]).length() < 30 and Vector2(p.x - o[0], p.y - o[1]).length() < 2.5: p.x += u.x - o[0]; p.y += u.y - o[1]
 	view = s
 	var own: bool = me >= 0 and (s.u[me].fl & Sim.ALIVE) != 0
 	var focus: Dictionary = {}
@@ -360,7 +394,10 @@ func _process(dt: float) -> void:
 			if s.u[i].fl & Sim.ALIVE and roster[i].team == team: l.append(s.u[i])
 		if l.is_empty(): l = s.u.filter(func(u): return u.fl & Sim.ALIVE)
 		if l.size(): focus = l[watch % l.size()]
-	glide *= exp(-dt * 20)
+	# The camera sets off gently, sweeps after you and settles, all in about a third of a second.
+	var w := 15.0
+	var c := glide_v + glide * w
+	glide_v = (glide_v - c * w * dt) * exp(-w * dt); glide = (glide + c * dt) * exp(-w * dt)
 	world.frame(s, dt, focus, own)
 	hover = pick() if own and not paused else -1
 	hud.frame(s, dt, own)

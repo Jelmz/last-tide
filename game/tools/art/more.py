@@ -1,10 +1,10 @@
-# The Lampwright, the Sea Channeler, the Fossilist, and what lives in the water.
+# The Lampwright, the Sea Channeler, the Floodmancer, and what lives in the water.
 import math, numpy as np
 from skin import *
 from motion import Mover
 PI = math.pi; V3 = lambda *a: np.array(a, float)
 def register(B, G):
-    globals().update({x: v for x, v in G.items() if x not in ('R',) and not x.startswith('__')}); import skin; globals()['R'] = skin.R; B.update(lamp=lamp, sea=sea, fossil=fossil, levi=levi, angler=angler, trap=trap)
+    globals().update({x: v for x, v in G.items() if x not in ('R',) and not x.startswith('__')}); import skin; globals()['R'] = skin.R; B.update(lamp=lamp, sea=sea, fossil=fossil, levi=levi, trap=trap)
 def spiral(k, mat, c, M, r0, turns, joint, tube=.42, grow=2.3, W=1.0, ribs=9, seg=26): # an ammonite: a coiled, ribbed shell
     n = int(turns * seg); t = np.linspace(0, turns, n); g = grow ** (t - turns); a = t * 2 * PI; P = np.stack([np.cos(a) * r0 * g * (1 - tube * .5), np.sin(a) * r0 * g * (1 - tube * .5), a * 0], 1); rr = r0 * g * tube * .62 * (1 + .085 * np.cos(a * ribs)); rr[-1] *= .8
     k.tube(P @ M.T + c, rr, mat, joint=joint, sides=14, wear=.4, flat=.9 * W, up=M @ V3(0, 0, 1)); k.tube((P[-3:] @ M.T + c), rr[-1] * V3(.9, .7, .01), 'black', joint=joint, sides=10)
@@ -103,46 +103,50 @@ def sea():
     common(m, st, rest, 'f'); return k
 def shirt_sleeves(k, mat, t0, t1, off, slack): m = k.isarm > .3; k.shell(mat, np.where(m, np.minimum(k.ta - t0, t1 - k.ta) * .27, -1), off + slack * sm(1.0, 1.9, k.ta), relax=5, thick=.006, fold=.01, ff=12, scale=2)
 
-# ==== the Fossilist: robes, a borrowed ribcage, and a horned skull for a face ====
+# ==== the Floodmancer: a drowned bishop in a rotted cope, veiled in mail, with a halo of his parish's ribs ====
 def fossil():
-    k = base('f'); M, p = wield(k, 'R'); pv = k.Pv[2]; nk = k.nk; boots(k, 'leather', .2, straps=2); trousers(k, 'linen_dark', .01); k.skin(show=np.where((k.ishead > .1) | (k.isneck > .3), 1, np.where((k.isarm > .3) & (k.ta > 1.6), 1, -1)))
-    shirt(k, 'robe', .2, off=.018, fold=.014, relax=12, drape=1.0, collar=.04, thick=.007); shirt_sleeves(k, 'robe', .02, 1.72, .022, .075); wraps(k, 'hessian', 1.68, 2.2, .005, 6, w=.27)
-    skirt(k, 'robe', pv + .12, .02, .17, .14, .17, cut=ragged(.1, 13, 7, [(.5, .035, .5)]), amp=.028, folds=10, segs=5, cols=12, scale=1.6); skirt(k, 'hessian', pv + .1, .24, .182, .15, .12, name='over', cols=10, segs=3, cut=ragged(.22, 12, 9, [(.5, .16, .1)]), amp=.018, folds=7); skirt(k, 'team_cloth', pv + .09, .1, .19, .165, .1, name='sash', cols=3, segs=4, arc=(.455, .545), cut=ragged(.14, 4, 8), amp=.01, folds=14, tint=1)
-    belt(k, pv + .1, .055, .034, 'leather', None)
-    # ribs clasped round the chest, and a spine down the back
-    for i in range(6):
-        zz = nk[2] - .13 - i * .052; band = np.abs(k.z - zz + .02) < .022; w = (k.isarm < .3) & band; hx = np.abs(k.P[w][:, 0]).max() * .92 + .028; yf = k.P[w][:, 1].min() - .04; yb = k.P[w][:, 1].max() + .035
-        for sg in (-1, 1): a = np.linspace(-1.42 + .05 * i, 1.5, 18); P = np.stack([sg * np.cos(a) * hx, (yf + yb) / 2 + np.sin(a) * (yb - yf) / 2, zz - .035 * np.cos(a) + .03 * np.sin(a)], 1); j = 'Spine2' if i < 3 else 'Spine1'; k.tube(P, .0105 * np.interp(a, [-1.4, -1.1, .5, 1.5], [.55, 1.1, 1, .9]), 'bone', joint=j, sides=7, flat=.7, wear=.35)
-        k.lathe([(0, .012), (.02, .012), (.024, 0), (.02, -.012), (0, -.012)], 'bone', 'Spine2' if i < 3 else 'Spine1', at=V3(0, yb + .008, zz + .02), sides=9, wear=.4); k.tube([V3(0, yb, zz + .02), V3(0, yb + .05, zz + .012), V3(0, yb + .085, zz - .01)], V3(.012, .008, .001), 'bone', joint='Spine2' if i < 3 else 'Spine1', sides=6, wear=.4)
-    yf = k.P[(np.abs(k.z - nk[2] + .2) < .03) & (k.isarm < .2)][:, 1].min() - .042; k.tube([V3(0, yf + .02, nk[2] - .1), V3(0, yf, nk[2] - .18), V3(0, yf, nk[2] - .28), V3(0, yf + .01, nk[2] - .34)], V3(.017, .014, .012, .004), 'bone', joint='Spine2', sides=8, flat=.6, wear=.4)
-    skirt(k, 'robe', nk[2] - .0, .1, .2, .12, .2, name='cape', cols=8, segs=5, arc=(-.29, .29), parent='Spine2', cut=ragged(.16, 9, 11), amp=.035, folds=9, c=(0, nk[1] - .01), back=.1, scale=1.5); mantle(k, 'robe', .1, .05, drop=.5, rag=.05, fold=.016); s = (k.z > nk[2] - .1) & (k.isneck < .5) & (k.ishead < .1) & (k.ta < .25) & (k.N[:, 2] > -.2) & ~((k.P[:, 1] < nk[1] - .05) & (np.abs(k.P[:, 0]) < .08)); fur(k, 'fur', (k.P[s] + k.N[s] * .055, k.N[s]), n=700, L=.07, r=.009)
-    for d, sg in (('L', 1), ('R', -1)): # shoulder: an ammonite and long spines
-        q = k.jp(f'{d} UpperArm'); spiral(k, 'bone', q + V3(sg * .045, -.0, .075), rotv([0, 1, 0], sg * .75) @ rotv([0, 0, 1], .6), .1, 2.9, f'{d} UpperArm')
-        for i in range(4): b = rotv([0, 1, 0], sg * (.25 + .28 * i)) @ rotv([1, 0, 0], -.35); t = np.linspace(0, 1, 8); k.tube(q + V3(sg * .02, .05, .05) + (b @ np.stack([sg * .05 * t ** 2, t * 0 + .02 * i, .24 * t * (1 - .13 * i)], 0)).T, .012 * (1 - t) + .0008, 'bone', joint=f'{d} UpperArm', sides=6, wear=.3)
-    hood(k, 'robe', .026, tip=.06, depth=.03, face=.006)
-    # a horned beast's skull worn low over the brow
-    c = k.hd + V3(0, -.012, .115); 
-    beast_skull(k, c + V3(0, -.055, .052))
-    # staff: a femur-knuckled shaft carrying a great ammonite, lit from its mouth
-    X = lambda P: p + np.asarray(P, float) @ M.T; z = np.linspace(-.85, .9, 40); k.tube(X(np.stack([.014 * np.sin(z * 4), .01 * np.sin(z * 7), z], 1)), .0165 * (1 + .28 * np.exp(-((((z + .85) % .35) - .02) / .025) ** 2)), 'bone', joint='weapon', sides=10, ridge=.06, wear=.4); spiral(k, 'bone_dark', X([[0, 0, 1.06]])[0], M @ rotv([1, 0, 0], PI / 2) @ rotv([0, 0, 1], 2.4), .185, 3.1, 'weapon', ribs=11)
-    k.lathe([(0, -.03), (.026, -.018), (.034, 0), (.026, .018), (0, .03)], 'lampglow', 'weapon', at=X([[0, 0, 1.06]])[0], rot=M, sides=14)
-    for i in range(5): b = -.9 + i * .45; t = np.linspace(0, 1, 8); k.tube(X(np.stack([np.sin(b) * (.15 + .16 * t), t * 0, 1.06 + np.cos(b) * (.15 + .16 * t)], 1)), .012 * (1 - t) + .001, 'bone', joint='weapon', sides=6, wear=.4)
-    for i in range(3): rag(k, k.rope([(X([[.0, .02 * (i - 1), .84]])[0], M @ V3(.2 * (i - 1), .1, -1))], f'rag{i}', 'weapon', .085, 3)[0], 'team_cloth' if i == 1 else 'hessian', .05, 1 if i == 1 else 0)
-    # what she has dug up, on cords at the belt
-    for i, x in enumerate((-.17, -.12, .15)): t = V3(x, -.11 + abs(x) * .3, pv + .06); k.joint(f'hang{i}_0', 'Pelvis', t); k.joint(f'hang{i}_1', f'hang{i}_0', t - V3(0, 0, .15)); k.chains.append(f'hang{i}'); k.tube([t, t - V3(0, 0, .08)], .003, 'hide', joint=f'hang{i}_0', sides=4); spiral(k, 'bone', t - V3(0, 0, .11), rotv([1, 0, 0], PI / 2), .034, 2.2, f'hang{i}_0', seg=16)
-    m = Mover(k); st = dict(fR=(-.05, .14, 0, -.35), fL=(.04, -.13, 0, .1), hip=(0, 0, -.06), lean=.1); rest = dict(hR=(-.26, -.26, -.24), gR=(-.05, -.1, 1), cR=1., hL=(.22, -.24, -.26), gL=(.3, -.9, .2), cL=.35)
-    m.mocap('idle', f'{CA}/f_idle_neutral_01.npz', lambda ph: rest, lean=.12, drop=.01); m.mocap('run', f'{CA}/f_run_neutral_01.npz', lambda ph: dict(hR=(-.27, -.1 + .05 * math.sin(ph * 2 * PI), -.3), gR=(-.15, -.6, .75), cR=1.), lean=.2)
-    m.anim('cast', [(0, dict(st, **rest)), (.09, dict(hL=(.2, .12, .12), twist=.45, lean=-.12, cL=.9, ease='out')), (.17, dict(hL=(.05, -.52, .02), gL=(0, 0, 1), twist=-.4, lean=.32, hip=(0, -.09, -.15), cL=0., ease='in')), (.36, dict(st, **rest, twist=0.))])
-    m.anim('cast2', [(0, dict(st, **rest)), (.1, dict(hR=(-.2, -.2, .28), gR=(0, .1, 1), hL=(.2, -.15, .22), lean=-.15, ease='out')), (.17, dict(hR=(-.24, -.4, -.3), gR=(0, -.25, 1), hL=(.36, -.3, -.05), gL=(0, -.3, 1), cL=0., lean=.4, hip=(0, -.04, -.22), ease='in')), (.36, dict(st, **rest))])
-    common(m, st, rest, 'f'); return k
-def beast_skull(k, c):
-    # built from slices along the snout: brow, orbits, long nose, teeth
-    n = 30; t = np.linspace(0, 1, n); w = np.interp(t, [0, .12, .3, .42, .6, .85, 1], [.05, .088, .092, .064, .05, .044, .022]); h = np.interp(t, [0, .12, .3, .5, .85, 1], [.03, .066, .068, .05, .032, .012]); y = np.interp(t, [0, 1], [.13, -.155]); z = np.interp(t, [0, .15, .4, 1], [-.0, .03, .012, -.085])
-    def f(u, v): a = (u - .5) * 3.5; i = v; W = np.interp(i, t, w); H_ = np.interp(i, t, h); orb = np.exp(-((i - .37) / .075) ** 2 - ((np.abs(a) - 1.08) / .34) ** 2); nas = np.exp(-((i - .95) / .06) ** 2 - ((np.abs(a) - .3) / .22) ** 2); br = np.exp(-((i - .28) / .05) ** 2 - ((np.abs(a) - .95) / .4) ** 2); r = 1 - .42 * orb - .4 * nas + .16 * br - .05 * np.exp(-(a / .12) ** 2) * (i > .4) + .025 * noise(np.stack([a * 3, i * 12, i * 0], -1), 1, 3); return c + np.stack([np.sin(a) * W * r, np.interp(i, t, y), np.interp(i, t, z) + np.cos(a) * H_ * r], -1)
-    k.grid('bone', f, 54, 46, joint='Head', thick=.008, rim=('bone', .004), wear=.3, scale=1.6)
-    for sg in (-1, 1):
-        a = np.linspace(0, 1, 18); P = c + np.stack([sg * (.075 + .2 * np.sin(a * 2.0)), .06 + .05 * a - .16 * a ** 2, .05 + .04 * a + .2 * a ** 2.2], 1); k.tube(P, .03 * (1 - a) ** .8 + .0012, 'bone_dark', joint='Head', sides=12, wear=.35, ridge=.05, twist=4); e = f(np.array([.5 + sg * .305]), np.array([.37]))[0]; k.lathe([(0, .008), (.009, .005), (.012, -.004), (0, -.01)], 'eye', 'Head', at=e - V3(sg * .003, -.004, 0), rot=rotv([1, 0, 0], PI / 2), sides=10)
-        for i in range(6): q = f(np.array([.5 + sg * .47]), np.array([.55 + i * .07]))[0]; k.lathe([(.007, 0), (.006, -.012), (.0015, -.03), (0, -.032)], 'bone', 'Head', at=q, sides=6, wear=.3)
+    k = base('m'); k.inflate(np.where(k.ishead > .3, 0, -.007 * k.isarm - .004)); k.params(); M, p = wield(k, 'R'); pv = k.Pv[2]; nk = k.nk; X = lambda P: p + np.asarray(P, float) @ M.T
+    boots(k, 'leather', .2, straps=1); trousers(k, 'linen_dark', .01); k.skin(show=np.where((k.ishead > .1) | (k.isneck > .3), 1, np.where((k.isarm > .3) & (k.ta > 1.6), 1, -1)))
+    shirt(k, 'robe', .2, off=.02, fold=.014, relax=12, drape=1.0, collar=.05, thick=.007); shirt_sleeves(k, 'robe', .02, 1.8, .02, .15); wraps(k, 'hessian', 1.6, 2.2, .005, 7, w=.27)
+    skirt(k, 'robe', pv + .12, .015, .175, .145, .2, cut=ragged(.09, 15, 3), amp=.034, folds=11, segs=4, cols=10, scale=1.6); skirt(k, 'hessian', pv + .1, .2, .186, .156, .15, name='over', cols=8, segs=3, cut=ragged(.2, 12, 4, [(.5, .1, .05)]), amp=.02, folds=8)
+    belt(k, pv + .1, .06, .036, 'hide', 'brass')
+    # a stole in the crew's colour, both ends down the front
+    for q, a in enumerate((.452, .548)): skirt(k, 'team_cloth', pv + .13, .2, .194, .17, .12, name='sash%d' % q, cols=2, segs=3, arc=(a - .021, a + .021), cut=ragged(.05, 3, 8 + q), amp=.006, folds=6, tint=1, rim=('brass', .004))
+    # the cope: heavy, wet, trailing, edged in tarnished brass and closed at the breast
+    skirt(k, 'weed', nk[2] + .0, .04, .215, .13, .3, name='cape', cols=8, segs=5, arc=(-.33, .33), parent='Spine2', cut=ragged(.1, 11, 12), amp=.04, folds=10, c=(0, nk[1] - .0), back=.14, scale=1.4, rim=('brass', .006), thick=.01)
+    mantle(k, 'weed', .1, .055, drop=.62, rag=.02, fold=.012, rim=('brass', .007)); mantle(k, 'team_cloth', .0, .07, drop=.16, rag=.03, fold=.012, seed=6, tint=1)
+    y = k.P[(np.abs(k.z - nk[2] + .1) < .03) & (np.abs(k.P[:, 0]) < .03)][:, 1].min() - .085; F = rotv([1, 0, 0], PI / 2); k.lathe([(0, .02), (.02, .018), (.026, .008), (.045, .012), (.052, .004), (.05, -.012)], 'brass', 'Spine2', at=V3(0, y, nk[2] - .1), rot=F, sides=20, wear=.7, flute=.05, nf=8); k.lathe([(0, .034), (.014, .028), (.019, .016)], 'lampglow', 'Spine2', at=V3(0, y, nk[2] - .1), rot=F, sides=12)
+    # ribs risen out of the back like a saint's halo
+    b = V3(0, k.P[(np.abs(k.z - nk[2] + .12) < .03) & (k.isarm < .2)][:, 1].max() + .06, nk[2] - .12)
+    for i in range(9): a = (i - 4) * .36; t = np.linspace(0, 1, 16); L = .62 - .045 * abs(i - 4); d = V3(math.sin(a), 0, math.cos(a)); k.tube(b + np.outer(.05 + t * L, d) + np.outer(np.sin(t * PI) * .1 - .1 * t ** 2, [0, 1, 0]), .017 * (1 - t) ** .6 * (1 + .4 * np.exp(-(t / .06) ** 2)) + .0015, 'bone', joint='Spine2', sides=8, flat=.65, wear=.4)
+    k.lathe([(0, .04), (.05, .035), (.07, .01), (.06, -.03), (0, -.04)], 'bone_dark', 'Spine2', at=b, rot=F, sides=14, wear=.5)
+    # a veil of mail over the face, two lights behind it
+    c = k.hd + V3(0, -.012, .1); q = k.P - c; fm = (k.ishead > .4) & (q[:, 1] < .05); Pm = k.shell('mail', np.where(fm, np.minimum(.1 - q[:, 2], .17 + q[:, 2]), -1), .02, relax=140, bridge=False, thick=.006, scale=6, wear=.3, rim=('brass', .003))
+    yv = Pm[fm & (np.abs(np.abs(q[:, 0]) - .034) < .012) & (np.abs(q[:, 2] - .012) < .014)][:, 1].min()
+    for sg in (-1, 1): k.lathe([(0, .012), (.011, .009), (.016, 0)], 'eye', 'Head', at=V3(sg * .034, yv - .002, c[2] + .014), rot=rotv([0, 0, 1], sg * .2) @ F, sides=12, squash=(1, .7))
+    for i in range(5): rag(k, k.rope([(c + V3((i - 2) * .028, -.105 + .012 * abs(i - 2), -.1), V3((i - 2) * .1, -.25, -1))], f'beard{i}', 'Head', .075, 3)[0], 'weed', .034, 0)
+    # the mitre: two stiff leaves split at the sides, barnacled, listing a little
+    o = c + V3(0, .006, .062); T = rotv([0, 1, 0], .07) @ rotv([1, 0, 0], -.1)
+    def mitre(u, v, g=0.0): a = u * 2 * PI; pk = np.abs(np.sin(a)) ** 2.2; h = v * (.075 + .3 * pk); w = 1 + .3 * np.sin(np.minimum(1, v * 1.3) * PI * .5) - .22 * v ** 3; return o + np.stack([np.cos(a) * (.094 + g) * w, np.sin(a) * (.116 + g) * (1 - .4 * v ** 1.7), h], -1) @ T.T
+    k.grid('robe', mitre, 64, 24, joint='Head', thick=.012, rim=('brass', .0065), wear=.3, closed=True, scale=2)
+    for sg in (.25, .75): k.grid('team_cloth', lambda u, v, sg=sg: mitre(sg + (u - .5) * .055 * (1 - .3 * v), .06 + v * .84, .009), 6, 20, joint='Head', thick=.005, rim=('brass', .0035), tint=1)
+    a = np.linspace(0, 1, 49)[:-1]; k.tube(mitre(a, a * 0 + .05, .006), .011, 'brass', joint='Head', sides=8, closed=True, ridge=.12, twist=40, wear=.7)
+    for i in range(26): u, v = R.random(), R.uniform(.02, .5) ** 1.3; q0 = mitre(np.array([u]), np.array([v]), .008)[0]; n = unit((q0 - o) * [1, 1, .2]); r = R.uniform(.006, .015); Z = np.linalg.qr(np.stack([n, R.normal(size=3), R.normal(size=3)], 1))[0][:, [1, 2, 0]]; Z = Z if Z[:, 2] @ n > 0 else -Z; k.lathe([(r, 0), (r * .85, r * .6), (r * .45, r), (r * .3, r * .5)], 'shell' if i % 3 else 'bone', 'Head', at=q0, rot=Z, sides=8, wear=.4)
+    # crozier: a spine for a shaft, an anchor below the crook, a drowned light in its curl
+    z = np.linspace(-.85, .9, 70); k.tube(X(np.stack([.01 * np.sin(z * 4), z * 0, z], 1)), .0155 * (1 + .32 * np.maximum(0, np.sin((z + .85) * 44)) ** 3), 'bone', joint='weapon', sides=10, ridge=.05, wear=.45)
+    t = np.linspace(0, 1, 60); a = -.25 + t * 8.2; r = .17 * (1 - t) ** .8 + .035; k.tube(X(np.stack([.155 - np.cos(a) * r - .0, t * 0, 1.1 + np.sin(a) * r], 1)), .021 * (1 - .55 * t) * (1 + .22 * np.maximum(0, np.sin(t * 130)) ** 3), 'bone_dark', joint='weapon', sides=9, wear=.5); k.lathe([(0, -.036), (.03, -.02), (.038, 0), (.03, .02), (0, .036)], 'lampglow', 'weapon', at=X([[.155, 0, 1.1]])[0], rot=M, sides=14)
+    for sg in (-1, 1): t = np.linspace(0, 1, 16); k.tube(X(np.stack([sg * .19 * np.sin(t * 1.9), t * 0, .84 - .02 + .15 * (1 - np.cos(t * 1.9)) * .9], 1)), .017 * (1 - .4 * t), 'rust', joint='weapon', sides=8, flat=.7, wear=.6); e = X([[sg * .18, 0, .99]])[0]; k.lathe([(.035, -.02), (.026, .015), (0, .06)], 'rust', 'weapon', at=e, rot=M @ rotv([0, 1, 0], sg * -.25), sides=6, squash=(1, .45), wear=.8)
+    k.lathe([(.017, -.05), (.03, -.03), (.034, 0), (.03, .03), (.017, .05)], 'brass', 'weapon', at=X([[0, 0, .82]])[0], rot=M, sides=12, wear=.7)
+    for i in range(2): rag(k, k.rope([(X([[.0, .03 * (i * 2 - 1), .8]])[0], M @ V3(.2 * (i * 2 - 1), .1, -1))], f'rag{i}', 'weapon', .085, 4)[0], 'team_cloth' if i else 'weed', .05, i)
+    # hand bells on chains at the belt: one for each family
+    for i, (x, yy) in enumerate(((-.19, -.07), (-.13, -.13), (.17, -.1))):
+        t = V3(x, yy, pv + .06); k.joint(f'hang{i}_0', 'Pelvis', t); k.joint(f'hang{i}_1', f'hang{i}_0', t - V3(0, 0, .17)); k.chains.append(f'hang{i}'); chain(k, [t, t - V3(0, 0, .1)], 'iron', .02, .003, f'hang{i}_0'); k.lathe([(0, .036), (.012, .034), (.02, .02), (.024, -.01), (.036, -.036), (.031, -.036), (.02, -.01), (0, .01)], 'brass', f'hang{i}_0', at=t - V3(0, 0, .135), sides=14, wear=.7)
+    m = Mover(k); st = dict(fR=(-.04, .1, 0, -.3), fL=(.03, -.12, 0, .1), hip=(0, 0, -.03)); rest = dict(hR=(-.4, -.17, -.2), gR=(-.2, -.02, 1), cR=1., hL=(.13, -.33, -.12), gL=(.1, -.2, 1), cL=.2)
+    m.mocap('idle', f'{CA}/m_idle_breathe_01.npz', lambda ph: dict(rest, hL=(.13, -.33, -.12 + .015 * math.sin(ph * 2 * PI))), lean=.05, drop=.0); m.mocap('run', f'{CA}/m_run_neutral_01.npz', lambda ph: dict(hR=(-.32, -.2 + .04 * math.sin(ph * 2 * PI), -.18), gR=(-.05, -.45, .9), cR=1., hL=(.27, -.05 - .06 * math.sin(ph * 2 * PI), -.3), gL=(.1, -1, .2)), lean=.26)
+    # the lance: the crozier swept up, then the whole body thrown behind the pointing hand. The wave and the shell: both arms lift the water and bring it down.
+    m.anim('cast', [(0, dict(st, **rest)), (.13, dict(hR=(-.26, .16, .3), gR=(-.2, -.75, .6), hL=(.16, -.42, .16), gL=(0, 0, 1), twist=-.5, lean=-.2, nod=-.1, hip=(0, .07, -.06), cL=.1, ease='out')), (.21, dict(hR=(-.05, -.5, .1), gR=(.02, -1, .05), hL=(.34, .12, -.1), twist=.5, lean=.36, hip=(0, -.12, -.17), nod=.1, ease='in')), (.3, dict(hR=(-.08, -.46, .06), lean=.3)), (.48, dict(st, **rest, twist=0., lean=.05, nod=0.))])
+    m.anim('cast2', [(0, dict(st, **rest)), (.14, dict(hR=(-.36, -.2, .36), gR=(-.12, .05, 1), hL=(.36, -.22, .4), gL=(0, -1, 0), cL=0., lean=-.26, nod=-.35, hip=(0, .03, .03), ease='out')), (.22, dict(hR=(-.2, -.46, -.26), gR=(0, -.2, 1), hL=(.24, -.5, -.22), gL=(0, -.2, 1), lean=.46, nod=.25, hip=(0, -.05, -.24), ease='in')), (.31, dict(lean=.4)), (.48, dict(st, **rest, lean=.05, nod=0.))])
+    common(m, st, rest, 'm'); return k
 
 # ==== creatures ====
 class Bare(Skin):
@@ -189,19 +193,6 @@ def levi():
     swim(k, ids, 'idle', 2.0, lambda ph, n: rotv([1, 0, 0], .16 + .08 * math.sin(ph * 2 * PI)) if n == 'jaw' else rotv([1, 0, 0], .1 * math.sin(ph * 2 * PI + 1)) if n == 'head' else wob(ph, n))
     st = lambda ph: math.sin(min(1, ph * 1.6) * PI) if ph < .625 else 0
     swim(k, ids, 'bite', .6, lambda ph, n: rotv([1, 0, 0], .16 + .75 * math.sin(min(1, ph * 2) * PI)) if n == 'jaw' else rotv([1, 0, 0], .35 * st(ph)) if n == 'head' else rotv([1, 0, 0], (.17 if int(n[1:]) > 4 else .03) * st(ph)) if n[0] == 'b' else np.eye(3)); return k
-def angler():
-    """A deep-water angler the size of a dog: mostly mouth."""
-    k = Bare(); k.joint('head', 'root', (0, 0, .5)); k.joint('jaw', 'head', (0, .02, .4)); k.joint('t1', 'root', (0, .22, .5)); k.joint('t2', 't1', (0, .42, .52)); k.joint('l0', 'head', (0, -.02, .74)); k.joint('l1', 'l0', (0, -.16, .93)); k.joint('l2', 'l1', (0, -.36, .9))
-    def body(u, v): a = (u - .5) * 2 * PI; w = np.interp(v, [0, .1, .3, .6, .85, 1], [.18, .22, .235, .15, .06, .03]); h = np.interp(v, [0, .1, .3, .6, .85, 1], [.15, .21, .24, .16, .075, .05]); rr = 1 + .07 * noise(np.stack([np.cos(a) * 4, np.sin(a) * 4, v * 9], -1), 1, 1); return np.stack([np.sin(a) * w * rr, -.12 + v * .66, .5 + np.cos(a) * h * rr], -1)
-    def W(u, v): w = np.zeros((len(u), len(k.names))); w[:, k.j('head')] = sm(.4, .1, v); w[:, k.j('t2')] = sm(.65, .85, v); w[:, k.j('t1')] = np.clip(1 - w.sum(1), 0, 1); return w
-    k.grid('flesh', body, 40, 30, W=W, thick=0, closed=True, scale=2)
-    for up in (1, -1):
-        g = lambda u, v, up=up: (lambda a: np.stack([np.sin(a) * (.185 + .06 * v), -.08 - np.cos(a) * (.05 + .19 * v), .5 + up * (.14 - .115 * v) + (0 if up > 0 else -.03)], -1))((u - .5) * PI * 1.1 * (up)); j = 'head' if up > 0 else 'jaw'; k.grid('flesh', g, 30, 9, joint=j, thick=.012, inner='gum', rim=('gum', .012), scale=2)
-        for i in range(13): q = g(np.array([(i + .5) / 13]), np.array([1.]))[0]; L = .07 + .07 * abs(math.sin(i * 2.3)); k.lathe([(.009, 0), (.007, -up * L * .5), (0, -up * L)], 'bone', j, at=q, sides=5, wear=.2)
-    for sg in (-1, 1): k.lathe([(0, .02), (.02, .015), (.028, 0), (0, -.01)], 'eye', 'head', at=V3(sg * .165, -.13, .63), rot=rotv([0, 1, 0], sg * 1.1), sides=10); k.grid('weed', lambda u, v, sg=sg: np.stack([sg * (.19 + .2 * v), .02 + .16 * (u - .3) * (1 + v) + .1 * v, .42 - .1 * v + .015 * np.cos(u * 25)], -1), 14, 7, joint='head', thick=.004)
-    k.grid('weed', lambda u, v: np.stack([.012 * np.cos(u * 30), .5 + .24 * v, .54 + (u - .5) * (.1 + .4 * v)], -1), 18, 7, joint='t2', thick=.004, cut=lambda u, v, p: 1.02 - v - .25 * np.abs(np.sin(u * 14))); k.grid('weed', lambda u, v: np.stack([u * 0, -.02 + .4 * u + .1 * v, .7 - .16 * u + .15 * v * np.sin(u * 3)], -1), 20, 6, joint='t1', thick=.004)
-    k.tube([V3(0, -.02, .72), V3(0, -.07, .87), V3(0, -.16, .94), V3(0, -.27, .95), V3(0, -.36, .9)], .011, 'flesh', W=np.eye(len(k.names))[[k.j('l0'), k.j('l0'), k.j('l1'), k.j('l1'), k.j('l1')]], sides=6); k.lathe([(0, -.05), (.03, -.03), (.042, 0), (.03, .03), (0, .045)], 'lampglow', 'l1', at=V3(0, -.37, .88), sides=12)
-    f = lambda ph, n: {'jaw': rotv([1, 0, 0], .22 + .16 * math.sin(ph * 4 * PI)), 't1': rotv([0, 0, 1], .3 * math.sin(ph * 4 * PI)), 't2': rotv([0, 0, 1], .5 * math.sin(ph * 4 * PI - .9)), 'l0': rotv([1, 0, 0], .15 * math.sin(ph * 2 * PI)), 'head': rotv([0, 0, 1], -.12 * math.sin(ph * 4 * PI))}.get(n, np.eye(3)); swim(k, None, 'idle', 1.2, f, lambda ph: V3(0, 0, .06 * math.sin(ph * 2 * PI))); swim(k, None, 'bite', .4, lambda ph, n: rotv([1, 0, 0], .2 + .9 * math.sin(min(1, ph * 1.6) * PI) * (ph < .625)) if n == 'jaw' else f(ph, n)); return k
 def trap():
     """A storm lamp: an iron-caged glass on three claws, wide as a barrel, with lightning caught in it."""
     k = Bare(); k.joint('top', 'root', (0, 0, .9)); I = np.eye(3)

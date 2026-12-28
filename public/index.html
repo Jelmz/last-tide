@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Last Tide</title>
-<meta name="claude:search" content="Last Tide, a dark gothic 3D isometric 4v4 arena fighting game where everyone has one life. Pick a blade-spinning millwright, a trap-laying lampwright, a sea channeler who commands waterspouts and sea monsters or a bone-throwing fossilist and fight among wrecked ships, chapels and crypts on a huge drowned island while the sea closes in. Click to run, teleport without limit, and lock on to enemies by holding the button. Bloody, moonlit action RPG style dueling, playable against bots.">
+<meta name="claude:search" content="Last Tide, a dark gothic 3D isometric 4v4 arena fighting game where everyone has one life. Pick a blade-spinning millwright, a trap-laying lampwright, a sea channeler who commands waterspouts and sea monsters or a bone-throwing floodmancer and fight among wrecked ships, chapels and crypts on a huge drowned island while the sea closes in. Click to run, teleport without limit, and lock on to enemies by holding the button. Bloody, moonlit action RPG style dueling, playable against bots.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700&family=Grenze+Gotisch:wght@500;700&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -38,11 +38,11 @@
   <p id="lobbyWait" role="status"></p>
   <div id="crews"></div>
   <div id="lobbyClasses" role="radiogroup" aria-label="Change fighter"></div>
-  <div class="row"><button id="start" class="big">Start the match</button><button id="swap">Switch crew</button><button id="leave">Leave</button></div>
+  <div class="row"><button id="start" class="big">Ready</button><button id="bots">Bots: on</button><button id="swap">Switch crew</button><button id="leave">Leave</button></div>
 </section>
 
 <div id="hud" hidden>
-  <div id="top"><div class="crew" id="crew0"></div><div id="clock"><b></b><span></span></div><div class="crew" id="crew1"></div></div>
+  <div id="top"><div class="crew" id="crew0"></div><div id="clock"><b></b><span></span><em id="score"></em></div><div class="crew" id="crew1"></div></div>
   <div id="feed" aria-live="polite"></div>
   <div id="banner" role="status"></div>
   <div id="target" hidden><span></span><div class="bar"><i></i></div></div>

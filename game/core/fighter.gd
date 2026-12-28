@@ -3,7 +3,7 @@ extends Node3D
 const Sim = preload("res://core/sim.gd")
 const Mats = preload("res://core/mats.gd")
 const SCALE := 1.36
-const SEX := {"mill": "m", "lamp": "m", "sea": "f", "fossil": "f"}
+const SEX := {"mill": "m", "lamp": "m", "sea": "f", "fossil": "m"}
 const STIFF := {"skirt": 1.6, "tasset": 4.0, "over": 1.4, "sash": 0.7, "lining": 1.4, "cape": 0.6, "hair": 0.7, "beard": 1.8, "rag": 0.25, "swing": 0.2, "hang": 0.35}
 var world
 var cls := ""
@@ -32,6 +32,12 @@ var trail_pts := []
 var trail_t := 0.0
 var trail_on := 0.0
 var tip_bone := -1
+var cloth: SpringBoneSimulator3D
+var husk: Node3D # a second body, kept ready: what a teleport leaves burning behind it
+var husk_skel: Skeleton3D
+var husk_mesh: MeshInstance3D
+var staggered := false
+var jumping := false
 
 func setup(c: String, is_foe: bool, is_me: bool, w) -> void:
 	cls = c; foe = is_foe; mine = is_me; world = w
@@ -45,7 +51,7 @@ func setup(c: String, is_foe: bool, is_me: bool, w) -> void:
 		if anim.has_animation(n): anim.get_animation(n).loop_mode = Animation.LOOP_LINEAR
 	anim.play("idle"); anim.seek(randf() * 2.0)
 	tip_bone = skel.find_bone("weapon")
-	_cloth()
+	_cloth(); _husk()
 	ring = MeshInstance3D.new(); var q := PlaneMesh.new(); q.size = Vector2(2.7, 2.7); ring.mesh = q
 	var m := ShaderMaterial.new(); m.shader = load("res://shaders/ring.gdshader"); m.set_shader_parameter("col", team_col); m.set_shader_parameter("me", 1.0 if mine else 0.0); ring.material_override = m; ring.position.y = 0.07; ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(ring)
 	if cls == "mill":
@@ -62,7 +68,7 @@ func _cloth() -> void:
 		while skel.find_bone("%s_%d" % [b, e + 1]) >= 0: e += 1
 		if e > 0: ch.append([n, "%s_%d" % [b, e], b.rstrip("0123456789")])
 	if ch.is_empty(): return
-	var s := SpringBoneSimulator3D.new(); skel.add_child(s); s.setting_count = ch.size()
+	var s := SpringBoneSimulator3D.new(); cloth = s; skel.add_child(s); s.setting_count = ch.size()
 	for i in ch.size():
 		s.set_root_bone_name(i, ch[i][0]); s.set_end_bone_name(i, ch[i][1])
 		s.set_stiffness(i, STIFF.get(ch[i][2], 1.0)); s.set_drag(i, 0.45); s.set_gravity(i, 0.55 if ch[i][2] in ["rag", "swing", "hang", "hair"] else 0.3); s.set_gravity_direction(i, Vector3.DOWN); s.set_radius(i, 0.035); s.set_enable_all_child_collisions(i, not ch[i][2] in ["rag", "swing", "hang", "beard"])
@@ -78,6 +84,16 @@ func _cloth() -> void:
 			var d := skel.get_bone_rest(kid).origin
 			c.position_offset = d * 0.5; c.rotation_offset = Quaternion(Vector3.UP, d.normalized())
 
+func _husk() -> void:
+	husk = load("res://art/models/%s.glb" % cls).instantiate(); husk.top_level = true; husk.visible = false
+	for a in husk.find_children("*", "AnimationPlayer", true, false): a.free()
+	add_child(husk); husk_mesh = husk.find_children("*", "MeshInstance3D", true, false)[0]; husk_skel = husk.find_children("*", "Skeleton3D", true, false)[0]
+	for i in husk_mesh.mesh.get_surface_count(): husk_mesh.set_surface_override_material(i, mesh.get_surface_override_material(i))
+	husk_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; husk_mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; husk_mesh.set_instance_shader_parameter("team", team_col)
+func leave_husk(at: Vector3) -> void:
+	for i in skel.get_bone_count(): husk_skel.set_bone_pose(i, skel.get_bone_pose(i))
+	husk.global_transform = Transform3D(Basis(Vector3.UP, rotation.y).scaled(Vector3.ONE * SCALE), at); husk.visible = true; husk_mesh.set_instance_shader_parameter("hurt", hurt)
+	world.fx._until(husk, 0.3, func(k): husk_mesh.set_instance_shader_parameter("gone", 0.12 + k))
 func param(k: String, v) -> void: mesh.set_instance_shader_parameter(k, v)
 func act(n: String, secs := 0.0, blend := 0.06) -> void:
 	if not anim.has_animation(n): return
@@ -87,16 +103,18 @@ func cast(id: String) -> void:
 	var t: float = Sim.CLASSES[cls].cast
 	match id:
 		"whirl", "tele": pass
-		"vault": act("vault", 0.5, 0.05)
-		"slice": act("slice", 0.76, 0.05); trail_on = 0.62
-		"puddle", "levi", "angler", "storm", "wave", "ammo": act("cast2" if anim.has_animation("cast2") else "cast", t); charge = 1.0
+		"vault": act("vault", 0.72, 0.05)
+		"slice": act("slice", 1.0, 0.05); trail_on = 0.8
+		"puddle", "levi", "geyser", "storm", "wave", "ammo": act("cast2" if anim.has_animation("cast2") else "cast", t); charge = 1.0
 		_: act("cast", t); charge = 1.0
 func jumped(a: Vector3, _b: Vector3) -> void:
-	trail_pts.clear(); world.fx.burn(self, a); gone = 0.92; act("tele", Sim.CLASSES[cls].cast * 0.95, 0.0); charge = 1.4; last = Vector3.INF
+	trail_pts.clear()
+	if a.distance_squared_to(world.focus3) < 2500: leave_husk(a)
+	gone = 0.85; act("tele", Sim.CLASSES[cls].cast * 0.95, 0.0); charge = 1.4; last = Vector3.INF; jumping = true
 func hit(amt: float) -> void:
 	flash = clampf(amt / 120.0, 0.35, 1.0)
 	lean = Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized() * clampf(amt / 700.0, 0.04, 0.22)
-	if acting <= 0.05 and not spinning and amt > 40: act("hit", 0.28, 0.03)
+	if acting <= 0.05 and not spinning and amt > 40: act("hit", 0.3, 0.03)
 func die(_by: int) -> void:
 	alive = false; spinning = false; body.rotation.y = 0; act("die", 1.1, 0.05); ring.visible = false; hurt = 1.0; trail_on = 0
 	# they do not leave in one piece
@@ -115,14 +133,21 @@ func show_state(u: Dictionary, dt: float, _own: bool) -> void:
 	if last == Vector3.INF or last.distance_to(p) > 3.0: speed = 0.0 if last == Vector3.INF else speed
 	elif dt > 0: speed = lerpf(speed, last.distance_to(p) / dt, min(1.0, dt * 18))
 	last = p
-	if u.fl & Sim.VAULT: p.y = sin(clampf(u.vt, 0, 1) * PI) * 2.6
+	if u.fl & Sim.VAULT: p.y = sin(clampf(u.vt, 0, 1) * PI) * 3.2
 	position = p
+	if jumping: # cloth and hair start afresh here instead of being dragged across the map
+		jumping = false
+		if cloth: cloth.reset()
 	hurt = 1.0 - u.hp / u.max
+	# Caught by a heavy blow: the body folds and the spell is gone.
+	var rec: bool = u.fl & Sim.RECOVER and not u.fl & Sim.SPIN and not u.fl & Sim.STUN
+	if rec and not staggered and gone < 0.3: act("hit", 0.45, 0.03); flash = 1.0
+	staggered = rec
 	var was := spinning
 	spinning = (u.fl & Sim.SPIN) != 0
 	var yaw: float = PI / 2 - u.face
 	if spinning:
-		spin = fmod(spin - Sim.WHIRL * dt, TAU); trail_on = 0.1
+		spin = fmod(spin - TAU / Sim.SPIN_EVERY * dt, TAU); trail_on = 0.1
 		if not was: act("whirl", 0, 0.08); spin = rotation.y
 		rotation.y = spin; acting = 0
 	else:

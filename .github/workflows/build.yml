@@ -70,5 +70,4 @@ jobs:
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           cd dist; gh release create build-${{ github.run_number }} LastTide.exe art.pck game.pck manifest.json --repo $GITHUB_REPOSITORY --target $GITHUB_SHA --title "Build ${{ github.run_number }}" --latest --notes "Download **LastTide.exe** and run it. If you already have it, just start it: it updates itself."
-          # Keep the last ten builds.
-          gh release list --repo $GITHUB_REPOSITORY --limit 100 --json tagName --jq '.[10:][].tagName' | xargs -r -n1 gh release delete --repo $GITHUB_REPOSITORY --cleanup-tag --yes
+          # Old builds are kept, so any of them can be brought back: see rollback.yml.

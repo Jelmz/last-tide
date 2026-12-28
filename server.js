@@ -14,14 +14,15 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=
 const MAX_ROOMS = 100, MAX_CLIENTS = 500, LETTERS = 'BCDFGHJKLMNPQRSTVWXZ';
 
 function createServer(opts = {}) {
-  const cfg = { quickWait: 20, fullWait: 4, endWait: 9, ...opts };
+  // Seconds: gathering a public match, the last count once all are ready, between rounds, after a match.
+  const cfg = { quickWait: 45, goWait: 3, roundWait: 5, endWait: 10, winAt: Sim.WIN_AT, ...opts };
   const rooms = new Map(), packed = new Map();
 
   const server = http.createServer((req, res) => {
     const url = req.url.split('?')[0];
     if (url === '/health') {
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
-      return res.end(JSON.stringify({ game: 'last-tide', ok: true, rooms: rooms.size, players: wss.clients.size }));
+      return res.end(JSON.stringify({ game: 'last-tide', ok: true, proto: Sim.PROTO, rooms: rooms.size, players: wss.clients.size }));
     }
     const f = Object.hasOwn(FILES, url) && FILES[url];
     if (!f || (req.method !== 'GET' && req.method !== 'HEAD')) { res.writeHead(404); return res.end('Not found'); }
@@ -47,11 +48,11 @@ function createServer(opts = {}) {
   const send = (c, o) => { if (c.ws.readyState === 1) c.ws.send(typeof o === 'string' ? o : JSON.stringify(o)); };
 
   class Room {
-    constructor(code, pub) { this.code = code; this.pub = pub; this.clients = []; this.phase = 'lobby'; this.wait = pub ? cfg.quickWait : -1; this.timer = null; }
+    constructor(code, pub) { this.code = code; this.pub = pub; this.clients = []; this.phase = 'lobby'; this.wait = pub ? cfg.quickWait : -1; this.timer = null; this.bots = true; this.wins = [0, 0]; this.round = 0; this.crew = []; this.seats = new Map(); this.go = false; }
 
     add(c) {
       const n = [0, 1].map(t => this.clients.filter(o => o.team === t).length);
-      c.room = this; c.unit = -1; c.team = n[0] <= n[1] ? 0 : 1;
+      c.room = this; c.unit = -1; c.ready = false; c.team = n[0] <= n[1] ? 0 : 1;
       this.clients.push(c);
       this.run();
       this.announce();
@@ -60,9 +61,12 @@ function createServer(opts = {}) {
       if (u) this.takeOver(c, u);
       this.begin(c, was); // nobody left to take over: watch until the next match
     }
+    // Free to begin: everybody is ready and, without bots, both crews have someone.
+    get able() { return this.bots || [0, 1].every(t => this.clients.some(c => c.team === t)); }
     // The living bot a late arrival would play, or null. Their own abandoned fighter first, then the crew
     // with fewer people, then the class they picked, then the healthiest.
     seatFor(c) {
+      if (!this.bots) return null; // no bots here: join in at the next round
       const units = this.match.units, mine = units[this.seats.get(c.id)];
       if (mine && !mine.alive) return null; // one life each, even if you leave and come back
       if (mine?.bot) return mine;
@@ -79,14 +83,14 @@ function createServer(opts = {}) {
       this.clients = this.clients.filter(o => o !== c);
       // Somebody who leaves mid-fight is replaced by a bot so the crew is not a body short.
       const u = this.match?.units[c.unit];
-      if (u) { u.bot = true; u.input = Sim.idle(); }
+      if (u && this.phase !== 'lobby') { if (this.bots) { u.bot = true; u.input = Sim.idle(); } else this.match.forfeit(u); }
       c.room = null; c.unit = -1;
       if (!this.clients.length) { clearInterval(this.timer); this.timer = null; rooms.delete(this.code); } else this.announce();
     }
     announce() {
       for (const c of this.clients) send(c, {
-        t: 'room', code: this.code, pub: this.pub, phase: this.phase, wait: Math.ceil(this.wait),
-        members: this.clients.map((o, i) => ({ name: o.name, cls: o.cls, team: o.team, host: i === 0, you: o === c })),
+        t: 'room', code: this.code, pub: this.pub, phase: this.phase, wait: Math.ceil(this.wait), bots: this.bots, able: this.able, go: this.go, wins: this.wins, goal: cfg.winAt,
+        members: this.clients.map((o, i) => ({ name: o.name, cls: o.cls, team: o.team, host: i === 0, you: o === c, ready: o.ready })),
       });
     }
     run() {
@@ -100,10 +104,18 @@ function createServer(opts = {}) {
     }
     tick() {
       if (this.phase === 'lobby') {
+        // Everybody ready: a short count, and it is off if anyone changes their mind or somebody new walks in.
+        const go = this.clients.every(c => c.ready) && this.able;
+        if (go !== this.go) { this.go = go; this.wait = go ? cfg.goWait : this.pub ? cfg.quickWait : -1; this.announce(); }
         if (this.wait < 0) return;
-        if (this.pub && this.clients.length === 8) this.wait = Math.min(this.wait, cfg.fullWait);
         const was = Math.ceil(this.wait); this.wait -= Sim.DT;
-        if (this.wait <= 0) return this.start();
+        if (this.wait <= 0) {
+          if (this.go) { this.wins = [0, 0]; this.round = 0; this.crew = []; return this.start(); }
+          // A public match does not wait for people who walked away from their screen. If nobody is ready, keep gathering.
+          if (this.clients.some(c => c.ready)) for (const c of this.clients.filter(c => !c.ready)) { this.remove(c); send(c, { t: 'err', m: 'The match started without you because you were not ready.' }); }
+          else { this.wait = cfg.quickWait; this.announce(); }
+          return;
+        }
         if (Math.ceil(this.wait) !== was) this.announce();
         return;
       }
@@ -120,24 +132,29 @@ function createServer(opts = {}) {
       const body = JSON.stringify(m.snapshot()).slice(1), short = (k, v) => (typeof v === 'number' ? Math.round(v * 1e4) / 1e4 : v);
       for (const c of this.clients) if (c.ws.bufferedAmount < 65536) { const u = m.units[c.unit]; send(c, `{"t":"s","ack":${c.ack},${u?.alive ? `"me":${JSON.stringify(m.own(u), short)},` : ''}${body}`); }
       if (m.over && this.phase === 'play') {
-        this.phase = 'over'; this.endT = cfg.endWait;
-        for (const c of this.clients) send(c, { t: 'end', winner: m.winner, stats: m.stats() });
+        this.phase = 'over'; if (m.winner >= 0) this.wins[m.winner]++;
+        // Without bots a crew can empty out. The other one has won.
+        this.final = Math.max(...this.wins) >= cfg.winAt || !this.able; this.endT = this.final ? cfg.endWait : cfg.roundWait;
+        for (const c of this.clients) send(c, { t: 'end', winner: m.winner, stats: m.stats(), wins: this.wins, goal: cfg.winAt, round: this.round, final: this.final, wait: this.endT });
       }
       if (this.phase === 'over' && (this.endT -= Sim.DT) <= 0) {
-        this.phase = 'lobby'; this.match = null; this.wait = this.pub ? Math.min(12, cfg.quickWait) : -1;
-        for (const c of this.clients) c.unit = -1;
+        if (!this.final && this.able) return this.start();
+        this.phase = 'lobby'; this.match = null; this.go = false; this.wait = this.pub ? cfg.quickWait : -1;
+        for (const c of this.clients) { c.unit = -1; c.ready = false; }
         this.announce();
       }
     }
+    // One round. People keep their crews, and the same bots come back beside them.
     start() {
-      const people = this.clients.slice(0, 8);
-      const roster = Sim.fillRoster(people.map(c => ({ name: c.name, cls: c.cls, team: c.team })));
-      this.match = new Sim.Match(roster);
+      const people = this.clients.slice(0, 8), roster = people.map(c => ({ name: c.name, cls: c.cls, team: c.team }));
+      if (this.bots) for (const b of this.crew) if (roster.filter(r => r.team === b.team).length < 4) roster.push(b);
+      const full = this.bots ? Sim.fillRoster(roster) : roster.map(r => ({ ...r, bot: false }));
+      this.crew = full.filter(r => r.bot); this.round++; this.match = new Sim.Match(full);
       this.phase = 'play'; this.wait = 0; this.seats = new Map(people.map((c, i) => [c.id, i]));
       this.clients.forEach((c, i) => { c.unit = i < people.length ? i : -1; c.queue = []; c.ack = 0; this.begin(c); });
       this.announce();
     }
-    begin(c, was) { send(c, { t: 'begin', you: c.unit, was, roster: this.match.roster() }); }
+    begin(c, was) { send(c, { t: 'begin', you: c.unit, was, roster: this.match.roster(), wins: this.wins, goal: cfg.winAt, round: this.round }); }
   }
 
   function newRoom(pub) {
@@ -160,6 +177,7 @@ function createServer(opts = {}) {
     }
     if (m.t === 'join') {
       if (r) r.remove(c);
+      if (m.v !== Sim.PROTO) return send(c, { t: 'err', m: 'This copy of the game is out of date. Close it and start it again to update.' });
       c.name = cleanName(m.name); c.cls = cleanCls(m.cls);
       c.id = typeof m.id === 'string' && /^[\w-]{8,40}$/.test(m.id) ? m.id : crypto.randomUUID();
       let room;
@@ -179,14 +197,16 @@ function createServer(opts = {}) {
     if (!r) return;
     if (m.t === 'leave') { r.remove(c); return; }
     if (r.phase !== 'lobby') return;
-    if (m.t === 'cls') { c.cls = cleanCls(m.cls); r.announce(); }
-    if (m.t === 'team' && r.clients.filter(o => o.team !== c.team).length < 4) { c.team = 1 - c.team; r.announce(); }
-    if (m.t === 'start' && !r.pub && r.clients[0] === c) r.start();
+    const host = !r.pub && r.clients[0] === c;
+    if (m.t === 'cls' && Sim.CLASS_IDS.includes(m.cls)) { c.cls = m.cls; r.announce(); }
+    if (m.t === 'team' && r.clients.filter(o => o.team !== c.team).length < 4) { c.team = 1 - c.team; c.ready = false; r.announce(); }
+    if (m.t === 'ready') { c.ready = m.on === true; r.announce(); }
+    if (m.t === 'bots' && host) { r.bots = m.on === true; for (const o of r.clients) o.ready = false; r.announce(); } // the match changed: ask again
   }
 
   wss.on('connection', ws => {
     if (wss.clients.size > MAX_CLIENTS) return ws.close(1013, 'full');
-    const c = { ws, room: null, unit: -1, team: 0, queue: [], ack: 0, name: '', cls: 'mill', budget: 120, at: Date.now() };
+    const c = { ws, room: null, unit: -1, team: 0, queue: [], ack: 0, ready: false, name: '', cls: 'mill', budget: 120, at: Date.now() };
     ws.alive = true;
     ws.on('pong', () => { ws.alive = true; });
     ws.on('error', () => {});

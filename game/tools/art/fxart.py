@@ -29,7 +29,7 @@ def bit(i):
         if i % 3 == 2: [b.tube(np.stack([.05 * j - .06 + t * 0, .16 * np.sin(t * 2.4), .14 * np.cos(t * 2.4)], 1), .011, 'bone', joint='root', sides=6) for j in range(3) for t in [np.linspace(0, 1, 10)]]
     return f
 write(f'{OUT}/models/gore.glb', {f'bit_{i}': bag(bit(i)) for i in range(6)})
-def spear(b): # the Fossilist's lance and shells
+def spear(b): # the Floodmancer's lance and shells
     t = np.linspace(0, 1, 24); b.tube(np.stack([t * 0, -(t * 2.3 - 1.0), .05 * np.sin(t * 3)], 1), .1 * np.interp(t, [0, .1, .5, 1], [.4, 1, .75, .015]), 'bone', joint='root', sides=12, ridge=.12, twist=5, scale=1.5); [b.tube(np.array([[0, .8 - i * .28, 0], [math.cos(i * 2.4) * .12, .95 - i * .28, math.sin(i * 2.4) * .12], [math.cos(i * 2.4) * .2, 1.2 - i * .28, math.sin(i * 2.4) * .2]]), np.array([.035, .025, .002]), 'bone', joint='root', sides=6) for i in range(5)]
 def shell_(b): more.R = np.random.default_rng(2); more.spiral(b, 'bone', np.zeros(3), rotv([0, 1, 0], math.pi / 2), .62, 3.2, 'root', tube=.46, ribs=13, seg=30)
 def shard(i): return lambda b: b.tube(np.stack([np.linspace(0, .1, 6), np.linspace(.12, -.1, 6), np.linspace(-.1, .75 + .2 * i, 6)], 1), .075 * np.array([1, .95, .8, .6, .32, .01]), 'bone', joint='root', sides=5, ridge=.2, twist=3, scale=2)

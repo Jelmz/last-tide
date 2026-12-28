@@ -26,8 +26,10 @@ func _process(_d: float) -> bool:
 	if step == 1 and m.screen == "lobby":
 		if a[2] == "host":
 			if not FileAccess.file_exists(a[1]): var f := FileAccess.open(a[1], FileAccess.WRITE); f.store_string(m.lobby_state.code); f.close(); print("room ", m.lobby_state.code)
-			elif t > next and m.lobby_state.members.size() >= 2: m.tell({"t": "start"}); step = 2
-		else: step = 2
+			elif t > next and m.lobby_state.members.size() >= 2:
+				if a.size() > 3: m.tell({"t": "bots", "on": false})
+				m.tell({"t": "ready", "on": true}); step = 2
+		elif m.lobby_state.members.any(func(p): return p.ready and not p.you): m.tell({"t": "ready", "on": true}); step = 2
 	if m.screen == "play":
 		if started < 0: started = t; print(a[2], " in the match as ", m.me, " with ", m.roster.filter(func(r): return not r.get("bot", false)).map(func(r): return r.name))
 		if m.latest.has("k") and m.latest.k > 0.2 and m.pred != null and t > next: # teleport about, then throw things

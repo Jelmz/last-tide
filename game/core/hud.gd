@@ -53,9 +53,12 @@ func frame(state: Dictionary, _dt: float, is_own: bool) -> void:
 	var me: int = main.me
 	var T: Dictionary = Sim.TIDE
 	var b := ""
-	if main.finished: b = ""
+	if main.finished:
+		if main.next_round > 0: # between rounds
+			b = "Your crew takes the round" if _took_round() else "The round is lost"
+			if main.me < 0 or main.won_last < 0: b = "Nobody takes the round" if main.won_last < 0 else "Round over"
 	elif main.took != "" and main.now() < main.took_until: b = main.took
-	elif k < 0: b = str(int(ceil(-k)))
+	elif k < 0: b = "Round %d in %d" % [main.round_no, int(ceil(-k))]
 	elif k < 1: b = "Fight"
 	elif me < 0: b = "Watching this one"
 	elif own:
@@ -65,6 +68,7 @@ func frame(state: Dictionary, _dt: float, is_own: bool) -> void:
 	banner = b
 	queue_redraw()
 
+func _took_round() -> bool: return main.me >= 0 and main.roster[main.me].team == main.won_last
 func text(f: Font, p: Vector2, t: String, size: int, c: Color, align := 0, outline := 5) -> void:
 	var w := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	p.x -= w * align / 2.0
@@ -81,21 +85,22 @@ func _draw() -> void:
 	_plates(); _numbers(); _top(); _map(); _feed(); _skills(); _target()
 	var c := size.x / 2
 	if banner != "": text(title_f, Vector2(c, size.y * 0.27), banner, 52, Kit.BONE, 1, 14)
+	if main.finished and main.next_round > 0: text(body_f, Vector2(c, size.y * 0.27 + 38), "%d – %d.  Next round in %d" % [main.wins[_ours()], main.wins[1 - _ours()], maxi(0, ceili(main.next_round - main.now()))], 26, Kit.BONE, 1, 8)
 	if Prefs.d.fps: text(bold_f, Vector2(14, size.y - 14), "%d frames a second" % Engine.get_frames_per_second(), 16, Kit.BONE)
 
 func _plates() -> void:
 	for i in s.u.size():
 		var u: Dictionary = s.u[i]
 		if not (u.fl & Sim.ALIVE): continue
-		var p := screen_of(u.x, u.y, 2.95 + (sin(u.vt * PI) * 3.0 if u.fl & Sim.VAULT else 0.0))
+		var p := screen_of(u.x, u.y, 2.95 + (sin(u.vt * PI) * 3.4 if u.fl & Sim.VAULT else 0.0))
 		if p.x < -80 or p.x > size.x + 80 or p.y < -40 or p.y > size.y + 60: continue
 		var w := 74.0 if i == main.me else 62.0
 		bar(Rect2(p.x - w / 2, p.y, w, 5), u.hp / u.max, col_of(i))
 		text(bold_f, p - Vector2(0, 7), main.roster[i].name, 16, YOU if i == main.me else (Color("ff9a8c") if main.side(main.roster[i].team) else Color("a9d4ff")), 1)
 	for q in s.m:
 		if q.hp > 0.995 and main.hover != 8 + q.id and main.lock != 8 + q.id: continue
-		var p := screen_of(q.x, q.y, 5.0 if q.k else 1.5)
-		var w := 70.0 if q.k else 30.0
+		var p := screen_of(q.x, q.y, 5.1)
+		var w := 70.0
 		bar(Rect2(p.x - w / 2, p.y, w, 4), q.hp, Kit.FOE if q.team else Kit.ALLY)
 
 func _numbers() -> void:
@@ -107,8 +112,13 @@ func _numbers() -> void:
 		c.a = 1 - k * k * k
 		text(title_f, screen_of(n.x, n.y, 2.4) + Vector2(n.o * (1 + k), -46 * (1 - pow(1 - k, 2.5))), n.v, int(n.size * (1.35 - 0.35 * min(1.0, k * 6))), c, 1, 7)
 
+func _ours() -> int: return main.roster[main.me].team if main.me >= 0 else 0
 func _top() -> void:
 	var c := size.x / 2
+	# Rounds won: a mark for each, filling towards the middle.
+	for t in 2:
+		var won: int = main.wins[_ours() if t == 0 else 1 - _ours()]
+		for i in main.goal: var x: float = c + (-82.0 - i * 18 if t == 0 else 82.0 + i * 18); draw_circle(Vector2(x, 52), 6.5, Color(0, 0, 0, 0.85)); draw_circle(Vector2(x, 52), 4.5, (Kit.ALLY if t == 0 else Kit.FOE) if i < won else Color("3a3530"))
 	var T: Dictionary = Sim.TIDE
 	var k: float = s.k
 	var v: float = clampf(T.start - k, 0, T.start) if k < T.start else max(0.0, T.end - k)
@@ -170,10 +180,9 @@ func _skills() -> void:
 				if u.st > 0: tag = "%ds" % u.st
 				if own and u.st < 5: hot = Color("ff5a48"); draw_rect(r.grow(2), Color(1, 0.25, 0.2, 0.55 + 0.45 * sin(main.now() * 8)), false, 3)
 			"lamp": tag = "%d/5" % s.l.filter(func(l): return l.by == main.me).size()
-			"angler": tag = "%d/5" % s.m.filter(func(p): return p.by == main.me and not p.k).size()
 			"levi":
 				for p in s.m:
-					if p.by == main.me and p.k: tag = "%d%%" % roundi(p.hp * 100)
+					if p.by == main.me: tag = "%d%%" % roundi(p.hp * 100)
 		if tag != "": text(bold_f, r.position + Vector2(S - 6, S - 8), tag, 17, hot, 2)
 		if R or L:
 			var t := "Both" if L and R else "Right" if R else "Left"
@@ -189,7 +198,7 @@ func _target() -> void:
 	if look < 8: t = "%s, %s" % [main.roster[look].name, Sim.CLASSES[main.roster[look].cls].name]; k = s.u[look].hp / s.u[look].max
 	else:
 		for p in s.m:
-			if p.id == look - 8: t = "%s’s %s" % [main.roster[p.by].name, "Leviathan" if p.k else "Angler"]; k = p.hp
+			if p.id == look - 8: t = "%s’s Leviathan" % main.roster[p.by].name; k = p.hp
 	if t == "": return
 	var c := size.x / 2
 	bar(Rect2(c - 150, 92, 300, 10), k, Kit.FOE)

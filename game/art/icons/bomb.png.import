@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://np7k0ikr0vfl"
-path="res://.godot/imported/angler.png-58945f301899299d1e5d527062cdae4c.ctex"
+uid="uid://1pti2s05ppqg"
+path="res://.godot/imported/bomb.png-34f97a7dff365240537113dd78fb6939.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/icons/angler.png"
-dest_files=["res://.godot/imported/angler.png-58945f301899299d1e5d527062cdae4c.ctex"]
+source_file="res://art/icons/bomb.png"
+dest_files=["res://.godot/imported/bomb.png-34f97a7dff365240537113dd78fb6939.ctex"]
 
 [params]
 

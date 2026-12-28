@@ -21,7 +21,7 @@ varying vec3 wp;
 void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float r = length(wp.xz);
-	float bumpy = (fbm(wp.xz * .35) - .5) * .22 * smoothstep(0.0, .3, COLOR.r);
+	float bumpy = (fbm(wp.xz * .35) - 1.0) * .1 /* only ever downwards, so nothing lying on the ground is cut through */ * smoothstep(0.0, .3, COLOR.r);
 	VERTEX.y += bumpy - smoothstep(108.0, 128.0, r) * 3.2;
 	NORMAL = vec3(0, 1, 0); TANGENT = vec3(1, 0, 0); BINORMAL = vec3(0, 0, 1);
 }

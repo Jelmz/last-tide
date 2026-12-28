@@ -235,7 +235,7 @@ func pick(p: Vector2) -> int:
 		if q < bd: bd = q; best = i
 	for m in pets_drawn:
 		if not m.team: continue
-		var q := 0.1 + (_near(p, m.x, m.y, 3.8, 1.5) if m.k else _near(p, m.x, m.y, 1.0, 0.75))
+		var q := 0.1 + (_near(p, m.x, m.y, 3.8, 1.5))
 		if q < bd: bd = q; best = 8 + m.id
 	return best
 func _near(p: Vector2, x: float, y: float, h: float, r: float) -> float:
@@ -255,6 +255,7 @@ func event(e: Array, s: Dictionary) -> void:
 			if int(e[4]) == me: shake = min(1.0, shake + e[3] / 260.0)
 		"kill":
 			fighters[int(e[2])].die(int(e[1])); shake = min(1.0, shake + 0.5 * near(e[3], e[4]))
-		"boom": shake = min(1.0, shake + 0.35 * near(e[2], e[3]))
+		"boom": shake = min(1.0, shake + 0.5 * near(e[2], e[3]))
+		"burst": if e[1] != "puddle": shake = min(1.0, shake + 0.4 * near(e[2], e[3]))
 		"pet": if e[3]: shake = min(1.0, shake + 0.25 * near(e[1], e[2]))
 func near(x: float, y: float) -> float: return max(0.0, 1.0 - Vector2(x - focus3.x, y - focus3.z).length() / 20.0)

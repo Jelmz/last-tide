@@ -112,12 +112,20 @@ func lobby(m: Dictionary) -> void:
 	if mine != Prefs.d.cls and mine != "": Prefs.d.cls = mine
 	var inner := Kit.col([], 16); inner.custom_minimum_size.x = 760
 	inner.add_child(Kit.label("Gathering crews" if m.pub else "Room " + m.code, 54, Kit.BONE, true))
-	inner.add_child(Kit.para("Starting in %d. Bots take any empty places." % int(m.wait) if m.pub else ("Share the code, then start when everyone is in. Bots take any empty places." if host else "Waiting for the host to start."), 19))
+	var ready_n: int = m.members.filter(func(p): return p.ready).size()
+	var say := ""
+	if m.go: say = "Everyone is ready. Starting in %d." % int(m.wait)
+	elif not m.able: say = "Without bots, both crews need at least one person."
+	elif m.pub: say = "%d of %d ready. Starts when everyone is, or in %d for those who are. Bots take the empty places." % [ready_n, m.members.size(), int(m.wait)]
+	else: say = "%d of %d ready. It starts when everyone is.%s" % [ready_n, m.members.size(), " Share the code first." if host else ""]
+	inner.add_child(Kit.para(say, 19)); inner.add_child(Kit.para("First crew to win %d rounds takes the match. %s" % [int(m.goal), "Bots fill the empty places." if m.bots else "No bots: only the people here fight."], 17, Kit.DIM))
 	var crews := Kit.row([], 18)
 	for t in 2:
 		var l := Kit.col([Kit.label(CREWS[t], 28, Kit.BONE, true)], 6)
 		var list: Array = m.members.filter(func(p): return int(p.team) == t)
-		for i in 4: l.add_child(Kit.label("%s%s, %s" % [list[i].name, " (you)" if list[i].you else "", Sim.CLASSES[list[i].cls].name] if i < list.size() else "Open place", 19, Kit.BONE if i < list.size() else Kit.DIM))
+		for i in 4:
+			if i >= list.size(): l.add_child(Kit.label("Bot" if m.bots else "Open place", 19, Kit.DIM)); continue
+			l.add_child(Kit.row([Kit.grow(Kit.label("%s%s, %s" % [list[i].name, " (you)" if list[i].you else "", Sim.CLASSES[list[i].cls].name], 19)), Kit.label("Ready" if list[i].ready else "Not ready", 17, Color("8fd18a") if list[i].ready else Color("c08a5a"))]))
 		var p := PanelContainer.new(); p.add_child(l); crews.add_child(Kit.grow(p))
 	inner.add_child(crews)
 	var g := Kit.row([])
@@ -127,7 +135,9 @@ func lobby(m: Dictionary) -> void:
 		g.add_child(b)
 	inner.add_child(g)
 	var foot := Kit.row([])
-	if host and not m.pub: foot.add_child(Kit.button("Start the match", func(): main.tell({"t": "start"}), true))
+	var me_ready: bool = m.members.any(func(p): return p.you and p.ready)
+	foot.add_child(Kit.button("Not ready" if me_ready else "Ready", func(): main.tell({"t": "ready", "on": not me_ready}), not me_ready))
+	if host and not m.pub: foot.add_child(Kit.button("Bots: on" if m.bots else "Bots: off", func(): main.tell({"t": "bots", "on": not m.bots})))
 	foot.add_child(Kit.button("Switch crew", func(): main.tell({"t": "team"})))
 	if not m.pub: foot.add_child(Kit.button("Copy the code", func(): DisplayServer.clipboard_set(m.code)))
 	foot.add_child(Kit.button("Leave", main.to_menu))
@@ -234,7 +244,7 @@ func result(winner: int, stats: Array) -> void:
 	var order := range(r.size()); order.sort_custom(func(a, b): return stats[a].dealt > stats[b].dealt)
 	for i in order:
 		for t in [r[i].name, Sim.CLASSES[r[i].cls].name, str(int(stats[i].kills)), str(int(stats[i].dealt))]: g.add_child(Kit.label(t, 19, main.hud.col_of(i)))
-	var v := Kit.col([Kit.label("The sea takes everyone" if winner < 0 else CREWS[winner] + " wins" if mine < 0 else "Your crew survives" if winner == mine else "Your crew is lost", 56, Kit.BONE, true), g], 16)
+	var v := Kit.col([Kit.label("The sea takes everyone" if winner < 0 else CREWS[winner] + " wins" if mine < 0 else "Your crew wins the match" if winner == mine else "Your crew is lost", 56, Kit.BONE, true), Kit.label("%d – %d" % [main.wins[maxi(mine, 0)], main.wins[1 - maxi(mine, 0)]], 34, Kit.BONE, true), Kit.para("Kills and damage in the last round", 16, Kit.DIM), g], 16)
 	if main.ws: v.add_child(Kit.para("Back to the lobby in a few seconds.", 17, Kit.DIM)); v.add_child(Kit.row([Kit.button("Leave room", main.to_menu)]))
 	else: v.add_child(Kit.row([Kit.button("Fight again", main.start_local, true), Kit.button("Back to menu", main.to_menu)]))
 	_overlay(v, pause if main.ws else main.to_menu)

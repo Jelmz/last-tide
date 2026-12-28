@@ -1,7 +1,7 @@
 extends SceneTree
 # Photographs the game's own models for the skill bar, the app icon and the class cards. godto --path . -s tools/icons.gd -- OUT_DIR
 const Mats = preload("res://core/mats.gd")
-const L := [["tele", "lamp", "tele@0.16", 2.2, 1.0], ["whirl", "mill", "whirl@0.1", 2.4, 1.0], ["vault", "mill", "vault@0.25", 2.2, 1.25], ["slice", "mill", "slice@0.28", 2.2, 1.3], ["lamp", "trap", "idle@0", 1.9, 0.7], ["puddle", "", "pool", 3.0, 0.0], ["spout", "", "spout", 6.0, 2.2], ["storm", "sea", "cast2@0.2", 4.6, 1.0], ["levi", "levi", "bite@0.06", 3.4, 3.3], ["angler", "angler", "bite@0.12", 1.35, 0.55], ["tusk", "", "tusk", 1.9, 0.1], ["wave", "", "wave", 3.0, 0.3], ["ammo", "", "ammo", 2.0, 0.0], ["app", "levi", "bite@0.06", 2.7, 3.3], ["card_mill", "mill", "idle@0.5", 1.5, 1.5], ["card_lamp", "lamp", "idle@0.5", 1.5, 1.5], ["card_sea", "sea", "idle@0.5", 1.5, 1.45], ["card_fossil", "fossil", "idle@0.5", 1.5, 1.45]]
+const L := [["tele", "lamp", "tele@0.16", 2.2, 1.0], ["whirl", "mill", "whirl@0.1", 2.4, 1.0], ["vault", "mill", "vault@0.25", 2.2, 1.25], ["slice", "mill", "slice@0.28", 2.2, 1.3], ["lamp", "trap", "idle@0", 1.9, 0.7], ["puddle", "", "pool", 3.0, 0.0], ["spout", "", "spout", 6.0, 2.2], ["storm", "sea", "cast2@0.2", 4.6, 1.0], ["levi", "levi", "bite@0.06", 3.4, 3.3], ["geyser", "", "geyser", 7.0, 3.0], ["bomb", "", "bomb", 1.8, 0.0], ["tusk", "", "tusk", 1.9, 0.1], ["wave", "", "wave", 3.0, 0.3], ["ammo", "", "ammo", 2.0, 0.0], ["app", "levi", "bite@0.06", 2.7, 3.3], ["card_mill", "mill", "idle@0.5", 1.5, 1.5], ["card_lamp", "lamp", "idle@0.5", 1.5, 1.5], ["card_sea", "sea", "idle@0.5", 1.5, 1.45], ["card_fossil", "fossil", "idle@0.5", 1.5, 1.45]]
 var i := -1
 var w := 0
 var n: Node3D
@@ -28,7 +28,7 @@ func _process(_d: float) -> bool:
 	if q[1] != "":
 		var f: Node3D = load("res://art/models/%s.glb" % q[1]).instantiate(); n.add_child(f)
 		for m in f.find_children("*", "MeshInstance3D", true, false):
-			for s in m.mesh.get_surface_count(): m.set_surface_override_material(s, Mats.wear(m.mesh.surface_get_material(s).resource_name, "f" if q[1] in ["sea", "fossil"] else "m"))
+			for s in m.mesh.get_surface_count(): m.set_surface_override_material(s, Mats.wear(m.mesh.surface_get_material(s).resource_name, "f" if q[1] == "sea" else "m"))
 			m.set_instance_shader_parameter("team", Color(0.15, 0.45, 1.0))
 			if q[0] == "tele": m.set_instance_shader_parameter("gone", 0.42)
 		var p: AnimationPlayer = f.find_children("*", "AnimationPlayer", true, false)[0]; p.play(q[2].get_slice("@", 0)); p.seek(float(q[2].get_slice("@", 1)), true); p.pause(); f.rotation.y = 0.5
@@ -36,6 +36,8 @@ func _process(_d: float) -> bool:
 	if q[2] == "pool": var pm := PlaneMesh.new(); pm.size = Vector2(3, 3); mi(pm, fx._mat("pool", 0)).set_instance_shader_parameter("life", 1.0)
 	elif q[2] == "spout" or q[0] == "storm":
 		for k in (["in", "out"] if q[2] == "spout" else ["storm", "storm2"]): var m := mi(fx.funnel(k), fx._mat("water", 0, {"density": 1.0})); m.scale = Vector3.ONE * (1.0 if q[2] == "spout" else 0.5)
+	elif q[2] == "geyser": mi(fx.funnel("geyser"), fx._mat("water", 0, {"swirl": 1.2, "twist": 1.0, "density": 1.4})); var gp := PlaneMesh.new(); gp.size = Vector2(6, 6); mi(gp, fx._mat("basin", 0))
+	elif q[2] == "bomb": var sm := SphereMesh.new(); sm.radius = 0.7; sm.height = 1.4; mi(sm, fx._mat("water", 0, {"swirl": 2.0, "twist": 3.0, "density": 2.4})); var co := SphereMesh.new(); co.radius = 0.38; co.height = 0.76; mi(co, fx._bead())
 	elif q[2] in ["tusk", "ammo"]: var m := mi(fx._worn("shots")[q[2]]); m.rotation = Vector3(-0.5, 0.9, 0) if q[2] == "tusk" else Vector3(0, 1.2, 0.2)
 	elif q[2] == "wave":
 		var s: Dictionary = fx._worn("shots")
