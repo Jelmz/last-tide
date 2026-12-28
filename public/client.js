@@ -31,6 +31,15 @@ import { createScene, TW, TH, TEAM, iso, uniso } from './scene.js';
     } else { src = ac.createOscillator(); src.type = type; src.frequency.setValueAtTime(f0, t); src.frequency.exponentialRampToValueAtTime(f1, t + dur); src.connect(g); }
     src.start(t); src.stop(t + dur);
   }
+  // Music plays on the main menu only. Browsers stay silent until the first click or key, so it starts then at the latest.
+  const song = new Audio(); song.loop = true; song.preload = 'none'; song.src = 'menu.mp3'; let fade = 0;
+  function music() {
+    const on = screen === 'menu' && !muted && !document.hidden; clearInterval(fade);
+    if (on && song.paused) { song.volume = 0; song.play().catch(() => {}); }
+    if (muted) return song.pause();
+    let t = performance.now(); fade = setInterval(() => { const n = performance.now(), v = song.volume + (n - t) * (on ? .0004 : -.001); t = n; song.volume = Math.min(.4, Math.max(0, v)); if (on ? v >= .4 : v <= 0) { clearInterval(fade); if (!on) song.pause(); } }, 50);
+  }
+  for (const e of ['pointerup', 'keyup', 'visibilitychange']) document.addEventListener(e, () => { if (e[0] === 'v' || song.paused) music(); });
   addEventListener('pointerdown', () => { if (!ac && window.AudioContext) { try { ac = new AudioContext(); } catch { /* no sound */ } } ac?.resume?.(); });
 
   // Colours follow you, not the crew: your side is always blue, the enemy always red.
@@ -403,7 +412,7 @@ import { createScene, TW, TH, TEAM, iso, uniso } from './scene.js';
   // ---- Screens ----
   const face = (c, from) => { c.width = from.width; c.height = from.height; c.getContext('2d').drawImage(from, 0, 0); };
   const myName = () => $('#name').value.trim().slice(0, 14) || 'Castaway';
-  function show(s) { screen = s; $('#menu').hidden = s !== 'menu'; $('#lobby').hidden = s !== 'lobby'; $('#hud').hidden = s !== 'play'; if (s !== 'play') $('#result').hidden = true; document.body.classList.toggle('play', s === 'play'); hold = null; running = runTap = false; binding = null; }
+  function show(s) { screen = s; $('#menu').hidden = s !== 'menu'; $('#lobby').hidden = s !== 'lobby'; $('#hud').hidden = s !== 'play'; if (s !== 'play') $('#result').hidden = true; document.body.classList.toggle('play', s === 'play'); hold = null; running = runTap = false; binding = null; music(); }
   function toMenu(note = '') { if (ws) { ws.onclose = null; ws.close(); ws = null; } $('#note').textContent = note; startLocal(true); show('menu'); pickClass(cls); }
   function pickClass(id) {
     cls = id; store.set('lt-cls', id); const c = CLASSES[id];
@@ -428,8 +437,8 @@ import { createScene, TW, TH, TEAM, iso, uniso } from './scene.js';
   $('#code').onkeydown = e => { if (e.key === 'Enter') $('#join').click(); };
   $('#start').onclick = () => tell({ t: 'start' }); $('#swap').onclick = () => tell({ t: 'team' });
   $('#leave').onclick = $('#quit').onclick = $('#back').onclick = () => toMenu();
-  const muteLabel = () => { $('#mute').textContent = muted ? 'Sound off' : 'Sound on'; $('#mute').setAttribute('aria-pressed', muted); };
-  $('#mute').onclick = () => { muted = !muted; store.set('lt-mute', muted ? '1' : '0'); muteLabel(); $('#mute').blur(); }; muteLabel();
+  const muteLabel = () => { for (const b of [$('#mute'), $('#tune')]) { b.textContent = muted ? 'Sound off' : 'Sound on'; b.setAttribute('aria-pressed', muted); } };
+  $('#mute').onclick = $('#tune').onclick = e => { muted = !muted; store.set('lt-mute', muted ? '1' : '0'); muteLabel(); music(); e.currentTarget.blur(); }; muteLabel();
 
   // The game server marks the page it serves. A copy hosted anywhere else is practice only.
   online = 'online' in document.documentElement.dataset;

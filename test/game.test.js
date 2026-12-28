@@ -228,5 +228,6 @@ test('unknown code is refused; only listed files are served', () => withServer({
   const c = await client(port); c.send({ t: 'join', mode: 'code', code: 'ZZZZ' }); assert.match((await c.until(m => m.t === 'err')).m, /No room/);
   assert.equal((await fetch(`http://127.0.0.1:${port}/../server.js`)).status, 404);
   assert.equal((await fetch(`http://127.0.0.1:${port}/health`)).status, 200);
+  const bit = await fetch(`http://127.0.0.1:${port}/menu.mp3`, { headers: { range: 'bytes=10-19' } }); assert.equal(bit.status, 206); assert.equal((await bit.arrayBuffer()).byteLength, 10); assert.match(bit.headers.get('content-range'), /^bytes 10-19\/\d+$/);
   assert.match(await (await fetch(`http://127.0.0.1:${port}/`)).text(), /<html lang="en" data-online>/);
 }));

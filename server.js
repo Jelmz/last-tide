@@ -9,8 +9,8 @@ const { WebSocketServer } = require('ws');
 const Sim = require('./public/sim.js');
 
 const PUB = path.join(__dirname, 'public');
-const FILES = { '/': 'index.html', '/index.html': 'index.html', '/style.css': 'style.css', '/sim.js': 'sim.js', '/client.js': 'client.js', '/scene.js': 'scene.js', '/three.module.min.js': 'three.module.min.js' };
-const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8' };
+const FILES = { '/': 'index.html', '/index.html': 'index.html', '/style.css': 'style.css', '/sim.js': 'sim.js', '/client.js': 'client.js', '/scene.js': 'scene.js', '/three.module.min.js': 'three.module.min.js', '/menu.mp3': 'menu.mp3' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mp3': 'audio/mpeg' };
 const MAX_ROOMS = 100, MAX_CLIENTS = 500, LETTERS = 'BCDFGHJKLMNPQRSTVWXZ';
 
 function createServer(opts = {}) {
@@ -29,6 +29,12 @@ function createServer(opts = {}) {
       if (err) { res.writeHead(500); return res.end(); }
       // Tell the page a game server is behind it, so the online buttons never depend on a second request.
       if (f === 'index.html') data = Buffer.from(data.toString().replace('<html lang="en">', '<html lang="en" data-online>'));
+      if (f.endsWith('.mp3')) { // already compressed, and Safari only plays sound it can ask for in pieces
+        const n = data.length, r = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || ''), head = { 'content-type': TYPES['.mp3'], 'cache-control': 'max-age=604800', 'accept-ranges': 'bytes', 'x-content-type-options': 'nosniff' };
+        let a = 0, b = n - 1; const part = r && (r[1] || r[2]);
+        if (part) { if (r[1]) { a = +r[1]; if (r[2]) b = Math.min(b, +r[2]); } else a = Math.max(0, n - +r[2]); if (a > b) { res.writeHead(416, { 'content-range': `bytes */${n}` }); return res.end(); } head['content-range'] = `bytes ${a}-${b}/${n}`; }
+        res.writeHead(part ? 206 : 200, { ...head, 'content-length': b - a + 1 }); return res.end(req.method === 'HEAD' ? undefined : data.subarray(a, b + 1));
+      }
       // The 3D library is large, so send it packed and let browsers keep it. It never changes under one name.
       const gz = /\bgzip\b/.test(req.headers['accept-encoding'] || '');
       if (gz) data = packed.get(f) || (packed.set(f, zlib.gzipSync(data)), packed.get(f));
