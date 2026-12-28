@@ -218,9 +218,9 @@ func show_state(u: Dictionary, dt: float, _own: bool) -> void:
 
 func pose(dt: float, sp: float, u: Dictionary) -> void:
 	acting = max(0.0, acting - dt)
-	if anim.current_animation == "slice" and anim.current_animation_position > 0.1 and anim.current_animation_position < 0.24: trail_on = 0.03 # only the blow itself leaves a mark
+	if anim.current_animation == "slice" and anim.current_animation_position > 0.1 and anim.current_animation_position < 0.24: trail_on = dt + 0.001 # only the blow itself leaves a mark
 	if u.fl & Sim.VAULT and anim.assigned_animation == "vault": # in the air for as long as the leap takes: the blade comes down as he does
-		anim.speed_scale = 0.0; anim.seek(clampf(u.vt, 0, 1) * LANDS * anim.current_animation_length / VAULT, true); acting = VAULT - LANDS; trail_on = maxf(trail_on, 0.03 if u.vt > 0.7 else 0.0)
+		anim.speed_scale = 0.0; anim.seek(clampf(u.vt, 0, 1) * LANDS * anim.current_animation_length / VAULT, true); acting = VAULT - LANDS; trail_on = dt + 0.001 if u.vt > 0.7 else 0.0
 	# Free to run again and already moving: let the legs go, or the body skates along in the end of the last skill.
 	if acting > 0 and not (anim.assigned_animation == "slice" and acting > 0.32) and sp > 4.0 and not alive_busy(u.fl) and anim.assigned_animation in ["cast", "cast2", "slice", "vault", "hit"]: acting = 0.0
 	if acting <= 0 and not spinning:

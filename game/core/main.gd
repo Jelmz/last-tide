@@ -150,10 +150,11 @@ func step_local(dt: float) -> void:
 		var m: Sim = local.m
 		var i := send_input()
 		m.set_input(m.units[me], i.duplicate())
+		var post := Vector2(m.units[1].x, m.units[1].y)
 		m.step()
 		if room:
 			for u in m.units: u.hp = u.max
-			m.units[1].x = 2.5; m.units[1].y = -2.5 # on its post: a landing Millwright cannot push it about
+			m.units[1].x = post.x; m.units[1].y = post.y # a landing Millwright cannot push it about
 		var s := m.snapshot()
 		if m.units[me].alive: s.me = m.own(m.units[me]).duplicate(true)
 		take(s, i.s)
