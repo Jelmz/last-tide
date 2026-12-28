@@ -11,6 +11,7 @@ var over: Control # Esc menu, settings or result, on top of whatever is showing
 var note_l: Label
 var pick_l: Label
 var pick_box: VBoxContainer
+var clip: Flair.Clip # a skill at work, over the fighter's name
 var class_buttons := {}
 var lobby_box: Control
 var message := ""
@@ -66,6 +67,7 @@ func _menu() -> void:
 	var mid := Control.new(); mid.size_flags_horizontal = SIZE_EXPAND_FILL; mid.mouse_filter = MOUSE_FILTER_IGNORE
 	pick_box = Kit.col([], 8); pick_box.custom_minimum_size.x = 566; pick_box.alignment = BoxContainer.ALIGNMENT_END; pick_box.mouse_filter = MOUSE_FILTER_IGNORE
 	var row := Kit.row([left, mid, pick_box], 0); row.mouse_filter = MOUSE_FILTER_IGNORE; m.add_child(row)
+	clip = Flair.Clip.new(pick_box); page.add_child(clip)
 	_picker()
 	var b: String = Engine.get_meta("build", "")
 	if b != "":
@@ -73,6 +75,7 @@ func _menu() -> void:
 		_look_for_update()
 func _picker(fresh := true) -> void:
 	for c in pick_box.get_children(): c.queue_free()
+	clip.let_go()
 	var id: String = Prefs.d.cls
 	var c: Dictionary = Sim.CLASSES[id]
 	var title := Kit.label(c.name, 88, Kit.BONE, true); title.add_theme_color_override("font_shadow_color", Flair.TINT[id]); title.add_theme_constant_override("shadow_offset_x", 4); title.add_theme_constant_override("shadow_offset_y", 5); title.add_theme_color_override("font_outline_color", Flair.INK); title.add_theme_constant_override("outline_size", 12)
@@ -87,7 +90,10 @@ func _picker(fresh := true) -> void:
 		for j in all.size(): all[j].on = j == i
 	for i in c.skills.size():
 		var q: Dictionary = c.skills[i]; var b := Flair.Skill.new(q.id, q.name, Prefs.key_name(Prefs.d.keys["r%d" % i]), show_skill.bind(i))
-		b.mouse_entered.connect(show_skill.bind(i)); b.focus_entered.connect(show_skill.bind(i)); b.born = i * 0.04; all.append(b); icons.add_child(b)
+		b.mouse_entered.connect(show_skill.bind(i)); b.focus_entered.connect(show_skill.bind(i)); b.mouse_exited.connect(clip.let_go); b.focus_exited.connect(clip.let_go)
+		for told in [b.mouse_entered, b.pressed]: told.connect(clip.show_skill.bind(id, q.id, q.name, title))
+		b.focus_entered.connect(func(): if b.has_focus(true): clip.show_skill(id, q.id, q.name, title))
+		b.born = i * 0.04; all.append(b); icons.add_child(b)
 	show_skill.call(1); pick_box.add_child(icons); pick_box.add_child(tell)
 	var g := Kit.row([], 4)
 	for n in Sim.CLASS_IDS.size():

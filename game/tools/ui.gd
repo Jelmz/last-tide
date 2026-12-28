@@ -24,6 +24,10 @@ func _initialize() -> void: root.size = Vector2i(1920, 1080); m = load("res://co
 func _process(_d: float) -> bool:
 	t += 1
 	if root.size.x < 1920: root.size = Vector2i(1920, 1080) # a headless window starts tiny
+	if t == 4: # every skill in the menu has its film
+		var none := []
+		for c in m.Sim.CLASS_IDS: for s in m.Sim.CLASSES[c].skills: if not ResourceLoader.exists("res://art/clips/%s_%s.ogv" % [c, s.id]): none.append(c + "_" + s.id)
+		ok("Every skill has a clip " + str(none), none.is_empty())
 	match t:
 		5: P = load("res://ui/prefs.gd"); P.d.keys = P.defaults().keys; click(find("Leaderboard"))
 		6: # a made-up answer, so this needs no server
@@ -38,7 +42,7 @@ func _process(_d: float) -> bool:
 		13: ok("It asks for a whole code first", m.ws == null and m.menu.over.find_children("*", "Label", true, false).any(func(l): return l.text == "Room codes are four letters.")); key(KEY_ESCAPE)
 		14: ok("Esc closes that too", m.menu.over == null); P.d.cls = "mill"; click(find("Sea Channeler"))
 		15: ok("A portrait picks the fighter", P.d.cls == "sea" and m.world.stage_f.cls == "sea"); click(find("Geyser"))
-		16: ok("A skill's picture tells what it does", m.menu.pick_box.find_children("*", "Label", true, false).any(func(l): return l.text == "Geyser")); m.menu.pick("mill"); click(find("Practice room"))
+		16: ok("A skill's picture tells what it does", m.menu.pick_box.find_children("*", "Label", true, false).any(func(l): return l.text == "Geyser")); ok("and shows it being used", m.menu.clip.on and m.menu.clip.film.is_playing()); m.menu.pick("mill"); click(find("Practice room"))
 		18: ok("The practice room opens: you and a dummy", m.screen == "play" and m.room and m.roster.size() == 2); key(KEY_ESCAPE)
 		19: ok("Esc opens the menu with Resume, Settings, Leave and Exit", find("Resume") != null and find("Settings") != null and find("Leave to main menu") != null and find("Exit game") != null); click(find("Settings"))
 		22: for c in m.menu.over.find_children("*", "TabContainer", true, false): c.current_tab = 1

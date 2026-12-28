@@ -7,6 +7,8 @@ var n := -1
 var bad := 0
 var at := Vector2.ZERO
 var dealt := {}
+var over := 0.0 # how high the blade goes, and how far in front it is as the blow lands
+var ahead := -9.0
 func ok(what: String, v: bool) -> void:
 	print("ok - " if v else "FAILED - ", what)
 	if not v: bad += 1
@@ -19,6 +21,7 @@ func _process(_d: float) -> bool:
 			var d = m.local.m.units[1]; var c: String = m.roster[0].cls
 			ok("%s: skills that hurt it %s, %d damage" % [c, dealt.keys(), m.local.m.units[0].dealt], m.local.m.units[0].dealt > 300)
 			ok("%s: dummy whole and where it was" % c, d.alive and d.hp == d.max and Vector2(d.x, d.y).distance_to(at) < 0.01)
+			if c == "mill": ok("mill: the swing goes over the head and down in front (%.1f, %.1f)" % [over, ahead], over > 3.0 and ahead > 1.8)
 			ok("%s: damage is counted" % c, not m.hud.tally.is_empty())
 			m.local.m.t = 900.0; for i in 40: m.local.m.step()
 			ok("%s: no tide, no end" % c, not m.local.m.over and not m.local.m.units[0].wet and m.local.m.units[0].alive)
@@ -31,5 +34,10 @@ func _process(_d: float) -> bool:
 	var sk: int = (t / 150) % m.my_skills().size()
 	if n == 0 and t % 150 == 1 and m.pred: var u = m.local.m.units[0]; u.x = at.x - 2.0; u.y = at.y # the blade is short
 	if t % 30 == 0: m.choose("right", sk); m.let_go("right"); m.hold = null; m.start_cast("right"); m.hold.tg = 1
+	var f = m.world.fighters[0]
+	if n == 0 and f.anim.assigned_animation == "slice":
+		var tip: Vector3 = f.skel.get_bone_global_pose(f.tip_bone) * Vector3(0, 0, 2); var when: float = f.anim.current_animation_position
+		if when > 0.36 and when < 0.5: over = maxf(over, tip.y)
+		if when > 0.47 and when < 0.53: ahead = maxf(ahead, tip.z)
 	for e in m.latest.get("ev", []): if e[0] == "hit": dealt[m.my_skills()[sk].id] = true
 	return false

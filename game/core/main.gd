@@ -101,7 +101,8 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT: drop(); down.clear(); sound.focus(false)
 	elif what == NOTIFICATION_WM_SIZE_CHANGED and hud: Cursor.fit(get_window().size.y); get_window().content_scale_factor = Prefs.d.ui_scale * clampf(get_window().size.y / 1080.0, 0.6, 3.0)
 
-static func now() -> float: return Time.get_ticks_usec() / 1e6
+static var film := -1.0 # tools/clips.gd turns the clock by hand
+static func now() -> float: return film if film >= 0.0 else Time.get_ticks_usec() / 1e6
 # Colours follow you, not the crew: your side is always blue, the enemy always red.
 func side(t: int) -> int: return 1 - t if me >= 0 and roster[me].team == 1 else t
 

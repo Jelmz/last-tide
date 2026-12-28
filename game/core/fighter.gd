@@ -59,7 +59,11 @@ func setup(c: String, is_foe: bool, is_me: bool, w) -> void:
 	for i in mesh.mesh.get_surface_count(): mesh.set_surface_override_material(i, Mats.wear(mesh.mesh.surface_get_material(i).resource_name, cls))
 	mesh.layers = 2; mesh.extra_cull_margin = 2.0; mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	mesh.set_instance_shader_parameter("team", team_col)
-	if not eased.has(cls): eased[cls] = scene; even_out(anim, 6 if cls == "lamp" else 2) # the lamp is thrown in a fifth of a second
+	if not eased.has(cls):
+		eased[cls] = scene; even_out(anim, 6 if cls == "lamp" else 2) # the lamp is thrown in a fifth of a second
+		if cls == "mill": # his two great swings are drawn by tools/art/swing.gd
+			var own := anim.get_animation_library(""); var drawn: AnimationLibrary = load("res://art/models/mill_swings.res")
+			for n in drawn.get_animation_list(): own.remove_animation(n); own.add_animation(n, drawn.get_animation(n))
 	for n in ["idle", "run", "whirl", "stun"]:
 		if anim.has_animation(n): anim.get_animation(n).loop_mode = Animation.LOOP_LINEAR
 	anim.play("idle"); anim.seek(randf() * 2.0)
@@ -73,29 +77,32 @@ func setup(c: String, is_foe: bool, is_me: bool, w) -> void:
 # Some clips swing a hand or an arm most of the way round in one frame. Spread such jumps over the frames on either side:
 # the blow still lands at the same moment.
 static func even_out(an: AnimationPlayer, passes: int) -> void:
+	for n in ["cast", "cast2", "slice", "vault", "tele", "die"]:
+		if an.has_animation(n): even_out_one(an.get_animation(n), passes)
+static func even_out_one(a: Animation, passes: int) -> void:
 	const HZ := 60.0
 	const W := [0.24, 0.20, 0.12, 0.06]
-	for n in ["cast", "cast2", "slice", "vault", "tele", "die"]:
-		if not an.has_animation(n): continue
-		var a := an.get_animation(n); var N := int(ceil(a.length * HZ))
-		for tr in a.get_track_count():
-			if a.track_get_type(tr) != Animation.TYPE_ROTATION_3D: continue
-			var q: Array[Quaternion] = []; var worst := 0.0
+	var N := int(ceil(a.length * HZ))
+	for tr in a.get_track_count():
+		if a.track_get_type(tr) != Animation.TYPE_ROTATION_3D: continue
+		var q: Array[Quaternion] = []; var worst := 0.0
+		for i in N + 1:
+			var r := a.rotation_track_interpolate(tr, minf(i / HZ, a.length))
+			if i and r.dot(q[i - 1]) < 0: r = -r # a turn has two names: keep to the one that carries on from the last, or the average goes the long way round
+			q.append(r)
+			if i: worst = maxf(worst, q[i - 1].angle_to(r))
+		if worst < 0.3: continue
+		for _pass in passes:
+			var o: Array[Quaternion] = []
 			for i in N + 1:
-				q.append(a.rotation_track_interpolate(tr, minf(i / HZ, a.length)))
-				if i: worst = maxf(worst, q[i - 1].angle_to(q[i]))
-			if worst < 0.3: continue
-			for _pass in passes:
-				var o: Array[Quaternion] = []
-				for i in N + 1:
-					var v := Vector4.ZERO; var c := q[i]
-					for d in range(-3, 4):
-						var p := q[clampi(i + d, 0, N)]; var w: float = W[absi(d)] * (1.0 if p.dot(c) >= 0 else -1.0)
-						v += Vector4(p.x, p.y, p.z, p.w) * w
-					v = v.normalized(); o.append(Quaternion(v.x, v.y, v.z, v.w))
-				q = o
-			for k in range(a.track_get_key_count(tr) - 1, -1, -1): a.track_remove_key(tr, k)
-			for i in N + 1: a.rotation_track_insert_key(tr, minf(i / HZ, a.length), q[i])
+				var v := Vector4.ZERO
+				for d in range(-3, 4):
+					var p := q[clampi(i + d, 0, N)]; var w: float = W[absi(d)]
+					v += Vector4(p.x, p.y, p.z, p.w) * w
+				v = v.normalized(); o.append(Quaternion(v.x, v.y, v.z, v.w))
+			q = o
+		for k in range(a.track_get_key_count(tr) - 1, -1, -1): a.track_remove_key(tr, k)
+		for i in N + 1: a.rotation_track_insert_key(tr, minf(i / HZ, a.length), q[i])
 
 func _cloth() -> void:
 	var ch := []
@@ -133,8 +140,8 @@ func cast(id: String) -> void:
 	var t: float = Sim.CLASSES[cls].skills.filter(func(s): return s.id == id)[0].cast
 	match id:
 		"whirl", "tele": pass
-		"vault": act("vault", 0.72, 0.12)
-		"slice": act("slice", 1.0, 0.12); trail_on = 0.8
+		"vault": act("vault", 0.84, 0.12); trail_on = 0.8 # comes down as he lands, at 0.62
+		"slice": act("slice", 0.92, 0.1); trail_on = 0.8 # the damage lands at 0.44 and shows on them a moment later, as the blade gets there
 		"puddle", "levi", "geyser", "storm", "wave", "ammo": act("cast2" if anim.has_animation("cast2") else "cast", t); charge = 1.0
 		_: act("cast", t); charge = 1.0
 func jumped(a: Vector3, b: Vector3) -> void:
@@ -218,7 +225,7 @@ func pose(dt: float, sp: float, u: Dictionary) -> void:
 	acting = max(0.0, acting - dt)
 	if sp > 2.0 and anim.current_animation == "tele" and dash_t > RISE + 0.12: acting = 0.0; dash_t = maxf(dash_t, STAND - 0.1) if dash_t < INF else INF # already running: get up and run
 	# Free to run again and already moving: let the legs go, or the body skates along in the end of the last skill.
-	if acting > 0 and dash_t == INF and sp > 4.0 and not alive_busy(u.fl) and anim.assigned_animation in ["cast", "cast2", "slice", "vault", "hit", "tele"]: acting = 0.0
+	if acting > 0 and not (anim.assigned_animation == "slice" and acting > 0.32) and dash_t == INF and sp > 4.0 and not alive_busy(u.fl) and anim.assigned_animation in ["cast", "cast2", "slice", "vault", "hit", "tele"]: acting = 0.0
 	if acting <= 0 and not spinning:
 		var going := sp > (1.4 if anim.assigned_animation == "run" else 2.4) # two limits, so a slow step does not flicker between them
 		var n := "stun" if u.fl & Sim.STUN and sp < 2 else ("run" if going else "idle")
@@ -252,9 +259,11 @@ func _trail(dt: float) -> void:
 	trail_mesh.clear_surfaces()
 	if trail_pts.size() < 2: return
 	trail_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
-	for i in trail_pts.size():
-		var q: Array = trail_pts[i]
-		var k: float = 1.0 - (now - q[2]) / wake
-		trail_mesh.surface_set_color(Color(1, 1, 1, k)); trail_mesh.surface_set_uv(Vector2(k, 0)); trail_mesh.surface_add_vertex(q[0])
-		trail_mesh.surface_set_color(Color(1, 1, 1, k)); trail_mesh.surface_set_uv(Vector2(k, 1)); trail_mesh.surface_add_vertex(q[1])
+	var last_i := trail_pts.size() - 1; var fine := 1 if spinning else 4 # round between the frames, however few there are
+	for i in last_i * fine + 1:
+		var j := mini(i / fine, last_i - 1); var w := float(i - j * fine) / fine
+		var o: Array = trail_pts[maxi(j - 1, 0)]; var p: Array = trail_pts[j]; var q: Array = trail_pts[j + 1]; var r: Array = trail_pts[mini(j + 2, last_i)]
+		var k: float = 1.0 - (now - lerpf(p[2], q[2], w)) / wake
+		for e in 2:
+			trail_mesh.surface_set_color(Color(1, 1, 1, k)); trail_mesh.surface_set_uv(Vector2(k, e)); trail_mesh.surface_add_vertex(p[e].cubic_interpolate(q[e], o[e], r[e], w))
 	trail_mesh.surface_end()

@@ -19,6 +19,8 @@ On GitHub, open **Actions > Roll back > Run workflow** and type the number of a 
 
 Working on it: the client is a [Godot](https://godotengine.org) 4.7.1 project in `game/`. `core/sim.gd` is a port of `sim.js`; after changing the rules, run `node game/tools/export_data.js` and the parity check in the workflow. Models, textures and sounds are made by the scripts in `game/tools/art`. If you change `game/launcher` or the engine, raise `LAUNCHER` in `game/launcher/boot.gd` so everyone's exe replaces itself. Credits are in [game/CREDITS.md](game/CREDITS.md).
 
+The main menu plays a short film of each skill. They are recorded from the game itself: after changing how a skill looks, run `game/tools/clips.sh`, or `game/tools/clips.sh sea_geyser` for just one. The Millwright's big swings are drawn by `game/tools/art/swing.gd`; run it again if his model changes.
+
 ## Run the server
 
     npm install

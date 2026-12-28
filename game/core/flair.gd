@@ -91,6 +91,49 @@ class Skill extends Framed:
 		draw_rect(Rect2(o, Vector2(w, 24)), INK); draw_rect(Rect2(o, Vector2(w, 24)), Kit.BRASS if on else Color("7d6cc4"), false, 2.0)
 		draw_string(f, o + Vector2(0, 17.5), cap, HORIZONTAL_ALIGNMENT_CENTER, w, 16, Kit.BONE)
 
+# A little screen that shows a skill being used, while the mouse is on its picture. The films are made by tools/clips.sh.
+class Clip extends Control:
+	var on := false
+	var k := 0.0
+	var wait := 0.0
+	var title := ""
+	var tint := Kit.BRASS
+	var beside: Control # it hangs above this column, or to its left where there is no room
+	var above: Control
+	var film := VideoStreamPlayer.new()
+	func _init(column: Control) -> void:
+		beside = column; mouse_filter = MOUSE_FILTER_IGNORE; film.loop = true; film.expand = true; film.size = Vector2.ONE; film.self_modulate.a = 0.0; film.mouse_filter = MOUSE_FILTER_IGNORE; add_child(film)
+	func show_skill(cls: String, id: String, words: String, head: Control) -> void:
+		var path := "res://art/clips/%s_%s.ogv" % [cls, id]
+		if not ResourceLoader.exists(path): let_go(); return
+		title = words; tint = TINT[cls]; above = head; on = true; film.stream = load(path); film.play()
+	func let_go() -> void: # not at once: the mouse may only be on its way to the next picture
+		if on: on = false; wait = 0.12
+	func _process(dt: float) -> void:
+		wait = maxf(0.0, wait - dt); k = move_toward(k, 1.0 if on or wait > 0.0 else 0.0, dt / 0.16)
+		if k <= 0.0 and film.is_playing(): film.stop()
+		if k > 0.0: queue_redraw()
+		visible = k > 0.0 or on
+	func box() -> Rect2:
+		var c := beside.get_global_rect(); var top := above.get_global_rect().position.y if is_instance_valid(above) else c.position.y; var room := top - 48.0
+		if room >= 210.0: var h := minf(c.size.x * 9.0 / 16.0, room); return Rect2(c.end.x - h * 16.0 / 9.0, top - h - 12.0, h * 16.0 / 9.0, h)
+		var w := minf(440.0, c.position.x - 40.0); return Rect2(c.position.x - w - 26.0, maxf(40.0, top), w, w * 9.0 / 16.0)
+	func _draw() -> void:
+		var pic := film.get_video_texture()
+		if pic == null or k <= 0.0: return
+		var e := ease(k, 0.4); self_modulate.a = k; var r := box(); r.position -= global_position; r.position.x += 46.0 * (1.0 - e)
+		var s := r.size.y * 0.16; var p := PackedVector2Array([r.position + Vector2(s, 0), Vector2(r.end.x, r.position.y), r.end - Vector2(s, 0), Vector2(r.position.x, r.end.y)])
+		var back := PackedVector2Array(); var ink := PackedVector2Array(); var uv := PackedVector2Array()
+		for q in p: back.append(q + Vector2(-9, 9)); ink.append(q + Vector2(-5, 15)); uv.append((q - r.position) / r.size)
+		draw_colored_polygon(ink, Color(INK, 0.8)); draw_colored_polygon(back, tint); draw_polyline(Pen.edge(back), INK, 4.0, true)
+		draw_colored_polygon(p, Color.WHITE, uv, pic); draw_polyline(Pen.edge(p), INK, 10.0, true); draw_polyline(Pen.edge(p), Kit.BRASS, 4.0, true)
+		# its name, on a ribbon across the lower corner
+		var f := Pen.face(); var w := f.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x; var o := Vector2(r.position.x - 14.0, r.end.y - 56.0); var x := w + 58.0
+		var t := PackedVector2Array([o + Vector2(6, 0), o + Vector2(x + 16, 0), o + Vector2(x, 20), o + Vector2(x + 8, 40), o + Vector2(0, 40)])
+		draw_colored_polygon(t, tint.darkened(0.25)); draw_polyline(Pen.edge(t), INK, 7.0, true); draw_polyline(Pen.edge(t), Kit.BRASS, 2.5, true)
+		draw_string_outline(f, o + Vector2(26, 30), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, 7, INK); draw_string(f, o + Vector2(26, 30), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Kit.BONE)
+		for c in [p[0], p[1], p[2], p[3]]: for q in [[10.0, INK], [6.5, Kit.BRASS]]: draw_colored_polygon(PackedVector2Array([c + Vector2(-q[0], 0), c + Vector2(0, -q[0]), c + Vector2(q[0], 0), c + Vector2(0, q[0])]), q[1])
+
 # The name of the game over a line of water that breaks at its end.
 class Logo extends Control:
 	var age := 0.0

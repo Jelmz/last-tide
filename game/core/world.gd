@@ -204,7 +204,9 @@ func stage(cls: String) -> void:
 	rising = create_tween(); rising.tween_method(func(k): sun.material_override.set_shader_parameter("rise", k), 0.0, 1.0, 0.7).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 # Whoever was just picked shows what they do.
 func flourish() -> void:
-	if stage_f and stage_f.acting <= 0.0: stage_f.act("slice" if stage_f.cls == "mill" else "cast2" if stage_f.anim.has_animation("cast2") else "cast", 0.95, 0.12)
+	if stage_f == null or stage_f.acting > 0.0: return
+	if stage_f.cls == "mill": stage_f.cast("slice")
+	else: stage_f.act("cast2" if stage_f.anim.has_animation("cast2") else "cast", 0.95, 0.12)
 func idle(dt: float) -> void:
 	weather(dt); fx.tick(dt)
 	if stage_f == null: return
