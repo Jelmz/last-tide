@@ -1,4 +1,5 @@
 extends RefCounted
+const Cloth = preload("res://core/cloth.gd")
 # Every surface in the game by name: a lit colour, a shaded colour, and how it is drawn.
 # ink: width of the drawn outline. pic: a scan read as three flat tones, for grain and planks. s: how often it repeats.
 const SET := {
@@ -95,6 +96,8 @@ static func wear(name: String, cls := "") -> Material:
 	if name == "face": m.set_shader_parameter("face", 1.0); m.set_shader_parameter("paint", load("res://art/faces/%s.png" % cls))
 	inked[-1][1].next_pass = halo()
 	if not ink_on: m.next_pass = halo()
+	var c = Cloth.get_one()
+	if c: for q in [m, inked[-1][1], inked[-1][1].next_pass, m.next_pass]: if q: q.set_shader_parameter("cloth", c.picture)
 	m.resource_name = name; worn[key] = m
 	return m
 static var cache := {}

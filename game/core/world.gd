@@ -22,6 +22,7 @@ var ground: ShaderMaterial
 var hero_light: OmniLight3D
 var fx: Fx
 var mirror: Mirror
+var real_cloth := true
 var fighters: Array = []
 var side: Callable
 var me := -1
@@ -176,6 +177,8 @@ func apply_quality(q: Dictionary) -> void:
 	# Ultra opens a shadow's edge out with distance, as a real sky does. The rest blur it evenly, which costs far less.
 	moon.light_angular_distance = 1.6 if q.shadows >= 4 else 0.0; moon.shadow_blur = [1.0, 1.2, 2.0, 2.6, 1.3][q.shadows]
 	Mats.surface(q.pbr); ground.set_shader_parameter("surfaces", float(q.pbr))
+	real_cloth = q.cloth > 0
+	for f in fighters + ([stage_f] if stage_f else []): f.set_cloth(real_cloth)
 	mirror.size_by = 0.0 if q.pbr == 0 else [0.0, 0.5, 1.0][q.mirror]
 	moon.shadow_enabled = q.shadows > 0; moon.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if q.shadows < 4 else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	for l in lamps: l.shadow_enabled = q.shadows > 0 and (q.lights >= 2 or q.lights == 1 and (l.has_meta("street") or l.light_energy > 4)); l.light_size = 0.16 if l.shadow_enabled and q.shadows >= 4 else 0.0

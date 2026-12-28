@@ -1,0 +1,26 @@
+[
+ {
+  "name": "skirt",
+  "kind": "skirt",
+  "cols": 12,
+  "rows": 6,
+  "closed": 1,
+  "parent": "Pelvis"
+ },
+ {
+  "name": "over",
+  "kind": "over",
+  "cols": 12,
+  "rows": 5,
+  "closed": 0,
+  "parent": "Pelvis"
+ },
+ {
+  "name": "sash",
+  "kind": "sash",
+  "cols": 3,
+  "rows": 5,
+  "closed": 0,
+  "parent": "Pelvis"
+ }
+]

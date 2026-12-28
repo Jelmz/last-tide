@@ -4,6 +4,7 @@ const Sim = preload("res://core/sim.gd")
 const Kit = preload("res://ui/kit.gd")
 const Prefs = preload("res://ui/prefs.gd")
 const World = preload("res://core/world.gd")
+const Cloth = preload("res://core/cloth.gd")
 const Hud = preload("res://core/hud.gd")
 const Menu = preload("res://core/menu.gd")
 const Sound = preload("res://core/sound.gd")
@@ -114,6 +115,7 @@ func to_menu(note := "") -> void:
 	if ws: ws.close(); ws = null
 	local = null; me = -1; roster = []; latest = {}; snaps = []; pred = null
 	world.stage(Prefs.d.cls); show_screen("menu"); menu.note(note)
+func _exit_tree() -> void: if Cloth.one: Cloth.one.finish()
 func quit() -> void:
 	if ws: ws.close()
 	Prefs.save(); get_tree().quit()

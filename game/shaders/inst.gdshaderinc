@@ -4,3 +4,4 @@ instance uniform float hurt : instance_index(1) = 0.0;
 instance uniform float flash : instance_index(2) = 0.0;
 instance uniform float gone : instance_index(3) = 0.0; // 0 whole, 1 burnt away
 instance uniform float charge : instance_index(4) = 0.0;
+#include "res://shaders/cloth.gdshaderinc"

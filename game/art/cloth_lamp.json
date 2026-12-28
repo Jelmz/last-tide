@@ -1,0 +1,10 @@
+[
+ {
+  "name": "cape",
+  "kind": "cape",
+  "cols": 14,
+  "rows": 6,
+  "closed": 0,
+  "parent": "Pelvis"
+ }
+]
