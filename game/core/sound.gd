@@ -52,7 +52,9 @@ func _process(dt: float) -> void:
 		last_k = m.view.k
 	for i in 8:
 		var on: bool = m.screen == "play" and m.view.has("u") and i < m.view.u.size() and (m.view.u[i].fl & Sim.SPIN) != 0 and (m.view.u[i].fl & Sim.ALIVE) != 0
-		if on: whirls[i].position = _place(m.view.u[i].x, m.view.u[i].y); if not whirls[i].playing: whirls[i].play()
+		if on: # kept on separate lines: squeezed onto one, the elif below belongs to the inner if and stops the sound every other frame
+			whirls[i].position = _place(m.view.u[i].x, m.view.u[i].y)
+			if not whirls[i].playing: whirls[i].play()
 		elif whirls[i].playing: whirls[i].stop()
 func _place(x: float, y: float) -> Vector3:
 	var w = get_parent().world
