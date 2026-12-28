@@ -310,7 +310,7 @@ func _rope() -> ArrayMesh:
 func wake(a: Vector3, b: Vector3, team: int) -> void:
 	var m := _mi(_rope(), _mat("wake", team), false); m.set_meta("free", true); add_child(m); m.global_transform = Transform3D(Basis(Vector3.UP, atan2(b.x - a.x, b.z - a.z)), Vector3(a.x, 0.95, a.z))
 	m.set_instance_shader_parameter("len", Vector2(b.x - a.x, b.z - a.z).length()); m.set_instance_shader_parameter("seed", randf() * 9); m.set_instance_shader_parameter("k", 0.0)
-	_until(m, 0.55, func(k): m.set_instance_shader_parameter("k", k))
+	_until(m, 0.75, func(k): m.set_instance_shader_parameter("k", k))
 func surface(p: Vector3, c: Color) -> void:
 	puff("spray", p + Vector3(0, 0.4, 0)); puff("drops", p + Vector3(0, 1.0, 0)); burst(0, p * Vector3(1, 0, 1) + Vector3(0, 0.12, 0), Vector2(3.6, 3.6), c, 0.35)
 var _sm: ShaderMaterial

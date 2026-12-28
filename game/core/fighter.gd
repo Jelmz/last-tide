@@ -33,6 +33,9 @@ var trail_on := 0.0
 var tip_bone := -1
 var cloth: SpringBoneSimulator3D
 const DASH := 0.15 # a teleport is over at once; the body swims after it for this long
+const RISE := 0.27 # it glides on, kicking, and then starts to come up
+const STAND := 0.56
+const GLIDE := 0.7 # the last stretch, in metres, taken gently
 var dash_t := INF
 var dash_from := Vector3.ZERO
 var dash_yaw := 0.0
@@ -88,6 +91,7 @@ func param(k: String, v) -> void: mesh.set_instance_shader_parameter(k, v)
 func act(n: String, secs := 0.0, blend := 0.06) -> void:
 	if not anim.has_animation(n): return
 	var len := anim.get_animation(n).length
+	if n != "tele" and dash_t < INF: dash_t = maxf(dash_t, STAND - 0.1) # anything else you do brings you straight up
 	anim.stop(true); anim.play(n, blend, len / secs if secs > 0 else 1.0); acting = secs if secs > 0 else len
 func cast(id: String) -> void:
 	var t: float = Sim.CLASSES[cls].skills.filter(func(s): return s.id == id)[0].cast
@@ -98,8 +102,9 @@ func cast(id: String) -> void:
 		"puddle", "levi", "geyser", "storm", "wave", "ammo": act("cast2" if anim.has_animation("cast2") else "cast", t); charge = 1.0
 		_: act("cast", t); charge = 1.0
 func jumped(a: Vector3, b: Vector3) -> void:
-	trail_pts.clear(); act("tele", Sim.CLASSES[cls].cast * 0.95, 0.0); charge = 1.4; last = Vector3.INF; jumping = true
+	trail_pts.clear(); dash_t = INF; act("tele", 0.66, 0.0); charge = 1.4; last = Vector3.INF; jumping = true
 	if a.distance_to(b) > 1.0 and not spinning: dash_t = 0.0; dash_from = a; dash_yaw = atan2(b.x - a.x, b.z - a.z)
+	else: anim.seek(0.36, true); acting = 0.3 # nowhere to swim to: only come up
 # Dive in, swim to where you already are, and rise out of it into your stance.
 func _swim(dt: float) -> void:
 	if spinning or not alive: dash_t = INF
@@ -107,16 +112,17 @@ func _swim(dt: float) -> void:
 		if pitch > 0 or body.position != Vector3.ZERO: pitch = 0.0; body.position = Vector3.ZERO
 		return
 	var was := dash_t; dash_t += dt
-	var k := clampf(dash_t / DASH, 0, 1); pitch = 1.38 * (1.0 - smoothstep(DASH * 0.9, DASH + 0.15, dash_t))
+	var k := clampf(dash_t / DASH, 0, 1); pitch = 1.38 * (1.0 - smoothstep(RISE, STAND, dash_t))
 	if k < 1: rotation.y = dash_yaw
 	# it turns about its middle, a metre up, and dips a little on the way
-	var lie := sin(pitch); var off := (dash_from - position) * (1.0 - k); off.y = 0.75 * lie - 0.25 * sin(k * PI)
+	var lie := sin(pitch); var way := dash_from - position; var off := way * (1.0 - k) + way.normalized() * minf(GLIDE, way.length()) * k * (1.0 - smoothstep(DASH, RISE + 0.12, dash_t)); off.y = 0.75 * lie - 0.25 * sin(k * PI)
 	body.position = Basis(Vector3.UP, -rotation.y) * off + Vector3(0, 0, -1.15 * lie)
 	if cloth:
 		cloth.active = k >= 1 # springs cannot follow anything this fast: let it lie along the body
 		if was < DASH and k >= 1: cloth.reset()
 	if was < DASH and k >= 1: world.fx.surface(position, team_col)
-	if dash_t > DASH + 0.16: dash_t = INF
+	if was < RISE and dash_t >= RISE: world.fx.puff("drops", position + Vector3(0, 0.8, 0))
+	if dash_t > STAND: dash_t = INF
 func hit(amt: float) -> void:
 	flash = clampf(amt / 300.0, 0.25, 1.0)
 	lean = Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized() * clampf(amt / 700.0, 0.04, 0.22)
@@ -166,6 +172,7 @@ func show_state(u: Dictionary, dt: float, _own: bool) -> void:
 
 func pose(dt: float, sp: float, u: Dictionary) -> void:
 	acting = max(0.0, acting - dt)
+	if sp > 2.0 and anim.current_animation == "tele" and dash_t > RISE + 0.12: acting = 0.0; dash_t = maxf(dash_t, STAND - 0.1) if dash_t < INF else INF # already running: get up and run
 	if acting <= 0 and not spinning:
 		var n := "stun" if u.fl & Sim.STUN and sp < 2 else ("run" if sp > 2.0 else "idle")
 		if anim.current_animation != n: anim.play(n, 0.12)

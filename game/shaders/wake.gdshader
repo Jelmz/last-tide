@@ -9,7 +9,7 @@ instance uniform float len = 8.0;
 instance uniform float seed = 0.0;
 varying float at;
 void vertex() {
-	float head = min(1.0, k / .27), tail = head * smoothstep(.10, 1.0, k); float s = mix(tail, head, UV.y), a = UV.x * 6.28318;
+	float head = min(1.0, k / .20), tail = head * smoothstep(.10, 1.0, k); float s = mix(tail, head, UV.y), a = UV.x * 6.28318;
 	float r = .62 * pow(UV.y, .75) * sqrt(max(0.0, 1.0 - pow(UV.y, 9.0))) * (1.0 - .75 * smoothstep(.35, 1.0, k)) * (1.0 + .10 * sin(a * 3.0 + s * len * 1.1 + seed));
 	at = s * len; float w = sin(3.14159 * UV.y) * min(1.0, len * .12);
 	VERTEX = vec3(cos(a) * r + .20 * w * cos(at * .8 + seed - TIME * 7.0), sin(a) * r + .26 * w * sin(at * .8 + seed - TIME * 7.0), at);
