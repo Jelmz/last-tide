@@ -15,7 +15,7 @@ import { createScene, TW, TH, TEAM, iso, uniso } from './scene.js';
   // ---- State ----
   let cls = CLASS_IDS.includes(store.get('lt-cls')) ? store.get('lt-cls') : 'mill';
   let screen = 'menu', roster = [], me = -1, snaps = [], fx = [], anim = [], shake = 0, delay = 0.05;
-  let local = null, demo = false, ws = null, seq = 0, pred = null, ghost = null, log = [], latest = null, online = false, watch = 0, drawn = [], took = null;
+  let local = null, demo = false, ws = null, seq = 0, pred = null, ghost = null, log = [], latest = null, online = false, watch = 0, drawn = [], petsDrawn = [], took = null;
   const cam = { x: 0, y: 0, z: 1 };
 
   // ---- Sound: small synthesised blips, only after a click ----
@@ -102,7 +102,8 @@ import { createScene, TW, TH, TEAM, iso, uniso } from './scene.js';
     world.event(e, s);
     const now = performance.now() / 1000, add = o => fx.push({ t0: now, ...o });
     const loud = (x, y) => Math.max(0.15, 1 - Math.hypot(x - cam.wx, y - cam.wy) / 16) || 0.4;
-    if (e[0] === 'hit') {
+    if (e[0] === 'phit') { const [, x, y, amt, by] = e; if (by === me) { add({ k: 'num', x, y, v: Math.round(amt), d: .6, col: '#a9c4c8', o: Math.random() * 20 - 10 }); beep(420, 240, 0.07, 'triangle', 0.04); } }
+    else if (e[0] === 'hit') {
       const [, x, y, amt, who, by] = e;
       if (demo || by === me || who === me || me < 0) add({ k: 'num', x, y, v: Math.round(amt), d: 0.8, col: who === me ? '#ff5a4c' : '#efe6d2', o: Math.random() * 20 - 10 });
       if (who === me) { shake = Math.min(8, shake + amt / 25); beep(160, 70, 0.12, 'square', 0.05); } else if (by === me) beep(520, 300, 0.07, 'triangle', 0.05);
@@ -223,6 +224,8 @@ import { createScene, TW, TH, TEAM, iso, uniso } from './scene.js';
       const q = Math.hypot((mouse.x - d.x) / (42 * cam.z), (mouse.y - (d.y - 48 * cam.z)) / (72 * cam.z));
       if (q < bd) { bd = q; best = d.i; }
     }
+    // Enemy sea creatures too; a fighter wins when both are under the mouse.
+    for (const d of petsDrawn) { if (!d.p.team) continue; const big = d.p.k, q = .1 + Math.hypot((mouse.x - d.x) / ((big ? 56 : 32) * cam.z), (mouse.y - (d.y - (big ? 100 : 30) * cam.z)) / ((big ? 115 : 30) * cam.z)); if (q < bd) { bd = q; best = 8 + d.p.id; } }
     return best;
   }
   function nearestFoe() {
@@ -312,6 +315,7 @@ import { createScene, TW, TH, TEAM, iso, uniso } from './scene.js';
 
     fx = fx.filter(q => now - q.t0 < q.d);
     drawn = []; s.u.forEach((u, i) => { if (!(u.fl & F.ALIVE)) return; const [a, b] = iso(u.x, u.y), x = (a - cam.x) * cam.z + W / 2, y = (b - cam.y) * cam.z + H / 2; if (x > -60 && x < W + 60 && y > -60 && y < H + 160) drawn.push({ i, x, y }); });
+    petsDrawn = s.m.map(p => { const [a, b] = iso(p.x, p.y); return { p, x: (a - cam.x) * cam.z + W / 2, y: (b - cam.y) * cam.z + H / 2 }; });
     hover = own && !touch ? pick() : -1;
     const j = shake && !calm ? shake : 0;
     world.render({ t, dt: frame, cx: cam.x + (Math.random() - .5) * j, cy: cam.y + (Math.random() - .5) * j, zoom: cam.z, R, units: s.u, shots: s.p, lamps: s.l, puddles: s.f, pets: s.m, me, lock: s0.lock, hover, focus: f, behind: own ? Sim.hidden(f.x, f.y) : null,
@@ -319,7 +323,7 @@ import { createScene, TW, TH, TEAM, iso, uniso } from './scene.js';
     const c = ctx; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
     const dest = own && pred && ghost.units[me].dest;
     if (dest && !hold) { const [a, b] = iso(dest.x, dest.y), q = (1 + Math.sin(t * 9) * .15) * cam.z; c.beginPath(); c.ellipse((a - cam.x) * cam.z + W / 2, (b - cam.y) * cam.z + H / 2, 13 * q, 6.5 * q, 0, 0, TAU); c.strokeStyle = '#e6dcc6aa'; c.lineWidth = 2; c.stroke(); }
-    if (!demo) for (const d of drawn) plate(s.u[d.i], d.i);
+    if (!demo) { for (const { p, x, y } of petsDrawn) if (p.hp < .995 || hover === 8 + p.id || s0.lock === 8 + p.id) { const w = (p.k ? 62 : 26) * Math.max(.85, cam.z), Y = y - (p.k ? 205 : 58) * cam.z; c.fillStyle = '#000c'; c.fillRect(x - w / 2 - 1, Y - 1, w + 2, 6); c.fillStyle = TEAM[p.team]; c.fillRect(x - w / 2, Y, w * Math.max(0, p.hp), 4); } for (const d of drawn) plate(s.u[d.i], d.i); }
     for (const q of fx) effect(q, now);
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -365,8 +369,8 @@ import { createScene, TW, TH, TEAM, iso, uniso } from './scene.js';
     map(s, R);
     const u = s.u[me], alive = u && u.fl & F.ALIVE;
     text($('#banner'), !s.u.length || !$('#result').hidden ? '' : took && performance.now() < took.until ? took.text : k < 0 ? `${Math.ceil(-k)}` : k < 1 ? 'Fight' : me < 0 ? 'Watching this one' : !alive ? '' : u.fl & F.WET ? 'Get out of the water' : k > 1 && k < 4 ? `The enemy is far to the ${roster[me].team ? 'left' : 'right'}` : k > start - 5 && k < start + 2 ? 'The tide is rising' : '');
-    const look = s0.lock >= 0 ? s0.lock : hover, tp = $('#target'); tp.hidden = look < 0 || !s.u[look];
-    if (!tp.hidden) { tp.classList.toggle('locked', s0.lock >= 0); text(tp.children[0], `${s0.lock >= 0 ? 'Locked: ' : ''}${roster[look].name}, ${CLASSES[roster[look].cls].name}`); tp.children[1].children[0].style.transform = `scaleX(${s.u[look].hp / roster[look].max})`; }
+    const look = s0.lock >= 0 ? s0.lock : hover, tp = $('#target'), sea = look > 7 && s.m.find(p => p.id === look - 8); tp.hidden = look < 0 || !(sea || s.u[look]);
+    if (!tp.hidden) { tp.classList.toggle('locked', s0.lock >= 0); text(tp.children[0], (s0.lock >= 0 ? 'Locked: ' : '') + (sea ? `${roster[sea.by].name}’s ${sea.k ? 'Leviathan' : 'Angler'}` : `${roster[look].name}, ${CLASSES[roster[look].cls].name}`)); tp.children[1].children[0].style.transform = `scaleX(${sea ? sea.hp : s.u[look].hp / roster[look].max})`; }
     if (!u) return;
     const hp = $('#bars').children[0]; hp.children[0].style.transform = `scaleX(${u.hp / roster[me].max})`; text(hp.children[1], alive ? String(u.hp) : touch ? 'You are down' : 'You are down. Click to follow another crewmate');
     const sl = mySlots();
@@ -430,15 +434,17 @@ import { createScene, TW, TH, TEAM, iso, uniso } from './scene.js';
   for (const e of document.querySelectorAll('.net')) e.hidden = !online;
   const idleNote = online ? '' : 'This copy is practice only. Online matches need the game server.';
 
-  // Graphics quality: automatic unless you pick one. Automatic steps down if the machine cannot keep up.
-  const GFX = ['Low', 'Medium', 'High']; let gfx = store.get('lt-gfx'), level = gfx === null || !GFX[+gfx] ? 2 : +gfx, auto = gfx === null, slow = 0, seenFrames = 0, scale = 1;
-  const setGfx = () => { world.setQuality(level); $('#gfx').textContent = `Graphics: ${GFX[level]}`; };
-  $('#gfx').onclick = () => { auto = false; level = (level + 2) % 3; store.set('lt-gfx', level); setGfx(); $('#gfx').blur(); }; setGfx();
+  // Graphics quality: automatic unless you pick one. If the machine cannot keep up, effects go first and sharpness last.
+  // A slow patch (loading, another program) is forgiven: it steps back up once things run well, unless that failed before.
+  const GFX = ['Low', 'Medium', 'High'], SMOOTH = 21; let gfx = store.get('lt-gfx'), level = gfx === null || !GFX[+gfx] ? 2 : +gfx, auto = gfx === null, times = [], good = 0, scale = 1, warm = 0; const failed = {};
+  const setGfx = () => { world.setQuality(level); world.setScale(scale); $('#gfx').textContent = `Graphics: ${GFX[level]}`; times = []; good = 0; warm = performance.now() + 2500; };
+  $('#gfx').onclick = () => { auto = false; scale = 1; level = (level + 2) % 3; store.set('lt-gfx', level); setGfx(); $('#gfx').blur(); }; setGfx();
   function watchSpeed(ms) {
-    if (!auto || document.hidden || ++seenFrames < 20) return;
-    slow = slow ? slow * .94 + ms * .06 : ms; if (slow < 19.5) return;
-    // First draw slightly fewer pixels, which is hard to notice; only then drop a level.
-    seenFrames = 0; slow = 0; if (scale > .72) world.setScale(scale -= .09); else if (level) { level--; scale = 1; world.setScale(1); setGfx(); }
+    if (!auto || document.hidden || performance.now() < warm) return;
+    times.push(ms); if (times.length < 90) return;
+    const mid = times.sort((a, b) => a - b)[45]; times = [];
+    if (mid > SMOOTH) { failed[level + '/' + scale] = 1; if (level) level--; else if (scale > .8) scale = +(scale - .1).toFixed(1); else return; setGfx(); }
+    else if (++good >= 8) { good = 0; const s = scale < 1 ? +(scale + .1).toFixed(1) : 1, l = scale < 1 ? level : Math.min(2, level + 1); if (!failed[l + '/' + s] && (l !== level || s !== scale)) { level = l; scale = s; setGfx(); } }
   }
 
   // ---- Main loop ----

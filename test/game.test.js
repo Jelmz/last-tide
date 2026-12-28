@@ -67,12 +67,30 @@ test('a held button switches to the newly chosen skill', () => {
   assert.ok(k.has('ammo')); assert.ok(m.shots.some(s => s.k === 'ammo')); assert.equal(m.lockOf(u), 1);
 });
 test('teleport flows into a spin at once, and out of it again', () => {
-  const m = duel('mill', 'kite', 15), [u, t] = m.units, n = N++, inp = sk => ({ ax: 15, ay: 0, b: S.CAST, n, sk, tg: 1 });
+  const m = duel('mill', 'kite', 15), [u, t] = m.units, n = N++, inp = sk => ({ ax: t.x, ay: t.y, b: S.CAST, n, sk, tg: 1 });
   let i = 0; while (t.hp === t.max && i++ < 30) { m.setInput(u, inp(u.x > 10 ? 1 : 0)); m.step(); } assert.ok(i <= 5, `first cut after ${i} steps`);
   run(m, .15, () => m.setInput(u, inp(1))); assert.ok(u.whirl); t.x = 0; t.y = 14; i = 0; while (Math.hypot(u.x - t.x, u.y - t.y) > 1.2 && i++ < 30) { m.setInput(u, inp(0)); m.step(); } assert.ok(i <= 6, `out in ${i} steps`);
 });
-test('a spin keeps up with someone running away', () => {
-  const m = duel('mill', 'kite', 2), [u, t] = m.units, n = N++; run(m, 1, () => { m.setInput(t, { ...S.idle(), b: S.RUN, ax: 40, ay: 0 }); m.setInput(u, { ax: 2, ay: 0, b: S.CAST, n, sk: 1, tg: 1 }); }); assert.ok(t.max - t.hp >= 80 * 4, `${t.max - t.hp}`);
+test('the spin cannot be locked, and small circles beat sitting on someone or beside them', () => {
+  const spin = aim => { const m = duel('mill', 'kite', 1.3), [u, t] = m.units, n = N++; t.hp = t.max = 1e5; let k = 0; run(m, 2, () => { m.setInput(u, { ...aim(k++ / 30, u, t), b: S.CAST, n, sk: 1, tg: 1 }); assert.equal(m.lockOf(u), -1); }); return t.max - t.hp; };
+  const circle = spin((k, u, t) => { const a = Math.atan2(u.y - t.y, u.x - t.x) + .75; return { ax: t.x + 1.4 * Math.cos(a), ay: t.y + 1.4 * Math.sin(a) }; }), on = spin((k, u, t) => ({ ax: t.x, ay: t.y })), beside = spin((k, u) => ({ ax: u.x, ay: u.y }));
+  assert.ok(circle > on * 2 && circle > beside * 2, `circling ${circle | 0}, on top ${on | 0}, beside ${beside | 0}`);
+});
+test('hit recovery: holds back skills and slows running, core skills most, but teleport always gets out', () => {
+  for (const k of ['whirl', 'tusk', 'spout']) for (const o of ['graze', 'wave', 'storm', 'ammo']) assert.ok(S.REC[k] > S.REC[o]);
+  const m = duel('fossil', 'kite', 30), [u] = m.units, T = idx('fossil', 'tusk'); m.hurt(u, 10, 1, .3);
+  m.setInput(u, { ax: 9, ay: 0, b: S.CAST, n: 1, sk: T, tg: -1 }); run(m, .2); assert.equal(u.act, null); assert.equal(m.shots.length, 0); run(m, .35, () => m.setInput(u, { ax: 9, ay: 0, b: S.CAST, n: 1, sk: T, tg: -1 })); assert.equal(m.shots.length, 1, 'the held skill goes off once recovered');
+  let i = 0; m.setInput(u, { ax: -9, ay: 0, b: S.CAST, n: 2, sk: 0, tg: -1 }); while (u.x === 0 && i++ < 30) { m.hurt(u, 1, 1, .3); m.step(); } assert.ok(i <= 6, `teleported out after ${i} steps while being hit every step`);
+});
+test('a held teleport repeats at exactly its cast time', () => {
+  const m = duel('fossil', 'mill', 60), u = m.units[0], n = N++; let c = 0; run(m, 40, () => { m.t = 1; m.setInput(u, { ax: u.x > 0 ? -6 : 6, ay: 0, b: S.CAST, n, sk: 0, tg: -1 }); c += m.events.filter(e => e[0] === 'tele').length; m.events = []; }); assert.ok(Math.abs(40 / c / S.CLASSES.mill.skills[0].cast - 1) < .01, `${40 / c}`);
+});
+test('sea creatures can be locked and killed, and barely scratch', () => {
+  const m = duel('fossil', 'kite', 12), [u, t] = m.units; m.summon(t, 'levi'); const q = m.pets[0], n = N++; let on = 0; run(m, 4, () => { m.setInput(u, { ax: 0, ay: 9, b: S.CAST, n, sk: 1, tg: 8 + q.id }); on = Math.max(on, m.lockOf(u)); }); assert.equal(on, 8 + q.id); assert.ok(q.hp <= 0 && !m.pets.length, 'killed'); assert.equal(m.lockOf(u), -1, 'lock ends with it');
+  const b = duel('kite', 'mill', 1.5); b.summon(b.units[0], 'levi'); run(b, 5); const lost = b.units[1].max - b.units[1].hp; assert.ok(lost > 0 && lost < 80, `${lost} in five seconds`);
+});
+test('a lock breaks for good two screens away', () => {
+  const m = duel('fossil', 'mill', 50), [u, t] = m.units, n = N++, go = () => m.setInput(u, { ax: 9, ay: 0, b: S.CAST, n, sk: 1, tg: 1 }); run(m, .2, go); assert.equal(m.lockOf(u), 1); t.x = 57; run(m, .1, go); assert.equal(m.lockOf(u), -1); t.x = 20; run(m, .2, go); assert.equal(m.lockOf(u), -1);
 });
 test('vault has no cooldown', () => { const m = duel('mill', 'kite', 60), u = m.units[0], n = N++; let c = 0; run(m, 3, () => { m.setInput(u, { ax: u.x + (u.x > 5 ? -9 : 9), ay: 0, b: S.CAST, n, sk: 2, tg: -1 }); c += m.events.filter(e => e[0] === 'boom').length; m.events = []; }); assert.ok(c >= 6, `${c} landings`); });
 test('sea creatures: one kind at a time, five anglers at most, and they follow a teleport', () => {

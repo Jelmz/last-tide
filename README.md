@@ -27,13 +27,15 @@ Everything happens at the mouse. Keys only choose which skills your two buttons 
 
 **Name-locking:** press a skill while the mouse is on an enemy and keep holding. Every cast follows that enemy, wherever they or your mouse go, until you let go. Swap skills with the hotkeys while holding and the lock stays. Teleport uses the lock for one jump each time you swap to it; after that it goes where your mouse is, so keep the mouse on someone to chase them.
 
+**Hit recovery:** being hit briefly stops you starting a skill and slows your run, longest for core skills. Teleport always gets you out, a touch slower than usual. A lock breaks for good once its target is two screens away. Sea creatures can be locked and killed too.
+
 **Stuns** stop you using skills and halve your speed, but you can always walk out (left click, even while holding a skill).
 
 ## Fighters
 
 Everyone has Teleport.
 
-- **Millwright**: Mill turn (core), Vault (no cooldown, brief stun on landing), Mill slice.
+- **Millwright**: Mill turn (core, cannot be locked: steer small circles around your target, because the blade bites with its tip and only while you travel), Vault (no cooldown, brief stun on landing), Mill slice.
 - **Lampwright**: Storm lamp (core; lamps go out when their owner is two screens, 56 tiles, away), Live puddle.
 - **Kitekeeper**: Waterspout (core), Drowning ring (25 seconds, recast to keep it up), and either a Leviathan or up to five Anglers. They land on whoever you teleport onto. Both stop ammonites; the leviathan can block a Mill slice and anglers soak up parts of a Mill turn.
 - **Fossilist**: Tusk lance (core), Shard wave, Ammonite.

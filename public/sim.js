@@ -6,33 +6,37 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   const DT = 1 / 30;
   const ARENA = 105;          // island radius in tiles
-  const WHIRL = 22;           // tiles a second while spinning, a little faster than anyone runs
+  const SPIN_DMG = 66;
+  const WHIRL = 22;           // tiles a second at full spin; the nearer the mouse, the slower and tighter you turn
   // Leviathan and angler: body radius, how far out they circle, and their bite and landing damage
-  const PETS = { levi: { hp: 900, r: 0.95, orbit: 1.35, bite: 75, every: 1.1, reach: 2.2, stomp: 110 }, angler: { hp: 95, r: 0.42, orbit: 1.05, bite: 20, every: 0.9, reach: 1.5, stomp: 20 } };
+  const PETS = { levi: { hp: 900, r: 0.95, orbit: 1.35, bite: 10, every: 1.1, reach: 2.2, stomp: 20 }, angler: { hp: 95, r: 0.42, orbit: 1.05, bite: 3, every: 0.9, reach: 1.5, stomp: 4 } };
+  // Hit recovery: how long a hit keeps its victim from starting a skill, by what hit them. Core skills hold longest.
+  // Running is slowed meanwhile. Teleport always works, it just takes REC_TELE longer to get going.
+  const REC = { whirl: 0.24, graze: 0.1, slice: 0.42, tusk: 0.26, spout: 0.3, zap: 0.16, ammo: 0.2, wave: 0.12, storm: 0.06 }, REC_TELE = 0.08;
   const UNIT_R = 0.45;        // a character is 0.9 tiles across
   const PUDDLE_R = 2.2;       // almost five characters across
   const STORM_R = 4, STORM_TIME = 25;
   const LEASH = 56;           // two screens: a lamp goes out when its owner is farther than this
   const SPAWN = 38;           // each crew starts here on both axes, over 100 tiles from the other
   const SIGHT = 24;           // enemies this close to a living crewmate show on the map
-  const LOCK_RANGE = 32;      // a name-lock snaps beyond this
+  const LOCK_RANGE = LEASH;    // a name-lock snaps two screens away
   const TELE_RANGE = 20;
   const TIDE = { start: 60, end: 210, gone: 240, min: 9 };
 
   // What the mouse is doing
   const RUN = 1, CAST = 2;
   // Unit flags in snapshots
-  const F = { ALIVE: 1, SPIN: 2, VAULT: 4, STORM: 8, STUN: 16, WET: 64, BUSY: 128 };
+  const F = { ALIVE: 1, SPIN: 2, VAULT: 4, STORM: 8, STUN: 16, REC: 32, WET: 64, BUSY: 128 };
 
   // at: wind-up before the effect. cast: how often the skill can repeat while held.
   // Nothing roots you after the effect. Attacks share one rhythm; skills marked move chain straight out of anything.
   const TELEPORT = { id: 'tele', name: 'Teleport', cast: 0.24, at: 0.06, cd: 0, move: true, text: 'Appear at your mouse. No cost and no limit. A lock carries you to its target once; swap back to Teleport to use it again, or keep your mouse on them.' };
   const CLASSES = {
     mill: {
-      name: 'Millwright', role: 'Spinning melee', hp: 1750, speed: 18, left: 3, right: 1,
+      name: 'Millwright', role: 'Spinning melee', hp: 1650, speed: 18, left: 3, right: 1,
       blurb: 'He took the blade from a drowned mill and never set it down.',
       skills: [TELEPORT,
-        { id: 'whirl', name: 'Mill turn', cast: 0, at: 0, cd: 0, move: true, text: 'Spin in a line to your mouse, tearing apart everyone on the way. Locked on, you spin through your target.' },
+        { id: 'whirl', name: 'Mill turn', cast: 0, at: 0, cd: 0, move: true, text: 'Hold and steer the spin with your mouse. The blade bites with its tip: small circles around someone deal the most and keep them reeling. Sitting on them barely scratches. Cannot be locked.' },
         { id: 'vault', name: 'Vault', cast: 0, at: 0, cd: 0, move: true, text: 'Leap to the spot, as often as you like. Landing near enemies hurts and briefly stuns them.' },
         { id: 'slice', name: 'Mill slice', cast: 0.75, at: 0.32, cd: 0, text: 'One slow, enormous swing at close range.' },
       ],
@@ -46,7 +50,7 @@
       ],
     },
     kite: {
-      name: 'Kitekeeper', role: 'Storm caster', hp: 1750, speed: 18, left: 2, right: 1,
+      name: 'Kitekeeper', role: 'Storm caster', hp: 1900, speed: 18, left: 2, right: 1,
       blurb: 'What flies at the end of that line is not a toy.',
       skills: [TELEPORT,
         { id: 'spout', name: 'Waterspout', cast: 0.38, at: 0.15, cd: 0, text: 'A wandering column of black water that tears through everyone it touches.' },
@@ -56,7 +60,7 @@
       ],
     },
     fossil: {
-      name: 'Fossilist', role: 'Bone caster', hp: 1550, speed: 18, left: 2, right: 1,
+      name: 'Fossilist', role: 'Bone caster', hp: 1600, speed: 18, left: 2, right: 1,
       blurb: 'Everything buried here still answers to her.',
       skills: [TELEPORT,
         { id: 'tusk', name: 'Tusk lance', cast: 0.4, at: 0.15, cd: 0, text: 'A long bone spear. Straight, fast, and it pierces everyone in line.' },
@@ -66,7 +70,7 @@
     },
   };
   const CLASS_IDS = Object.keys(CLASSES);
-  const OWN = ['x', 'y', 'face', 'n', 'sk', 'lock', 'jump', 'press', 'dest', 'act', 'whirl', 'vault', 'atk', 'tp', 'spun', 'cd', 'stun', 'stunSafe', 'storm', 'wet', 'input'];
+  const OWN = ['x', 'y', 'face', 'n', 'sk', 'lock', 'jump', 'press', 'dest', 'act', 'whirl', 'vault', 'atk', 'tp', 'spun', 'cd', 'stun', 'stunSafe', 'rec', 'storm', 'wet', 'input'];
 
   const hyp = Math.hypot;
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -160,7 +164,7 @@
   function cleanInput(m) {
     const n = v => (typeof v === 'number' && Number.isFinite(v) ? clamp(v, -200, 200) : 0);
     const int = (v, lo, hi, def) => (Number.isInteger(v) && v >= lo && v <= hi ? v : def);
-    return { ax: n(m.ax), ay: n(m.ay), b: int(m.b, 0, 2, 0), n: int(m.n, 0, 1e9, 0), sk: int(m.sk, 0, 5, 0), tg: int(m.tg, -1, 7, -1) };
+    return { ax: n(m.ax), ay: n(m.ay), b: int(m.b, 0, 2, 0), n: int(m.n, 0, 1e9, 0), sk: int(m.sk, 0, 5, 0), tg: int(m.tg, -1, 1e7, -1) };
   }
 
   class Match {
@@ -177,7 +181,7 @@
           x: side * spawn + off * 0.7, y: -side * spawn + off * 0.7, face: r.team ? Math.PI * 0.75 : -Math.PI * 0.25,
           hp: c.hp, max: c.hp, cd: c.skills.map(() => 0), alive: true,
           input: idle(), n: 0, sk: 0, lock: -1, jump: false, press: null, dest: null, act: null, atk: 0, tp: 0, whirl: null, vault: null,
-          stun: 0, stunSafe: 0, storm: 0, stormHit: 0, wet: false, drown: 0,
+          stun: 0, stunSafe: 0, rec: 0, storm: 0, stormHit: 0, wet: false, drown: 0,
           kills: 0, dealt: 0, lastBy: -1, ai: {},
         };
         collide(u);
@@ -190,25 +194,29 @@
     setInput(u, i) {
       if (i.b === CAST) {
         const sk = i.sk < CLASSES[u.cls].skills.length ? i.sk : 0;
-        if (i.n !== u.n) { u.n = i.n; u.dest = null; u.lock = this.target(u, i.tg); u.jump = true; u.press = { sk, ax: i.ax, ay: i.ay }; }
+        if (i.n !== u.n) { u.n = i.n; u.dest = null; u.lock = CLASSES[u.cls].skills[sk].id === 'whirl' ? -1 : this.target(u, i.tg); u.jump = true; u.press = { sk, ax: i.ax, ay: i.ay }; }
         else if (sk !== u.sk) { if (sk === 0) u.jump = true; if (u.press) u.press.sk = sk; }
         u.sk = sk;
       } else if (i.b === RUN) { u.dest = { x: i.ax, y: i.ay }; u.press = null; }
       u.input = i;
     }
-    target(u, tg) { const t = this.units[tg]; return t && t.alive && t.team !== u.team && hyp(t.x - u.x, t.y - u.y) < LOCK_RANGE ? tg : -1; }
+    // What a target number means: 0 to 7 is a fighter, 8 and up a sea creature. Null once it is dead or gone.
+    mark(tg) { if (tg < 0) return null; if (tg < 8) { const t = this.units[tg]; return t && t.alive ? t : null; } return this.pets.find(q => q.id === tg - 8 && q.hp > 0) || null; }
+    target(u, tg) { const t = this.mark(tg); return t && t.team !== u.team && hyp(t.x - u.x, t.y - u.y) < LOCK_RANGE ? tg : -1; }
     holding(u) { return u.input.b === CAST && u.input.n === u.n; }
-    lockOf(u) { return this.holding(u) ? u.lock : -1; }
+    lockOf(u) { return this.holding(u) && CLASSES[u.cls].skills[u.sk].id !== 'whirl' ? u.lock : -1; }
 
     emit(...e) { this.events.push(e.map(v => (typeof v === 'number' ? r2(v) : v))); }
     foes(team) { return this.units.filter(u => u.alive && u.team !== team); }
     near(x, y, r, team) { return this.foes(team).filter(u => hyp(u.x - x, u.y - y) < r + UNIT_R); }
 
-    hurt(u, amt, by) {
+    // A sea creature takes damage.
+    wound(q, amt, by) { if (this.ghost || q.hp <= 0) return; q.hp -= amt; this.emit('phit', q.x, q.y, amt, by, q.k === 'levi' ? 1 : 0); }
+    hurt(u, amt, by, rec = 0) {
       if (this.ghost || !u.alive || this.over) return;
       const src = this.units[by];
       if (src) { src.dealt += Math.min(amt, u.hp); u.lastBy = by; }
-      u.hp -= amt;
+      u.hp -= amt; if (rec && !u.vault) u.rec = Math.max(u.rec, rec);
       this.emit('hit', u.x, u.y, amt, u.i, by);
       if (u.hp <= 0) {
         u.hp = 0; u.alive = false; u.whirl = u.act = u.press = u.dest = null; u.storm = 0;
@@ -227,12 +235,12 @@
       this.shots.push({ id: this.nextId++, k, x: u.x + Math.cos(ang) * 0.6, y: u.y + Math.sin(ang) * 0.6, a: ang, sp, r, dmg, life, by: u.i, team: u.team, hit: new Map(), ...extra });
     }
 
-    speedOf(u) { return CLASSES[u.cls].speed * (u.wet ? 0.8 : 1) * (u.stun > 0 ? 0.5 : 1); }
+    speedOf(u) { return CLASSES[u.cls].speed * (u.wet ? 0.8 : 1) * (u.stun > 0 ? 0.5 : u.rec > 0 ? 0.45 : 1); }
 
     // Where a skill lands: the locked target wherever it is now, else the point aimed at.
     aimOf(u, a) {
-      const t = this.units[a.tg];
-      if (t && t.alive && hyp(t.x - u.x, t.y - u.y) < LOCK_RANGE) return { x: t.x, y: t.y };
+      const t = this.mark(a.tg);
+      if (t && hyp(t.x - u.x, t.y - u.y) < LOCK_RANGE) return { x: t.x, y: t.y };
       a.tg = -1;
       return { x: a.ax, y: a.ay };
     }
@@ -243,7 +251,8 @@
       const s = CLASSES[u.cls].skills[p.sk];
       const act = { sk: p.sk, tg: u.lock, ax: p.ax, ay: p.ay, t: 0 };
       // A lock is good for one jump each time Teleport is chosen. After that it goes where the mouse is.
-      if (s.id === 'tele' && !u.jump) act.tg = this.target(u, u.input.tg);
+      if (s.id === 'tele') { if (!u.jump || u.lock < 0) act.tg = this.target(u, u.input.tg); if (u.rec > 0) act.t = -REC_TELE; u.tp = Math.min(0, u.tp) + s.cast - act.t; }
+      if (s.id === 'whirl') act.tg = -1;
       this.turn(u, this.aimOf(u, act));
       u.act = act; u.press = null;
       this.emit('cast', u.i, p.sk);
@@ -265,14 +274,14 @@
           break;
         }
         case 'whirl': {
-          const m = Math.min(act.tg >= 0 ? dist + 1.8 : Math.max(1.5, dist), 20), t = this.units[act.tg];
-          u.whirl = { x: u.x + Math.cos(ang) * m, y: u.y + Math.sin(ang) * m, hit: u.spun > 0 ? u.spun : 0, t: m / WHIRL + 0.1, age: 0, tg: act.tg, tx: t ? t.x : 0, ty: t ? t.y : 0 };
+          const m = Math.min(Math.max(1.2, dist), 20);
+          u.whirl = { x: u.x + Math.cos(ang) * m, y: u.y + Math.sin(ang) * m, hit: u.spun > 0 ? u.spun : 0, t: m / WHIRL + 0.1, age: 0, n: this.holding(u) ? u.n : -1 };
           break;
         }
         case 'slice':
           for (const f of this.near(u.x, u.y, 2.9, u.team)) {
             if (hyp(f.x - u.x, f.y - u.y) > 0.9 && Math.abs(angDiff(Math.atan2(f.y - u.y, f.x - u.x), ang)) > 0.95) continue;
-            if (this.shielded(u, f, 'levi')) this.emit('block', f.x, f.y); else this.hurt(f, 330, u.i);
+            if (this.shielded(u, f, 'levi')) this.emit('block', f.x, f.y); else this.hurt(f, 330, u.i, REC.slice);
           }
           this.cutThings(u, 2.9, 330);
           break;
@@ -284,7 +293,7 @@
           break;
         }
         case 'puddle': { const p = reach(16); collide(p); this.puddles.push({ id: this.nextId++, x: p.x, y: p.y, t: 0, by: u.i, team: u.team, hit: new Set() }); break; }
-        case 'spout': this.shot(u, 'spout', ang, 15, 1.05, 150, 1.6, { pierce: true, rehit: 0.4, base: ang, ph: this.rand() * 6.28 }); break;
+        case 'spout': this.shot(u, 'spout', ang, 15, 1.05, 172, 1.6, { pierce: true, rehit: 0.4, base: ang, ph: this.rand() * 6.28 }); break;
         case 'storm': u.storm = STORM_TIME; break;
         case 'levi': case 'angler': this.summon(u, s.id); break;
         case 'tusk': this.shot(u, 'tusk', ang, 38, 0.4, 150, 0.75, { pierce: true }); break;
@@ -320,7 +329,7 @@
     }
 
     cutThings(u, r, dmg) {
-      for (const q of this.pets) if (q.team !== u.team && hyp(q.x - u.x, q.y - u.y) < r + PETS[q.k].r) q.hp -= dmg;
+      for (const q of this.pets) if (q.team !== u.team && hyp(q.x - u.x, q.y - u.y) < r + PETS[q.k].r) this.wound(q, dmg, u.i);
       for (const l of this.lamps) if (l.team !== u.team && hyp(l.x - u.x, l.y - u.y) < r + 0.3) l.hp -= dmg;
     }
 
@@ -343,7 +352,7 @@
 
     stepUnit(u) {
       for (let n = 0; n < u.cd.length; n++) u.cd[n] = Math.max(0, u.cd[n] - DT);
-      u.atk = Math.max(0, u.atk - DT); u.tp = Math.max(0, u.tp - DT); u.spun = Math.max(0, (u.spun || 0) - DT);
+      u.atk = Math.max(0, u.atk - DT); u.tp = Math.max(-DT, u.tp - DT); u.rec = Math.max(0, u.rec - DT); u.spun = Math.max(0, (u.spun || 0) - DT);
       u.stun = Math.max(0, u.stun - DT); u.stunSafe = Math.max(0, u.stunSafe - DT);
       u.wet = !u.vault && hyp(u.x, u.y) > tideRadius(this.t);
       if (u.wet) {
@@ -353,7 +362,7 @@
 
       if (u.storm > 0) {
         u.storm = Math.max(0, u.storm - DT); u.stormHit -= DT;
-        if (u.stormHit <= 0) { u.stormHit = 0.5; for (const f of this.near(u.x, u.y, STORM_R, u.team)) if (!blocked(u.x, u.y, f.x, f.y)) this.hurt(f, 40, u.i); this.cutThings(u, STORM_R, 14); }
+        if (u.stormHit <= 0) { u.stormHit = 0.5; for (const f of this.near(u.x, u.y, STORM_R, u.team)) if (!blocked(u.x, u.y, f.x, f.y)) this.hurt(f, 48, u.i, REC.storm); this.cutThings(u, STORM_R, 14); }
       }
       if (u.vault) {
         const v = u.vault; v.t += DT;
@@ -366,30 +375,38 @@
         } else return;
       }
       const skills = CLASSES[u.cls].skills, held = this.holding(u);
+      if (u.lock >= 0 && this.target(u, u.lock) < 0) u.lock = -1; // dead, or two screens away
       const want = u.stun > 0 ? null : held ? { sk: u.sk, ax: u.input.ax, ay: u.input.ay } : u.press;
       if (u.whirl) {
-        const w = u.whirl, t = this.units[w.tg]; w.hit -= DT; w.t -= DT; w.age += DT;
-        // Another skill, or a click to run, breaks out of the spin at once.
-        if (w.age > 0.1 && (want ? skills[want.sk].id !== 'whirl' : u.input.b === RUN)) u.whirl = null;
+        const w = u.whirl; w.hit -= DT; w.t -= DT; w.age += DT;
+        const steer = held && w.n === u.n && skills[u.sk].id === 'whirl';
+        // Another skill, a click to run, or letting go after steering breaks out of the spin at once. A tap runs its course.
+        if (w.age > 0.1 && (want ? skills[want.sk].id !== 'whirl' : u.input.b === RUN || (w.n >= 0 && w.age > 0.25))) u.whirl = null;
         else {
-          if (t && t.alive) { w.x += t.x - w.tx; w.y += t.y - w.ty; w.tx = t.x; w.ty = t.y; } // a locked spin bends after its target
+          if (steer) { w.x = u.input.ax; w.y = u.input.ay; w.t = 0.1; }
+          const d = hyp(w.x - u.x, w.y - u.y), x0 = u.x, y0 = u.y, sp = steer ? Math.min(WHIRL, d * 8) : WHIRL, there = d < 0.05 || runTo(u, w, sp, DT);
+          if (d > 0.3) u.face = Math.atan2(w.y - y0, w.x - x0);
           if (w.hit <= 0) {
-            w.hit = 0.16;
-            for (const f of this.near(u.x, u.y, 1.9, u.team)) if (this.shielded(u, f, 'angler')) this.emit('block', f.x, f.y); else this.hurt(f, 80, u.i);
-            this.cutThings(u, 1.9, 90);
+            w.hit = 0.16; const pace = Math.min(1, hyp(u.x - x0, u.y - y0) / DT / 5); // a spin needs to travel to bite
+            for (const f of this.near(u.x, u.y, 1.9, u.team)) {
+              if (this.shielded(u, f, 'angler')) { this.emit('block', f.x, f.y); continue; }
+              const tip = hyp(f.x - u.x, f.y - u.y) > 0.8, k = (tip ? 1 : 0.4) * (0.35 + 0.65 * pace);
+              this.hurt(f, SPIN_DMG * k, u.i, k > 0.7 ? REC.whirl : REC.graze);
+            }
+            this.cutThings(u, 1.9, SPIN_DMG);
           }
-          if (runTo(u, w, WHIRL, DT) || w.t <= 0) { u.spun = w.hit; u.whirl = null; }
+          if (!steer && (there || w.t <= 0)) { u.spun = w.hit; u.whirl = null; }
           if (u.whirl) return;
         }
       }
       if (!u.act && want) {
         const s = skills[want.sk];
         if (u.cd[want.sk] > 0) u.press = null;
-        else if (s.id === 'tele' ? u.tp <= 0 : s.move || u.atk <= 0) this.start(u, want);
+        else if (s.id === 'tele' ? u.tp <= 1e-6 : u.rec <= 0 && (s.move || u.atk <= 0)) this.start(u, want);
       }
       if (u.act) {
         const a = u.act, s = skills[a.sk]; a.t += DT;
-        if (a.t >= s.at - 1e-6) { u.act = null; if (s.id === 'tele') u.tp = s.cast - s.at; else if (!s.move) u.atk = s.cast - s.at; this.fire(u, a); }
+        if (a.t >= s.at - 1e-6) { u.act = null; if (!s.move) u.atk = s.cast - s.at; this.fire(u, a); }
         return; // rooted only during the wind-up
       }
       if (u.dest && !(held && u.stun <= 0)) {
@@ -406,14 +423,14 @@
           for (const u of this.foes(s.team)) {
             const d = hyp(u.x - s.x, u.y - s.y);
             if (s.hit.has(u.i) || Math.abs(d - s.rr) > 0.9 || Math.abs(angDiff(Math.atan2(u.y - s.y, u.x - s.x), s.a)) > s.half || blocked(s.x, s.y, u.x, u.y)) continue;
-            s.hit.set(u.i, 1); this.hurt(u, s.dmg, s.by);
+            s.hit.set(u.i, 1); this.hurt(u, s.dmg, s.by, REC.wave);
           }
-          for (const q of this.pets) if (q.team !== s.team && !s.hit.has(q) && Math.abs(hyp(q.x - s.x, q.y - s.y) - s.rr) < 0.9 && Math.abs(angDiff(Math.atan2(q.y - s.y, q.x - s.x), s.a)) < s.half) { s.hit.set(q, 1); q.hp -= s.dmg; }
+          for (const q of this.pets) if (q.team !== s.team && !s.hit.has(q) && Math.abs(hyp(q.x - s.x, q.y - s.y) - s.rr) < 0.9 && Math.abs(angDiff(Math.atan2(q.y - s.y, q.x - s.x), s.a)) < s.half) { s.hit.set(q, 1); this.wound(q, s.dmg, s.by); }
           continue;
         }
         if (s.homing) {
-          let best = this.units[s.tg];
-          if (!best || !best.alive) {
+          let best = this.mark(s.tg);
+          if (!best) {
             best = null; s.tg = -1; let bd = 18;
             for (const f of this.foes(s.team)) { const d = hyp(f.x - s.x, f.y - s.y); if (d < bd) { bd = d; best = f; } }
           }
@@ -430,14 +447,14 @@
         // Sea creatures stop an ammonite dead. Everything else passes through them, wounding as it goes.
         for (const q of this.pets) if (q.team !== s.team && q.hp > 0 && hyp(q.x - s.x, q.y - s.y) < s.r + PETS[q.k].r) {
           const last = s.hit.get(q); if (last !== undefined && (!s.rehit || last - s.life < s.rehit)) continue;
-          s.hit.set(q, s.life); q.hp -= s.dmg; if (s.k === 'ammo') { s.life = 0; this.emit('block', s.x, s.y); return; }
+          s.hit.set(q, s.life); this.wound(q, s.dmg, s.by); if (s.k === 'ammo') { s.life = 0; this.emit('block', s.x, s.y); return; }
         }
         for (const u of this.foes(s.team)) {
           if (hyp(u.x - s.x, u.y - s.y) > s.r + UNIT_R) continue;
           const last = s.hit.get(u.i);
           if (last !== undefined && (!s.rehit || last - s.life < s.rehit)) continue;
           s.hit.set(u.i, s.life);
-          this.hurt(u, s.dmg, s.by);
+          this.hurt(u, s.dmg, s.by, REC[s.k]);
           if (!s.pierce) { s.life = 0; break; }
         }
         if (s.life <= 0) return;
@@ -456,7 +473,8 @@
         if (l.hp <= 0 || l.cd > 0) continue;
         let best = null, bd = 10;
         for (const f of this.foes(l.team)) { const d = hyp(f.x - l.x, f.y - l.y); if (d < bd && !blocked(l.x, l.y, f.x, f.y)) { bd = d; best = f; } }
-        if (best) { l.cd = 0.75; this.emit('zap', l.x, l.y, best.x, best.y, l.team); this.hurt(best, 46, l.by); } else l.cd = 0.1;
+        if (!best) for (const q of this.pets) { const d = hyp(q.x - l.x, q.y - l.y); if (q.team !== l.team && q.hp > 0 && d < bd) { bd = d; best = q; } } // nobody near: shock a sea creature
+        if (best) { l.cd = 0.75; this.emit('zap', l.x, l.y, best.x, best.y, l.team); if (best.k) this.wound(best, 41, l.by); else this.hurt(best, 41, l.by, REC.zap); } else l.cd = 0.1;
       }
       this.lamps = this.lamps.filter(l => { if (l.hp <= 0) this.emit('puff', l.x, l.y); return l.hp > 0; });
       for (const p of this.puddles) {
@@ -481,7 +499,7 @@
     // One fighter as sent to clients.
     row(u) {
       return [r2(u.x), r2(u.y), Math.ceil(u.hp), r2(u.face),
-        (u.alive && F.ALIVE) | (u.whirl && F.SPIN) | (u.vault && F.VAULT) | (u.storm > 0 && F.STORM) | (u.stun > 0 && F.STUN) | (u.wet && F.WET) | ((u.act || u.press) && F.BUSY),
+        (u.alive && F.ALIVE) | (u.whirl && F.SPIN) | (u.vault && F.VAULT) | (u.storm > 0 && F.STORM) | (u.stun > 0 && F.STUN) | (u.rec > 0 && F.REC) | (u.wet && F.WET) | ((u.act || u.press) && F.BUSY),
         Math.ceil(u.storm), u.cd.map(c => Math.round(c * 10) / 10), u.vault ? r2(u.vault.t / u.vault.d) : 0, this.lockOf(u)];
     }
     // Everything a player's own browser needs to carry on simulating their fighter ahead of the server.
@@ -489,11 +507,12 @@
     // The browser's side of that: a match in which only one fighter moves and nobody can be hurt.
     adopt(s, me) {
       this.t = s.k; s.u.forEach((r, i) => { const u = this.units[i]; u.x = r[0]; u.y = r[1]; u.alive = !!(r[4] & F.ALIVE); });
+      this.pets = s.m.map(q => ({ id: q[0], k: q[1] ? 'levi' : 'angler', x: q[2], y: q[3], team: q[4], hp: q[5], by: q[6], slot: 0, stomp: 1 }));
       Object.assign(this.units[me], structuredClone(s.me));
     }
     foresee(me, input) {
       const u = this.units[me]; this.t += DT; this.setInput(u, input); if (this.t >= 0) this.stepUnit(u);
-      const ev = this.events; this.events = []; this.shots = []; this.lamps = []; this.puddles = []; this.pets = []; return ev;
+      const ev = this.events; this.events = []; this.shots = []; this.lamps = []; this.puddles = []; return ev;
     }
 
     // Compact state for clients. Hands over (and clears) the events since the last call.
@@ -514,12 +533,17 @@
   // ---- Bots: they play by the same rules, pressing, holding a lock, letting go, teleporting ----
   const RANGE = { mill: 4, lamp: 9, kite: 4, fossil: 12 };
 
+  const S0 = (u, i) => CLASSES[u.cls].skills[i.sk].id;
   function think(m, u) {
     const ai = u.ai, foes = m.foes(u.team);
     ai.t = (ai.t || 0) - DT;
     if (!foes.length) { m.setInput(u, idle()); return; }
     const f = m.units[ai.tg];
-    if (ai.t > 0 && (!f || f.alive)) { ai.press -= DT; m.setInput(u, ai.i.b === CAST && ai.press <= 0 ? idle() : { ...ai.i }); return; }
+    if (ai.t > 0 && (!f || f.alive)) {
+      ai.press -= DT;
+      // Spinning: steer small circles around the target, correcting a few times a second as a person would.
+      if (f && ai.i.b === CAST && S0(u, ai.i) === 'whirl' && (ai.fix = (ai.fix || 0) - DT) <= 0) { ai.fix = 0.13; const a = Math.atan2(u.y - f.y, u.x - f.x) + 0.75, q = 1.4 + m.rand() * 0.3; ai.i.ax = f.x + Math.cos(a) * q; ai.i.ay = f.y + Math.sin(a) * q; }
+      m.setInput(u, ai.i.b === CAST && ai.press <= 0 ? idle() : { ...ai.i }); return; }
 
     // The last plan is finished: let go and choose the next one.
     let t = foes[0], bs = 1e9;
@@ -586,5 +610,5 @@
     return out;
   }
 
-  return { DT, ARENA, UNIT_R, PUDDLE_R, PETS, STORM_R, STORM_TIME, LEASH, SPAWN, SIGHT, TELE_RANGE, TIDE, RUN, CAST, F, CLASSES, CLASS_IDS, SOLIDS, gap, hidden, blocked, collide, seeded, Match, runTo, tideRadius, cleanInput, fillRoster, idle };
+  return { DT, ARENA, UNIT_R, PUDDLE_R, PETS, STORM_R, STORM_TIME, LEASH, REC, LOCK_RANGE, SPAWN, SIGHT, TELE_RANGE, TIDE, RUN, CAST, F, CLASSES, CLASS_IDS, SOLIDS, gap, hidden, blocked, collide, seeded, Match, runTo, tideRadius, cleanInput, fillRoster, idle };
 });
