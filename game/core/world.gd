@@ -149,7 +149,8 @@ func _decor() -> void:
 			add_child(n); scatter.append([n, key[1]])
 
 # ---- Quality ----
-func apply_brightness() -> void: env.adjustment_brightness = Prefs.d.bright
+const DUSK := 0.85 # how dark the island is with the slider at 100%
+func apply_brightness() -> void: env.adjustment_brightness = Prefs.d.bright * DUSK
 func apply_quality(q: Dictionary) -> void:
 	apply_brightness()
 	var v := get_viewport()
@@ -185,7 +186,7 @@ func stage(cls: String) -> void:
 	for q in Sim.SOLIDS:
 		if q.kind == "chapel": o = q; break
 	var d := at3(o, -hw(o) - 5.0, 0, 0.4)
-	stage_f = Fighter.new(); add_child(stage_f); stage_f.setup(cls, false, false, self); stage_f.ring.visible = false
+	stage_f = Fighter.new(); add_child(stage_f); stage_f.setup(cls, false, false, self); stage_f.param("team", Color(stage_f.team_col, 0.0))
 	stage_f.position = d; stage_f.rotation.y = 0; stage_t = 0
 	hero_light.position = d + Vector3(1.6, 3.2, 2.2)
 	focus3 = d

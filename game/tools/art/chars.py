@@ -163,7 +163,9 @@ def rag(k, row, mat, w, tint, n=14): # a strip of cloth along a chain of joints
     k.grid(mat, f, 8, n * 2, W=W, thick=.004, cut=ragged(.2, 3, 5), tint=tint)
 def common(m, st, rest, g, tele=None): # teleport, being hit, stunned, dying
     r = dict(st, **rest); H = lambda a, b, **q: dict(hR=a, hL=b, **q)
-    m.anim('tele', [(0, dict(r)), (.09, dict(hip=(0, .02, -.34), lean=.6, nod=.25, ease='out')), (.2, dict(hip=(0, -.05, .03), lean=-.12, nod=-.15, ease='out')), (.36, dict(r, lean=.1, nod=0.))])
+    swim = dict(H((-.10, -.10, .60), (.13, -.08, .58), gR=(0, -.1, 1), aL=(0, 0, 1), aR=(0, 0, 1)), cL=.15, hip=(0, 0, -.02), lean=-.10, nod=-.45, twist=0.)
+    m.anim('tele', [(0, dict(dict(r, **swim), fR=(.05, -.12, .06, 0, 1.0), fL=(-.05, .20, .10, 0, 1.0))), (.06, dict(fR=(.05, .20, .10, 0, 1.0), fL=(-.05, -.12, .06, 0, 1.0), twist=.18, ease='l')), (.12, dict(fR=(.05, -.10, .06, 0, 1.0), fL=(-.05, .18, .08, 0, 1.0), twist=-.12, ease='l')),
+        (.23, dict(r, hR=(-.50, -.16, .02), hL=(.52, -.16, -.02), hip=(0, .02, -.26), lean=.42, nod=-.05, twist=0., aL=(.6, 0, -.4), aR=(0, 0, 0), cL=.1, ease='out')), (.48, dict(r, lean=.05, nod=0., twist=0., aL=r.get('aL', (0, 0, 0)), aR=(0, 0, 0)))])
     m.anim('hit', [(0, dict(r)), (.06, dict(lean=-.3, twist=.35, nod=-.35, hip=(0, .08, -.16), ease='out')), (.3, dict(r, lean=.05, twist=0., nod=0.))])
     m.anim('stun', [(0, dict(r, lean=.42, nod=.35, side=.1, hip=(0, 0, -.2))), (.4, dict(side=-.12, nod=.45, twist=.12)), (.8, dict(side=.1, nod=.35, twist=0.))])
     low = m.s.P0 if hasattr(m.s, 'P0_') else None; Z = -m.P0['Pelvis'][2]

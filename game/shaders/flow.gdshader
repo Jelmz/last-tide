@@ -4,6 +4,7 @@ render_mode unshaded, cull_back, shadows_disabled;
 uniform vec3 col : source_color = vec3(.2, .5, 1.0);
 uniform float speed = 3.0;
 uniform float wind = 2.0;
+uniform float foe = 0.0;
 uniform float torn = 0.0; // how much of the tail is ripped to shreds
 instance uniform float seed = 0.0;
 void vertex() { VERTEX += NORMAL * .035 * sin(UV.y * 17.0 - TIME * 22.0 + UV.x * 12.566 + seed); }
@@ -15,5 +16,6 @@ void fragment() {
 	vec3 c = mix(body, body * .55, step(.60, f)); c = mix(c, pale, step(f, .34) * i); c = mix(c, vec3(1.0), step(f, .10));
 	float edge = 1.0 - abs(dot(normalize(NORMAL), normalize(VIEW)));
 	c = mix(c, vec3(1.0), max(step(.80, edge), step(.90, v + .05 * sin(a * 4.0 + TIME * 14.0)) * step(.01, torn)));
+	if (foe > .5 && edge > .72) c = vec3(1.0, .03, .10);
 	ALBEDO = c;
 }

@@ -14,7 +14,7 @@ void fragment() {
 		float spoke = step(abs(s), .16 * (1.0 - smoothstep(R, R + len, r))) * step(R, r) * step(r, R + len) * step(k, .8);
 		a = max(ring, spoke); o = mix(c, pale * 1.2, max(step(abs(r - R), w * .45), spoke)); if (k < .16) { float fl = step(r, .5 * (1.0 - k * 5.0)); a = max(a, fl); o = mix(o, pale * 1.25, fl); }
 	} else {
-		float y = abs(UV.y - .5) * 2.0, x = UV.x; float w = (1.0 - k) * (kind > 1.5 ? pow(sin(x * 3.14159), .8) : .55 + .45 * sin(x * 3.14159)); a = step(y, w) * step(k * 1.15 - .15, x); o = mix(c * 1.15, pale * 1.35, step(y, w * .52));
+		float y = abs(UV.y - .5) * 2.0, x = UV.x; float w = (1.0 - k) * (kind > 1.5 ? pow(sin(x * 3.14159), .8) : .55 + .45 * sin(x * 3.14159)); w *= clamp((x - k * 1.15 + .15) * (kind > 1.5 ? 2.0 : 7.0), 0.0, 1.0); a = step(y, w) * step(.0001, w); // it draws in to a point, never to a flat end o = mix(c * 1.15, pale * 1.35, step(y, w * .52));
 	}
 	if (a < .5) discard; ALBEDO = o; ALPHA = 1.0;
 }

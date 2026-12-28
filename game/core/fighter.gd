@@ -11,7 +11,6 @@ var body: Node3D
 var mesh: MeshInstance3D
 var skel: Skeleton3D
 var anim: AnimationPlayer
-var ring: MeshInstance3D
 var team_col := Color(0.1, 0.35, 1.0)
 var foe := false
 var mine := false
@@ -33,9 +32,11 @@ var trail_t := 0.0
 var trail_on := 0.0
 var tip_bone := -1
 var cloth: SpringBoneSimulator3D
-var husk: Node3D # a second body, kept ready: what a teleport leaves burning behind it
-var husk_skel: Skeleton3D
-var husk_mesh: MeshInstance3D
+const DASH := 0.15 # a teleport is over at once; the body swims after it for this long
+var dash_t := INF
+var dash_from := Vector3.ZERO
+var dash_yaw := 0.0
+var pitch := 0.0 # how far it lies forward in the water
 var staggered := false
 var jumping := false
 const WAKE := 0.2 # seconds the blade leaves its crescent behind it
@@ -52,9 +53,7 @@ func setup(c: String, is_foe: bool, is_me: bool, w) -> void:
 		if anim.has_animation(n): anim.get_animation(n).loop_mode = Animation.LOOP_LINEAR
 	anim.play("idle"); anim.seek(randf() * 2.0)
 	tip_bone = skel.find_bone("weapon")
-	_cloth(); _husk()
-	ring = MeshInstance3D.new(); var q := PlaneMesh.new(); q.size = Vector2(2.7, 2.7); ring.mesh = q
-	var m := ShaderMaterial.new(); m.shader = load("res://shaders/ring.gdshader"); m.set_shader_parameter("col", team_col); m.set_shader_parameter("me", 1.0 if mine else 0.0); ring.material_override = m; ring.position.y = 0.07; ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(ring)
+	_cloth()
 	if cls == "mill":
 		trail = MeshInstance3D.new(); trail_mesh = ImmediateMesh.new(); trail.mesh = trail_mesh; trail.top_level = true; trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var t := ShaderMaterial.new(); t.shader = load("res://shaders/trail.gdshader"); t.set_shader_parameter("col", team_col); trail.material_override = t; add_child(trail)
@@ -85,16 +84,6 @@ func _cloth() -> void:
 			var d := skel.get_bone_rest(kid).origin
 			c.position_offset = d * 0.5; c.rotation_offset = Quaternion(Vector3.UP, d.normalized())
 
-func _husk() -> void:
-	husk = load("res://art/models/%s.glb" % cls).instantiate(); husk.top_level = true; husk.visible = false
-	for a in husk.find_children("*", "AnimationPlayer", true, false): a.free()
-	add_child(husk); husk_mesh = husk.find_children("*", "MeshInstance3D", true, false)[0]; husk_skel = husk.find_children("*", "Skeleton3D", true, false)[0]
-	for i in husk_mesh.mesh.get_surface_count(): husk_mesh.set_surface_override_material(i, mesh.get_surface_override_material(i))
-	husk_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; husk_mesh.layers = 2; husk_mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; husk_mesh.set_instance_shader_parameter("team", team_col)
-func leave_husk(at: Vector3) -> void:
-	for i in skel.get_bone_count(): husk_skel.set_bone_pose(i, skel.get_bone_pose(i))
-	husk.global_transform = Transform3D(Basis(Vector3.UP, rotation.y).scaled(Vector3.ONE * SCALE), at); husk.visible = true; husk_mesh.set_instance_shader_parameter("hurt", hurt)
-	world.fx._until(husk, 0.3, func(k): husk_mesh.set_instance_shader_parameter("gone", 0.12 + k))
 func param(k: String, v) -> void: mesh.set_instance_shader_parameter(k, v)
 func act(n: String, secs := 0.0, blend := 0.06) -> void:
 	if not anim.has_animation(n): return
@@ -108,16 +97,34 @@ func cast(id: String) -> void:
 		"slice": act("slice", 1.0, 0.05); trail_on = 0.8
 		"puddle", "levi", "geyser", "storm", "wave", "ammo": act("cast2" if anim.has_animation("cast2") else "cast", t); charge = 1.0
 		_: act("cast", t); charge = 1.0
-func jumped(a: Vector3, _b: Vector3) -> void:
-	trail_pts.clear()
-	if a.distance_squared_to(world.focus3) < 2500: leave_husk(a)
-	gone = 0.85; act("tele", Sim.CLASSES[cls].cast * 0.95, 0.0); charge = 1.4; last = Vector3.INF; jumping = true
+func jumped(a: Vector3, b: Vector3) -> void:
+	trail_pts.clear(); act("tele", Sim.CLASSES[cls].cast * 0.95, 0.0); charge = 1.4; last = Vector3.INF; jumping = true
+	if a.distance_to(b) > 1.0 and not spinning: dash_t = 0.0; dash_from = a; dash_yaw = atan2(b.x - a.x, b.z - a.z)
+# Dive in, swim to where you already are, and rise out of it into your stance.
+func _swim(dt: float) -> void:
+	if spinning or not alive: dash_t = INF
+	if dash_t == INF:
+		if pitch > 0 or body.position != Vector3.ZERO: pitch = 0.0; body.position = Vector3.ZERO
+		return
+	var was := dash_t; dash_t += dt
+	var k := clampf(dash_t / DASH, 0, 1); pitch = 1.38 * (1.0 - smoothstep(DASH * 0.9, DASH + 0.15, dash_t))
+	if k < 1: rotation.y = dash_yaw
+	# it turns about its middle, a metre up, and dips a little on the way
+	var lie := sin(pitch); var off := (dash_from - position) * (1.0 - k); off.y = 0.75 * lie - 0.25 * sin(k * PI)
+	body.position = Basis(Vector3.UP, -rotation.y) * off + Vector3(0, 0, -1.15 * lie)
+	if cloth:
+		cloth.active = k >= 1 # springs cannot follow anything this fast: let it lie along the body
+		if was < DASH and k >= 1: cloth.reset()
+	if was < DASH and k >= 1: world.fx.surface(position, team_col)
+	if dash_t > DASH + 0.16: dash_t = INF
 func hit(amt: float) -> void:
 	flash = clampf(amt / 300.0, 0.25, 1.0)
 	lean = Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized() * clampf(amt / 700.0, 0.04, 0.22)
 	if acting <= 0.05 and not spinning and amt > 40: act("hit", 0.3, 0.03)
 func die(_by: int) -> void:
-	alive = false; spinning = false; body.rotation.y = 0; act("die", 1.1, 0.05); ring.visible = false; hurt = 1.0; trail_on = 0
+	alive = false; spinning = false; _swim(0.0); body.rotation = Vector3.ZERO; if cloth: cloth.active = true
+	param("team", Color(team_col, 0.0)) # the dead belong to nobody
+	act("die", 1.1, 0.05); hurt = 1.0; trail_on = 0
 	# they do not leave in one piece
 	var limb: Array = [["Head"], ["L_UpperArm"], ["R_Forearm"], ["L_Calf"], ["Head", "L_UpperArm"]][randi() % 5]
 	for l in limb:
@@ -165,7 +172,7 @@ func pose(dt: float, sp: float, u: Dictionary) -> void:
 		anim.speed_scale = clampf(sp / 8.5, 0.8, 1.75) if n == "run" else 1.0
 	else: anim.speed_scale = 1.0
 	lean = lean.lerp(Vector3.ZERO, min(1.0, dt * 9))
-	body.rotation = Vector3(lean.x, 0, lean.z)
+	_swim(dt); body.rotation = Vector3(lean.x + pitch, 0, lean.z)
 	fade(dt); _trail(dt)
 func fade(dt: float) -> void:
 	gone = max(0.0, gone - dt * 4.6); flash = max(0.0, flash - dt * 5.5); charge = max(0.0, charge - dt * 3.2)

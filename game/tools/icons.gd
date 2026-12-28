@@ -1,7 +1,7 @@
 extends SceneTree
 # Photographs the game's own models for the skill bar, the app icon and the class cards. godto --path . -s tools/icons.gd --resolution 320x320 -- OUT_DIR [names]
 const Mats = preload("res://core/mats.gd")
-const ALL := [["tele", "lamp", "tele@0.16", 2.2, 1.0], ["whirl", "mill", "whirl@0.1", 2.4, 1.0], ["vault", "mill", "vault@0.25", 2.2, 1.25], ["slice", "mill", "slice@0.28", 2.2, 1.3], ["lamp", "trap", "idle@0", 1.9, 0.7], ["puddle", "", "pool", 3.0, 0.0], ["spout", "", "spout", 6.0, 2.2], ["storm", "sea", "cast2@0.2", 4.6, 1.0], ["levi", "levi", "bite@0.06", 3.4, 3.3], ["geyser", "", "geyser", 7.0, 3.0], ["bomb", "", "bomb", 1.8, 0.0], ["tusk", "", "tusk", 2.7, 0.0], ["wave", "", "wave", 3.3, 0.45], ["ammo", "", "ammo", 2.0, 0.0], ["app", "levi", "bite@0.06", 3.2, 3.3], ["card_mill", "mill", "idle@0.5", 0.62, 1.86], ["card_lamp", "lamp", "idle@0.5", 0.72, 1.86], ["card_sea", "sea", "idle@0.5", 0.66, 1.80], ["card_fossil", "fossil", "idle@0.5", 0.74, 1.88]]
+const ALL := [["tele", "sea", "tele@0.02", 2.9, 1.15], ["whirl", "mill", "whirl@0.1", 2.4, 1.0], ["vault", "mill", "vault@0.25", 2.2, 1.25], ["slice", "mill", "slice@0.28", 2.2, 1.3], ["lamp", "trap", "idle@0", 1.9, 0.7], ["puddle", "", "pool", 3.0, 0.0], ["spout", "", "spout", 6.0, 2.2], ["storm", "sea", "cast2@0.2", 4.6, 1.0], ["levi", "levi", "bite@0.06", 3.4, 3.3], ["geyser", "", "geyser", 7.0, 3.0], ["bomb", "", "bomb", 1.8, 0.0], ["tusk", "", "tusk", 2.7, 0.0], ["wave", "", "wave", 3.3, 0.45], ["ammo", "", "ammo", 2.0, 0.0], ["app", "levi", "bite@0.06", 3.2, 3.3], ["card_mill", "mill", "idle@0.5", 0.62, 1.86], ["card_lamp", "lamp", "idle@0.5", 0.72, 1.86], ["card_sea", "sea", "idle@0.5", 0.66, 1.80], ["card_fossil", "fossil", "idle@0.5", 0.74, 1.88]]
 static var L := ALL
 var i := -1
 var w := 0
@@ -32,9 +32,9 @@ func _process(_d: float) -> bool:
 		var f: Node3D = load("res://art/models/%s.glb" % q[1]).instantiate(); n.add_child(f)
 		for m in f.find_children("*", "MeshInstance3D", true, false):
 			for s in m.mesh.get_surface_count(): m.set_surface_override_material(s, Mats.wear(m.mesh.surface_get_material(s).resource_name, q[1]))
-			m.set_instance_shader_parameter("team", Color("3f8cff"))
-			if q[0] == "tele": m.set_instance_shader_parameter("gone", 0.42)
-		var p: AnimationPlayer = f.find_children("*", "AnimationPlayer", true, false)[0]; p.play(q[2].get_slice("@", 0)); p.seek(float(q[2].get_slice("@", 1)), true); p.pause(); f.rotation.y = 0.5 if q[1] == "mill" or not q[0].begins_with("card") else -0.12
+			m.set_instance_shader_parameter("team", Color("3f8cff", 0.0))
+		if q[0] == "tele": f.rotation_degrees = Vector3(0, 0, -62); f.position = Vector3(-0.95, 0.7, 0)
+		var p: AnimationPlayer = f.find_children("*", "AnimationPlayer", true, false)[0]; p.play(q[2].get_slice("@", 0)); p.seek(float(q[2].get_slice("@", 1)), true); p.pause(); f.rotation.y = 0.0 if q[0] == "tele" else 0.5 if q[1] == "mill" or not q[0].begins_with("card") else -0.12
 	var fx = load("res://core/fx.gd").new()
 	if q[2] == "pool": var pm := PlaneMesh.new(); pm.size = Vector2(3, 3); mi(pm, fx._mat("pool", 0)).set_instance_shader_parameter("life", 1.0)
 	elif q[2] == "spout" or q[0] == "storm":

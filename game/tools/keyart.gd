@@ -13,7 +13,7 @@ func _process(_d) -> bool:
 		var P = load("res://ui/prefs.gd"); P.d.gfx = P.PRESETS.Ultra.duplicate(); m.apply_settings(); m.to_menu(); m.menu.visible = false; m.set_process(false)
 		var w = m.world; var o: Vector3 = w.stage_f.position; w.stage_f.visible = false
 		for c in CAST:
-			var f = load("res://core/fighter.gd").new(); w.add_child(f); f.setup(c[0], false, false, w); f.ring.visible = false; f.position = o + Vector3(c[1], 0, c[2]); f.rotation.y = c[3]; f.set_meta("p", c[4]); F.append(f)
+			var f = load("res://core/fighter.gd").new(); w.add_child(f); f.setup(c[0], false, false, w); f.position = o + Vector3(c[1], 0, c[2]); f.rotation.y = c[3]; f.set_meta("p", c[4]); F.append(f)
 		var l: Node3D = load("res://art/models/levi.glb").instantiate(); w.add_child(l); l.position = o + Vector3(18.5, 0.0, -42); l.scale = Vector3.ONE * 3.5; l.rotation.y = -0.7
 		for q in l.find_children("*", "MeshInstance3D", true, false):
 			for s in q.mesh.get_surface_count(): q.set_surface_override_material(s, load("res://core/mats.gd").wear(q.mesh.surface_get_material(s).resource_name))

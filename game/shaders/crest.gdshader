@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled;
 // One long breaking wave. The mesh is a flat grid: UV.x runs along the crest, UV.y from its back foot over the top to the falling lip.
 uniform vec3 col : source_color = vec3(.2, .5, 1.0);
+uniform float foe = 0.0;
 uniform float spread = .55; // half its angle, as in the rules
 instance uniform float rr = 1.0; // how far it has rolled
 instance uniform float seed = 0.0;
@@ -20,5 +21,6 @@ void fragment() {
 	float s = fract(along * .9 + .35 * sin(v * 7.0 + along) + seed), t = fract(v * 3.2 - TIME * 1.3 + .12 * sin(along * 2.6));
 	vec3 c = mix(body * .58, body, step(.30, v + rag)); c = mix(c, pale, step(s, .16) * step(.25, v)); c = mix(c, vec3(1.0), step(t, .07) * step(v, .55));
 	c = mix(c, vec3(1.0), max(step(.70 + rag, v), step(v, .15 + rag)));
+	if (foe > .5 && min(.95 + rag - v, v - .08 - rag) / max(fwidth(v), 1e-4) < 2.4) c = vec3(1.0, .03, .10);
 	ALBEDO = FRONT_FACING ? c : mix(c, body * .5, .45);
 }

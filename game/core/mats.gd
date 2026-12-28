@@ -37,7 +37,7 @@ static var inked := [] # [material, outline]
 static var ink_on := true
 static func ink(on: bool) -> void:
 	ink_on = on
-	for q in inked: q[0].next_pass = q[1] if on else null
+	for q in inked: q[0].next_pass = q[1] if on else q[1].next_pass
 static func toon(q: Dictionary, defs: Array, crew := false, width := 0.0) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); m.shader = _shader("toon", defs)
 	m.set_shader_parameter("lite", Color(q.c[0])); m.set_shader_parameter("dark", Color(q.c[1]))
@@ -51,12 +51,18 @@ static func toon(q: Dictionary, defs: Array, crew := false, width := 0.0) -> Sha
 		var i := ShaderMaterial.new(); i.shader = _shader("ink", ["SEE"] if "SEE" in defs else []); i.set_shader_parameter("px", px); i.set_shader_parameter("crew", 1.0 if crew else 0.0)
 		i.set_shader_parameter("col", Color(q.c[1]).darkened(0.62).lerp(Color("120c1e"), 0.55)); inked.append([m, i]); m.next_pass = i if ink_on else null
 	return m
+static var _halo: ShaderMaterial
+static func halo() -> ShaderMaterial: # the line in your crew's colour, outside the ink
+	if _halo == null: _halo = ShaderMaterial.new(); _halo.shader = load("res://shaders/halo.gdshader")
+	return _halo
 static var worn := {}
 static func wear(name: String, cls := "") -> Material:
 	var key := name + (cls if name in ["skin", "face"] else "")
 	if worn.has(key): return worn[key]
 	var m := toon(WEAR.get("skin_" + cls if name in ["skin", "face"] else name, WEAR.leather), ["CREW"], true, 1.9)
 	if name == "face": m.set_shader_parameter("face", 1.0); m.set_shader_parameter("paint", load("res://art/faces/%s.png" % cls))
+	inked[-1][1].next_pass = halo()
+	if not ink_on: m.next_pass = halo()
 	m.resource_name = name; worn[key] = m
 	return m
 static var cache := {}
