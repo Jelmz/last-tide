@@ -23,6 +23,8 @@ var me := -1
 var latest := {}
 var snaps := []
 var local = null
+var room := false # the practice room: you, a dummy that cannot be killed, and no tide
+var tide_from := 0.0
 var ws: WebSocketPeer = null
 var ws_hello := {}
 var ws_open := false
@@ -41,6 +43,7 @@ var clock = null
 var delay := 0.09
 var glide := Vector2.ZERO # how far the camera still trails behind you after a teleport
 var glide_v := Vector2.ZERO
+var shown = null # the moment others are drawn at. It runs with the frames and is only ever nudged, so they never lurch.
 var trust := 0.0 # until when to believe our own teleport while the server still says we are where we were
 var waiting := [] # what happened to others, shown when their picture gets there: [moment, event, state]
 var wins := [0, 0]
@@ -63,7 +66,7 @@ var down := {} # bindings held right now
 
 func _ready() -> void:
 	print("Last Tide, build ", Engine.get_meta("build", "from source"))
-	Prefs.load_all(); Sim.load_data()
+	Prefs.load_all(); Sim.load_data(); tide_from = Sim.TIDE.start
 	get_tree().auto_accept_quit = true
 	Prefs.apply_window(get_window())
 	var cover: CanvasLayer = null
@@ -77,12 +80,12 @@ func _ready() -> void:
 	hud = Hud.new(); hud.main = self; ui.add_child(hud)
 	menu = Menu.new(); menu.main = self; ui.add_child(menu)
 	apply_settings()
-	to_menu()
+	to_menu(); world.fx.warm()
 	var how: Dictionary = Engine.get_meta("join", {})
 	Engine.set_meta("join", {})
 	if how.has("mode"): connect_to(how)
 	for a in OS.get_cmdline_user_args():
-		if a == "--practice": start_local.call_deferred()
+		if a == "--practice": start_room.call_deferred()
 	if cover:
 		set_process(true); set_process_unhandled_input(true)
 		for i in 8: await get_tree().process_frame # the first frames prepare the materials
@@ -118,12 +121,22 @@ func quit() -> void:
 	Prefs.save(); get_tree().quit()
 
 # ---- Matches ----
-func begin(r: Array, you: int) -> void:
-	roster = r; me = you; snaps = []; latest = {}; log = []; pred = null; clock = null; glide = Vector2.ZERO; glide_v = Vector2.ZERO; trust = 0; waiting = []
+func begin(r: Array, you: int, practice := false) -> void:
+	room = practice; Sim.TIDE.start = INF if room else tide_from
+	roster = r; me = you; snaps = []; latest = {}; log = []; pred = null; clock = null; shown = null; glide = Vector2.ZERO; glide_v = Vector2.ZERO; trust = 0; waiting = []
 	press = 0; seq = 0; hold = null; running = false; watch = 0; finished = false; took = ""; net_acc = 0
 	for q in roster: q.team = int(q.team)
 	ghost = Sim.new(roster); ghost.ghost = true
 	world.reset(roster, me, side); hud.reset(); show_screen("play")
+func start_room() -> void:
+	if ws: ws.close(); ws = null
+	wins = [0, 0]; round_no = 1
+	var m := Sim.new([{"name": Prefs.player_name(), "cls": Prefs.d.cls, "team": 0}, {"name": "Target dummy", "cls": "mill", "team": 1}])
+	m.t = 0.0; m.units[1].max = 1e6; m.units[1].hp = 1e6
+	for q in [[0, -4.5, 4.5], [1, 2.5, -2.5]]: m.units[q[0]].x = q[1]; m.units[q[0]].y = q[2]
+	local = {"m": m, "acc": 0.0, "ack": 0, "done": false, "rest": 0.0}
+	var r: Array = m.roster(); r[1].dummy = true; begin(r, 0, true)
+# A whole match against bots with no server. Players practise in the room above; tools/soak plays these to test every class.
 func start_local() -> void:
 	if ws: ws.close(); ws = null
 	wins = [0, 0]; round_no = 0; _local_round(Sim.fill_roster([{"name": Prefs.player_name(), "cls": Prefs.d.cls, "team": 0}]))
@@ -131,7 +144,7 @@ func _local_round(r: Array) -> void:
 	round_no += 1; local = {"m": Sim.new(r), "acc": 0.0, "ack": 0, "done": false, "rest": 0.0}
 	begin(local.m.roster(), 0)
 func step_local(dt: float) -> void:
-	if paused: return
+	if paused: clock = null; return
 	local.acc = min(local.acc + dt, 0.2)
 	while local != null and local.acc >= Sim.DT:
 		local.acc -= Sim.DT
@@ -139,6 +152,8 @@ func step_local(dt: float) -> void:
 		var i := send_input()
 		m.set_input(m.units[me], i.duplicate())
 		m.step()
+		if room:
+			for u in m.units: u.hp = u.max
 		var s := m.snapshot()
 		if m.units[me].alive: s.me = m.own(m.units[me]).duplicate(true)
 		take(s, i.s)
@@ -178,7 +193,7 @@ func take(s: Dictionary, ack: int) -> void:
 	ghost.adopt(s, me)
 	for i in log: ghost.foresee(me, i)
 	var u := ghost.units[me]
-	if old == null: pred = {"x": u.x, "y": u.y, "px": u.x, "py": u.y, "ex": 0.0, "ey": 0.0}
+	if old == null: pred = {"x": u.x, "y": u.y, "px": u.x, "py": u.y, "ex": 0.0, "ey": 0.0, "vt": _vt(u), "pvt": _vt(u), "face": u.face, "pface": u.face}
 	else:
 		var dx: float = u.x - pred.x
 		var dy: float = u.y - pred.y
@@ -186,6 +201,7 @@ func take(s: Dictionary, ack: int) -> void:
 		# Hit in the middle of a teleport? The server holds you a moment longer than we guessed, then lets you go. Stay where
 		# you landed until it has caught up, instead of being thrown back and jumping again.
 		if Vector2(dx, dy).length() > 2.5: trust = now() + 0.4 if Vector2(pred.ex, pred.ey).length() > 2.5 else 0.0
+static func _vt(u) -> float: return u.vault.t / u.vault.d if u.vault != null else 0.0
 # Our own casts and landings were already shown the instant we made them.
 func mine_already(e: Array) -> bool:
 	return pred != null and ((e[0] == "cast" and int(e[1]) == me) or (e[0] in ["tele", "boom"] and int(e[5]) == me))
@@ -323,6 +339,7 @@ func send_input() -> Dictionary:
 			# The server has let us go after a wait and we were already drawn there: nothing more to show.
 			if from.distance_to(Vector2(u.x, u.y)) < 2.5 and Vector2(pred.ex, pred.ey).length() > 2.5: ev = ev.filter(func(e): return e[0] != "tele")
 			glide += from - Vector2(u.x, u.y); pred.ex = 0.0; pred.ey = 0.0; trust = 0.0
+		pred.pvt = 0.0 if jumped else pred.vt; pred.vt = _vt(u); pred.pface = u.face if jumped else pred.face; pred.face = u.face
 		pred.px = u.x if jumped else pred.x; pred.py = u.y if jumped else pred.y; pred.x = u.x; pred.y = u.y
 		if ev.size():
 			var v := {"u": latest.u.duplicate()}
@@ -338,9 +355,13 @@ func step_net(dt: float) -> void:
 		var i := send_input(); i.t = "i"; tell(i)
 
 # ---- What to draw this frame ----
-func between(t: float) -> Dictionary:
+func between(t: float, dt: float) -> Dictionary:
 	if snaps.is_empty(): return {}
-	if clock != null: t = t - clock.base - delay
+	if clock != null:
+		var want: float = t - clock.base - delay
+		if shown == null or absf(want - shown) > 0.3: shown = want
+		else: shown += dt + clampf((want - shown) * 4.0, -0.12, 0.12) * dt
+	if shown != null: t = shown
 	while waiting.size() and waiting[0][0] <= t: var w: Array = waiting.pop_front(); event(w[1], w[2])
 	var a: Dictionary = snaps[0]
 	var b: Dictionary = a
@@ -357,10 +378,10 @@ func between(t: float) -> Dictionary:
 		var u: Array = a.u[i]
 		var v: Array = b.u[i]
 		var far: bool = Vector2(u[0] - v[0], u[1] - v[1]).length() > 2.5 # a teleport: do not slide across it
-		out.u.append({"x": u[0] if far else lerpf(u[0], v[0], k), "y": u[1] if far else lerpf(u[1], v[1], k), "hp": v[2], "face": lerp_angle(u[3], v[3], k), "fl": int(v[4]), "st": v[5], "cd": v[6], "vt": lerpf(u[7], v[7] if v[7] else (1.0 if u[7] else 0.0), k), "lock": int(v[8]), "max": roster[i].max})
+		out.u.append({"x": u[0] if far else lerpf(u[0], v[0], k), "y": u[1] if far else lerpf(u[1], v[1], k), "hp": v[2], "face": lerp_angle(u[3], v[3], k), "fl": int(v[4]) | (Sim.VAULT if u[7] and int(v[4]) & Sim.ALIVE else 0), "st": v[5], "cd": v[6], "vt": lerpf(u[7], v[7] if v[7] else (1.0 if u[7] else 0.0), k), "lock": int(v[8]), "max": roster[i].max})
 	for p in b.p:
 		var o: Array = old.get(int(p[0]), p)
-		out.p.append({"id": int(p[0]), "k": p[1], "x": lerpf(o[2], p[2], k), "y": lerpf(o[3], p[3], k), "a": p[4], "team": side(int(p[5])), "rr": lerpf(o[6], p[6], k)})
+		out.p.append({"id": int(p[0]), "k": p[1], "x": lerpf(o[2], p[2], k), "y": lerpf(o[3], p[3], k), "a": lerp_angle(o[4], p[4], k), "team": side(int(p[5])), "rr": lerpf(o[6], p[6], k)})
 	for l in b.l: out.l.append({"id": int(l[0]), "x": l[1], "y": l[2], "team": side(int(l[3])), "by": int(l[4])})
 	for p in b.f: out.f.append({"id": int(p[0]), "k": p[1], "x": p[2], "y": p[3], "team": side(int(p[4])), "t": p[5] - (b.k - out.k), "d": p[6], "x0": p[7], "y0": p[8]})
 	for p in b.m:
@@ -375,7 +396,7 @@ func _process(dt: float) -> void:
 	if local != null and screen == "play": step_local(dt)
 	step_net(dt)
 	if screen != "play" or latest.is_empty(): world.idle(dt); return
-	var s := between(now())
+	var s := between(now(), dt)
 	if s.is_empty(): world.idle(dt); return
 	lock = -1
 	if pred != null:
@@ -389,7 +410,9 @@ func _process(dt: float) -> void:
 		elif Vector2(pred.ex, pred.ey).length() > 2.5: glide += Vector2(pred.ex, pred.ey); pred.ex = 0.0; pred.ey = 0.0 # it never happened: go back, smoothly for the camera
 		else: pred.ex *= e; pred.ey *= e
 		u.x = lerpf(pred.px, pred.x, q) + pred.ex; u.y = lerpf(pred.py, pred.y, q) + pred.ey
-		u.face = row[3]; u.fl = row[4] | Sim.ALIVE; u.st = row[5]; u.cd = row[6]; u.vt = row[7]
+		u.face = lerp_angle(pred.pface, pred.face, q); u.fl = row[4] | Sim.ALIVE; u.st = row[5]; u.cd = g.cd.map(func(c): return maxf(0.0, c - q * Sim.DT))
+		u.vt = lerpf(pred.pvt, pred.vt if pred.vt > 0 else (1.0 if pred.pvt > 0 else 0.0), q)
+		if pred.pvt > 0: u.fl |= Sim.VAULT # still coming down until this step is drawn
 		if hold != null and not hold.up: lock = row[8]
 		var o: Array = latest.u[me]
 		for p in s.m: # your sea creatures keep up with you, not with the server's older picture of you

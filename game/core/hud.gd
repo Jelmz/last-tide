@@ -17,11 +17,20 @@ var skill_boxes := []
 var clock_t := ""
 var banner := ""
 var banner_a := 0.0
+var veil := 0.0 # a new round comes up out of the dark
+var soft := {} # health as drawn: [the bar, the pale part that follows it down]
+var cds := []
+var tally := {} # practice room: what this run of hits adds up to
+var pulse := {} # skill -> [when, colour]
 
 func _ready() -> void:
 	Kit.fill(self); mouse_filter = MOUSE_FILTER_IGNORE; theme = Kit.theme()
 	title_f = Kit.font("grenze-gotisch-latin-500"); body_f = Kit.font("alegreya-sans-latin-500"); bold_f = Kit.font("alegreya-sans-latin-700")
-func reset() -> void: nums = []; feed = []; s = {}; banner = ""
+func reset() -> void: nums = []; feed = []; s = {}; banner = ""; banner_a = 0.0; veil = 1.0; soft = {}; cds = []; pulse = {}; tally = {}
+func _soft(key, k: float, dt: float) -> void:
+	if not soft.has(key): soft[key] = [k, k]; return
+	var q: Array = soft[key]; q[0] = lerpf(q[0], k, 1.0 - exp(-dt * 24)); q[1] = maxf(q[0], lerpf(q[1], k, 1.0 - exp(-dt * 5)))
+func hp_bar(r: Rect2, key, c: Color) -> void: bar(r, soft[key][0], c, soft[key][1])
 func rebuild() -> void: queue_redraw()
 func reset_names() -> void: queue_redraw()
 func note(msg: String, col := Kit.BONE) -> void:
@@ -33,8 +42,13 @@ func event(e: Array, _s: Dictionary) -> void:
 	var t: float = main.now()
 	var me: int = main.me
 	match e[0]:
+		"cast":
+			if int(e[1]) == me: pulse[int(e[2])] = [t, Color.WHITE, 0.16]
 		"hit":
 			var who := int(e[4])
+			if main.room and who != me:
+				if tally.is_empty() or t - tally.last > 3.0: tally = {"from": t, "sum": 0.0, "best": 0.0, "n": 0}
+				tally.last = t; tally.sum += e[3]; tally.best = maxf(tally.best, e[3]); tally.n += 1
 			if int(e[5]) == me or who == me: nums.append({"t": t, "d": 0.8, "x": e[1], "y": e[2], "v": str(roundi(e[3])), "size": 20 + min(20, e[3] / 11.0), "c": Color("ff5b62") if who == me else Color("fff0c8"), "o": randf_range(-14, 14)})
 		"phit":
 			if int(e[4]) == me: nums.append({"t": t, "d": 0.6, "x": e[1], "y": e[2], "v": str(roundi(e[3])), "size": 18, "c": Color("9fe0f0"), "o": randf_range(-10, 10)})
@@ -47,8 +61,16 @@ func event(e: Array, _s: Dictionary) -> void:
 			var who := int(e[2])
 			note("%s butchered %s" % [main.roster[by].name, main.roster[who].name] if by >= 0 else "The tide took %s" % main.roster[who].name, col_of(by) if by >= 0 else Kit.DIM)
 
-func frame(state: Dictionary, _dt: float, is_own: bool) -> void:
+func frame(state: Dictionary, dt: float, is_own: bool) -> void:
 	s = state; own = is_own
+	veil = move_toward(veil, 0.0, dt * 2.2)
+	for i in s.u.size(): _soft(i, s.u[i].hp / s.u[i].max, dt)
+	for q in s.m: _soft("m%d" % q.id, q.hp, dt)
+	if own:
+		var now_cd: Array = s.u[main.me].cd
+		for i in mini(cds.size(), now_cd.size()):
+			if cds[i] > 0 and now_cd[i] <= 0 and main.my_skills()[i].cd > 0: pulse[i] = [main.now(), Color("ffe09a"), 0.35] # ready again
+		cds = now_cd.duplicate()
 	var k: float = s.k
 	var me: int = main.me
 	var T: Dictionary = Sim.TIDE
@@ -58,6 +80,7 @@ func frame(state: Dictionary, _dt: float, is_own: bool) -> void:
 			b = "Your crew takes the round" if _took_round() else "The round is lost"
 			if main.me < 0 or main.won_last < 0: b = "Nobody takes the round" if main.won_last < 0 else "Round over"
 	elif main.took != "" and main.now() < main.took_until: b = main.took
+	elif main.room: b = "Practice room" if k < 2.5 else ""
 	elif k < 0: b = "Round %d in %d" % [main.round_no, int(ceil(-k))]
 	elif k < 1: b = "Fight"
 	elif me < 0: b = "Watching this one"
@@ -65,7 +88,8 @@ func frame(state: Dictionary, _dt: float, is_own: bool) -> void:
 		if s.u[me].fl & Sim.WET: b = "Get out of the water"
 		elif k < 4: b = "The enemy is far to the " + ("left" if main.roster[me].team else "right")
 		elif k > T.start - 5 and k < T.start + 2: b = "The tide is rising"
-	banner = b
+	if b != "": banner = b
+	banner_a = move_toward(banner_a, 1.0 if b != "" else 0.0, dt * (9.0 if b != "" else 4.0))
 	queue_redraw()
 
 func _took_round() -> bool: return main.me >= 0 and main.roster[main.me].team == main.won_last
@@ -77,17 +101,19 @@ func text(f: Font, p: Vector2, t: String, size: int, c: Color, align := 0, outli
 func lean(r: Rect2, c: Color, k := 0.32) -> void: # a slanted slab
 	if r.size.x < 0.5 or r.size.y < 0.5: return # nothing to fill, and the engine cannot draw it
 	var d := r.size.y * k; draw_colored_polygon(PackedVector2Array([r.position + Vector2(d, 0), r.position + Vector2(r.size.x + d, 0), r.end, r.position + Vector2(0, r.size.y)]), c)
-func bar(r: Rect2, k: float, c: Color) -> void:
+func bar(r: Rect2, k: float, c: Color, trail := 0.0) -> void:
 	k = clampf(k, 0, 1); lean(r.grow(2), Color("120c26e6"))
+	if trail > k + 0.004: lean(Rect2(r.position, Vector2(r.size.x * minf(1, trail), r.size.y)), Color("ffe6c4"))
 	if k <= 0.005: return
 	lean(Rect2(r.position, Vector2(r.size.x * k, r.size.y)), c.darkened(0.25)); lean(Rect2(r.position + Vector2(r.size.y * 0.16, 0), Vector2(r.size.x * k, r.size.y * 0.5)), c.lightened(0.12))
 func screen_of(x: float, y: float, h: float) -> Vector2: return main.world.screen_of(x, y, h)
 
 func _draw() -> void:
 	if s.is_empty() or main.roster.is_empty(): return
+	if veil > 0: draw_rect(Rect2(Vector2.ZERO, size), Color(0.07, 0.04, 0.15, veil * veil * (3 - 2 * veil)))
 	_plates(); _numbers(); _top(); _map(); _feed(); _skills(); _target()
 	var c := size.x / 2
-	if banner != "": text(title_f, Vector2(c, size.y * 0.27), banner, 52, Kit.BONE, 1, 14)
+	if banner_a > 0.01: text(title_f, Vector2(c, size.y * 0.27), banner, 52, Color(Kit.BONE, banner_a), 1, 14)
 	if main.finished and main.next_round > 0: text(body_f, Vector2(c, size.y * 0.27 + 38), "%d – %d.  Next round in %d" % [main.wins[_ours()], main.wins[1 - _ours()], maxi(0, ceili(main.next_round - main.now()))], 26, Kit.BONE, 1, 8)
 	if Prefs.d.fps: text(bold_f, Vector2(14, size.y - 14), "%d frames a second" % Engine.get_frames_per_second(), 16, Kit.BONE)
 
@@ -98,14 +124,14 @@ func _plates() -> void:
 		var p := screen_of(u.x, u.y, 2.95 + (sin(u.vt * PI) * 3.4 if u.fl & Sim.VAULT else 0.0))
 		if p.x < -80 or p.x > size.x + 80 or p.y < -40 or p.y > size.y + 60: continue
 		var w := 74.0 if i == main.me else 62.0
-		bar(Rect2(p.x - w / 2, p.y, w, 5), u.hp / u.max, col_of(i))
+		hp_bar(Rect2(p.x - w / 2, p.y, w, 5), i, col_of(i))
 		text(bold_f, p - Vector2(0, 7), main.roster[i].name, 16, YOU if i == main.me else (Color("ffa0a4") if main.side(main.roster[i].team) else Color("a8d2ff")), 1)
 	for q in s.m:
 		if q.hp > 0.995 and main.hover != 8 + q.id and main.lock != 8 + q.id: continue
 		var p := screen_of(q.x, q.y, 5.1)
 		if p.x < -80 or p.x > size.x + 80 or p.y < -40 or p.y > size.y + 60: continue
 		var w := 70.0
-		bar(Rect2(p.x - w / 2, p.y, w, 4), q.hp, Kit.FOE if q.team else Kit.ALLY)
+		hp_bar(Rect2(p.x - w / 2, p.y, w, 4), "m%d" % q.id, Kit.FOE if q.team else Kit.ALLY)
 
 func _numbers() -> void:
 	var t: float = main.now()
@@ -119,6 +145,13 @@ func _numbers() -> void:
 func _ours() -> int: return main.roster[main.me].team if main.me >= 0 else 0
 func _top() -> void:
 	var c := size.x / 2
+	if main.room:
+		draw_colored_polygon(PackedVector2Array([Vector2(c - 190, 0), Vector2(c + 190, 0), Vector2(c + 166, 72), Vector2(c - 166, 72)]), Kit.PANEL); draw_line(Vector2(c - 166, 72), Vector2(c + 166, 72), Kit.BRASS, 3)
+		if tally.is_empty(): text(title_f, Vector2(c, 34), "Hit the dummy", 32, Kit.BONE, 1, 0); text(body_f, Vector2(c, 58), "It never dies. Esc to change fighter or leave", 16, Kit.DIM, 1, 0)
+		else:
+			text(title_f, Vector2(c, 34), "%d a second" % roundi(tally.sum / maxf(1.0, tally.last - tally.from)), 34, Kit.BONE, 1, 0)
+			text(body_f, Vector2(c, 58), "%d damage in %d hit%s. Hardest %d" % [roundi(tally.sum), tally.n, "" if tally.n == 1 else "s", roundi(tally.best)], 16, Kit.DIM, 1, 0)
+		return
 	# Rounds won: a mark for each, filling towards the middle.
 	for t in 2:
 		var won: int = main.wins[_ours() if t == 0 else 1 - _ours()]
@@ -137,7 +170,7 @@ func _top() -> void:
 		var alive: bool = (s.u[i].fl & Sim.ALIVE) != 0
 		draw_rect(Rect2(x, 0, 88, 40), Kit.PANEL); draw_rect(Rect2(x, 38, 88, 2), col_of(i) if alive else Kit.LINE)
 		text(bold_f, Vector2(x + 44, 18), main.roster[i].name.left(10), 15, (col_of(i) if alive else Color("7d759f")), 1, 0)
-		if alive: bar(Rect2(x + 6, 28, 76, 5), s.u[i].hp / s.u[i].max, col_of(i))
+		if alive: hp_bar(Rect2(x + 6, 28, 76, 5), i, col_of(i))
 		else: text(body_f, Vector2(x + 44, 34), "dead", 13, Color("ff5560"), 1, 0)
 
 func _feed() -> void:
@@ -145,9 +178,9 @@ func _feed() -> void:
 	feed = feed.filter(func(f): return t - f.t < 7)
 	var y := 330.0
 	for f in feed:
-		var c: Color = f.c
-		c.a = clampf(7 - (t - f.t), 0, 1)
-		text(bold_f, Vector2(size.x - 16, y), f.m, 17, c, 2); y += 24
+		var c: Color = f.c; var fresh := clampf((t - f.t) / 0.18, 0, 1)
+		c.a = clampf(7 - (t - f.t), 0, 1) * fresh; f.y = lerpf(f.get("y", y), y, 0.25)
+		text(bold_f, Vector2(size.x - 16 + 30 * (1 - fresh) * (1 - fresh), f.y), f.m, 17, c, 2); y += 24
 
 func _skills() -> void:
 	if main.me < 0: return
@@ -160,7 +193,7 @@ func _skills() -> void:
 	var W := list.size() * S + (list.size() - 1) * gap
 	var x0 := (size.x - W) / 2
 	var y := size.y - S - 34
-	bar(Rect2(x0, y - 50, W, 17), u.hp / u.max, Color("e2385a"))
+	hp_bar(Rect2(x0, y - 50, W, 17), main.me, Color("e2385a"))
 	text(bold_f, Vector2(size.x / 2, y - 36), str(int(u.hp)) if own else "You are down. Click to follow another crewmate", 15, Color.WHITE, 1, 4)
 	for i in list.size():
 		var q: Dictionary = list[i]
@@ -174,6 +207,9 @@ func _skills() -> void:
 		if q.cd > 0 and cd > 0:
 			draw_rect(Rect2(r.position, Vector2(S, S * cd / q.cd)), Color(0, 0, 0, 0.72))
 			text(title_f, r.position + Vector2(S / 2, S / 2 + 12), str(int(ceil(cd))), 34, Kit.BONE, 1)
+		if pulse.has(i):
+			var g: float = 1.0 - (main.now() - pulse[i][0]) / pulse[i][2]
+			if g > 0: draw_rect(r, Color(pulse[i][1], 0.5 * g * g))
 		var edge: Color = Kit.LINE
 		if R or L: edge = Color("ffc264") if R else Color("9fdcff")
 		draw_rect(r, edge, false, 3 if R or L else 1.5)
@@ -199,14 +235,16 @@ func _target() -> void:
 	if look < 0: return
 	var t := ""
 	var k := 0.0
-	if look < 8: t = "%s, %s" % [main.roster[look].name, Sim.CLASSES[main.roster[look].cls].name]; k = s.u[look].hp / s.u[look].max
+	if look < 8 and main.roster[look].get("dummy"): t = main.roster[look].name; k = 1.0
+	elif look < 8: t = "%s, %s" % [main.roster[look].name, Sim.CLASSES[main.roster[look].cls].name]; k = s.u[look].hp / s.u[look].max
 	else:
 		for p in s.m:
 			if p.id == look - 8: t = "%s’s Leviathan" % main.roster[p.by].name; k = p.hp
 	if t == "": return
 	var c := size.x / 2
-	bar(Rect2(c - 150, 92, 300, 10), k, Kit.FOE)
-	text(bold_f, Vector2(c, 86), ("Locked: " if main.lock >= 0 else "") + t, 18, Color("ffd9a0") if main.lock >= 0 else Kit.BONE, 1)
+	var y := 116.0 if main.room else 92.0
+	bar(Rect2(c - 150, y, 300, 10), k, Kit.FOE)
+	text(bold_f, Vector2(c, y - 6), ("Locked: " if main.lock >= 0 else "") + t, 18, Color("ffd9a0") if main.lock >= 0 else Kit.BONE, 1)
 
 # The island map: everyone, all the time, with names. Turned the same way as your view.
 func _map() -> void:

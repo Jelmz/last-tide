@@ -5,6 +5,7 @@ var t := 0
 var n := 0
 var kinds := {}
 var wrong := false
+var tail := [9, 9, 9, 9, 9, 9, 9, 9]
 func _initialize() -> void:
 	m = load("res://core/main.tscn").instantiate(); root.add_child.call_deferred(m)
 func _process(_d: float) -> bool:
@@ -18,7 +19,8 @@ func _process(_d: float) -> bool:
 		if m.view.has("u"): # the spin is heard exactly while it is seen
 			for i in m.view.u.size():
 				var spinning: bool = (m.view.u[i].fl & 2) != 0 and (m.view.u[i].fl & 1) != 0
-				if m.sound.whirls[i].playing != spinning and not wrong: wrong = true; print("FAILED spin sound: ", "silent while spinning" if spinning else "still playing after the spin")
+				tail[i] = 0 if spinning else tail[i] + 1 # it may take a tenth of a second to die away
+				if m.sound.whirls[i].playing != spinning and (spinning or tail[i] > 7) and not wrong: wrong = true; print("FAILED spin sound: ", "silent while spinning" if spinning else "still playing after the spin")
 				if spinning: kinds["spin"] = kinds.get("spin", 0) + 1
 		for e in m.latest.get("ev", []): kinds[e[0]] = kinds.get(e[0], 0) + 1
 		if m.finished and (n % 2 == 0 or m.round_no > 1) and t > 60: print("match ", n, " over at frame ", t, " ", kinds); kinds = {}; m.to_menu(); return n >= 4

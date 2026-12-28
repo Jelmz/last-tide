@@ -22,6 +22,8 @@ func _ready() -> void:
 	for i in 28: var v := AudioStreamPlayer3D.new(); v.bus = "Sfx"; v.unit_size = 9; v.max_distance = 60; v.panning_strength = 1.4; v.attenuation_filter_cutoff_hz = 20500; add_child(v); voices.append(v)
 	for i in 6: var v := AudioStreamPlayer.new(); v.bus = "Sfx"; add_child(v); flat.append(v)
 	song = AudioStreamPlayer.new(); song.bus = "Music"; song.stream = get_stream("menu", ".mp3"); song.stream.loop = true; add_child(song)
+	for f in ResourceLoader.list_directory("res://art/snd"): # all of them now, not from the disk in the middle of a fight
+		if f.ends_with(".ogg"): get_stream(f.get_basename())
 	air = AudioStreamPlayer.new(); air.bus = "Sfx"; air.stream = get_stream("ambience"); air.stream.loop = true; add_child(air)
 	for i in 8:
 		var v := AudioStreamPlayer3D.new(); v.bus = "Sfx"; v.unit_size = 9; v.max_distance = 50; v.stream = get_stream("whirl"); v.stream.loop = true
@@ -54,8 +56,11 @@ func _process(dt: float) -> void:
 		var on: bool = m.screen == "play" and m.view.has("u") and i < m.view.u.size() and (m.view.u[i].fl & Sim.SPIN) != 0 and (m.view.u[i].fl & Sim.ALIVE) != 0
 		if on: # kept on separate lines: squeezed onto one, the elif below belongs to the inner if and stops the sound every other frame
 			whirls[i].position = _place(m.view.u[i].x, m.view.u[i].y)
-			if not whirls[i].playing: whirls[i].play()
-		elif whirls[i].playing: whirls[i].stop()
+			if not whirls[i].playing: whirls[i].volume_db = -14; whirls[i].play()
+			whirls[i].volume_db = move_toward(whirls[i].volume_db, 0.0, dt * 280)
+		elif whirls[i].playing: # let the last of it die away: cut dead, it clicks
+			whirls[i].volume_db -= dt * 380
+			if whirls[i].volume_db < -34: whirls[i].stop()
 func _place(x: float, y: float) -> Vector3:
 	var w = get_parent().world
 	return w.cam.global_position + (Vector3(x, 0, y) - w.focus3) * 0.55 - w.cam.global_basis.z * 4.0

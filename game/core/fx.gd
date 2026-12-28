@@ -2,6 +2,7 @@ extends Node3D
 # Everything that flies, burns, bleeds or bursts. Repeated things are kept in pools and reused.
 const Sim = preload("res://core/sim.gd")
 const Mats = preload("res://core/mats.gd")
+const Dummy = preload("res://core/dummy.gd")
 const ALLY := Color("3f8cff") # the same two colours everywhere
 const FOE := Color("ff4650")
 var world
@@ -113,6 +114,37 @@ func fling(p: Vector3, dir: Vector3, n: int) -> void:
 		bits.append({"n": m, "v": dir * randf_range(1, 6) + Vector3(randfn(0, 3.4), randf_range(3, 10), randfn(0, 3.4)), "w": Vector3(randfn(0, 9), randfn(0, 9), randfn(0, 9)), "t": 0.0, "d": false})
 	while bits.size() > 70: bits.pop_front().n.queue_free()
 
+# Gone from the match: let it shrink away in a breath instead of blinking out.
+func _bye(n: Node3D, life: float) -> void:
+	n.set_meta("free", true); var s := n.scale; var at := n.position; var v: Vector3 = n.get_meta("v", Vector3.ZERO); var flat: bool = n.has_meta("flat")
+	var glows := n.find_children("*", "OmniLight3D", true, false).map(func(l): return [l, l.light_energy]); var born := t
+	_until(n, life, func(k):
+		var e: float = 1.0 - k * k
+		n.scale = Vector3(s.x, s.y * maxf(0.01, e), s.z) if flat else s * maxf(0.01, e)
+		n.position = at + v * minf(t - born, Sim.DT)
+		for g in glows: g[0].light_energy = g[1] * (1.0 - k))
+# Growing into the world the same way.
+func _grow(n: Node3D, secs: float) -> float:
+	if not n.has_meta("since"): n.set_meta("since", t)
+	var k := clampf((t - n.get_meta("since")) / secs, 0.0, 1.0); return 0.35 + 0.65 * (1.0 - (1.0 - k) * (1.0 - k))
+# Draw one of everything while the screen is still covered, so nothing has to be prepared in the middle of a fight.
+var kept := []
+func warm() -> void:
+	for f in ["trap", "levi", "gore"]: kept.append(load("res://art/models/%s.glb" % f))
+	var far: Vector3 = world.focus3 + Vector3(0, -2.5, -20); var q := {"p": [], "l": [], "f": [], "m": [], "u": []}; var id := -1
+	for tm in 2:
+		for k in ["tusk", "ammo", "wave", "spout"]: q.p.append({"id": id, "k": k, "x": far.x, "y": far.z, "a": 0.0, "team": tm, "rr": 2.0}); id -= 1
+		for k in ["puddle", "geyser", "bomb"]: q.f.append({"id": id, "k": k, "x": far.x, "y": far.z, "team": tm, "t": 0.2, "d": 0.4, "x0": far.x, "y0": far.z}); id -= 1
+		q.l.append({"id": id, "x": far.x, "y": far.z, "team": tm, "by": 0}); q.m.append({"id": id, "k": 1, "x": far.x, "y": far.z, "team": tm, "hp": 1.0, "by": 0}); id -= 1
+		for k in ["storm", "storm2"]: var m := _mi(funnel(k), _mat("water", tm, {"swirl": 2.2 if k == "storm" else 3.4, "density": 0.34, "twist": 1.5}), false); add_child(m); m.position = far; m.set_meta("free", true); _until(m, 0.1, func(_k): pass)
+		for k in ["mill", "mill2"]: var m := _mi(funnel(k), _mat("water", tm, {"swirl": 3.0, "density": 0.45, "twist": 1.2} if tm else {"swirl": 3.0, "density": 0.45, "twist": 1.2, "col": Color("35c4f0")}), false); add_child(m); m.position = far; m.set_meta("free", true); _until(m, 0.1, func(_k): pass)
+		wake(far, far + Vector3(3, 0, 0), tm)
+		puff("spark", far, col(tm)); puff("ash", far, col(tm))
+	var sw := _mi(funnel("swirl"), _swirl_mat(), false); add_child(sw); sw.position = far; sw.set_meta("free", true); _until(sw, 0.1, func(_k): pass)
+	for n in ["blood", "mist", "gush", "dust", "spray", "drops", "chips"]: puff(n, far)
+	burst(0, far, Vector2.ONE, ALLY, 0.1); glow(far, ALLY, 0.1, 1, 0.1)
+	frame(q, 0.0)
+
 func clear_state() -> void:
 	for s in [live, storms, swirls, mills]:
 		for n in s.values(): n.queue_free()
@@ -220,7 +252,7 @@ func _shot(q: Dictionary) -> Node3D:
 		"tusk": n.add_child(lance(q.team)); n.set_meta("wet", true); _light(n, q.team, 2.2, 5, 0.2)
 		"ammo": n.add_child(orb(q.team)); n.set_meta("wet", true); _light(n, q.team, 2.4, 6, 0.4)
 		"wave":
-			n.add_child(crest(q.team)); _light(n, q.team, 1.6, 7, 0.8)
+			n.add_child(crest(q.team)); n.set_meta("flat", true); _light(n, q.team, 1.6, 7, 0.8)
 	_team(n, q.team); return n
 func _creature(q: Dictionary) -> Node3D:
 	var n := Node3D.new(); var b: Node3D = load("res://art/models/%s.glb" % "levi").instantiate(); n.add_child(b); b.scale = Vector3.ONE * 1.25
@@ -236,6 +268,9 @@ func frame(s: Dictionary, dt: float) -> void:
 	var seen := {}
 	for q in s.p:
 		var n := _keep(seen, "p%d" % q.id, _shot.bind(q)); var p := Vector3(q.x, 0, q.y)
+		if n.has_meta("was") and dt > 0: n.set_meta("v", (p - n.get_meta("was")) / dt)
+		n.set_meta("was", p)
+		var big := _grow(n, 0.1); n.scale = Vector3(1, big, 1) if q.k == "wave" else Vector3.ONE * big
 		match q.k:
 			"spout": n.position = p; n.rotation.y = 0
 			"tusk":
@@ -269,18 +304,18 @@ func frame(s: Dictionary, dt: float) -> void:
 			var n := Node3D.new(); var m := _mi(funnel("swirl"), _swirl_mat(), false); n.add_child(m)
 			for j in 3: var b := SphereMesh.new(); b.radius = 0.07; b.height = 0.14; b.radial_segments = 10; b.rings = 6; var o := _mi(b, _bead(), false); o.position = Vector3(cos(j * TAU / 3) * 0.9, 0.45 + j * 0.09, sin(j * TAU / 3) * 0.9); n.add_child(o)
 			add_child(n); swirls[i] = n
-		elif not on and swirls.has(i): swirls[i].queue_free(); swirls.erase(i)
-		if swirls.has(i): var n: Node3D = swirls[i]; n.position = Vector3(u.x, 2.65 + 0.05 * sin(t * 5) + (sin(u.vt * PI) * 3.2 if u.fl & Sim.VAULT else 0.0), u.y); n.rotation.y -= dt * 9.0
+		elif not on and swirls.has(i): _bye(swirls[i], 0.18); swirls.erase(i)
+		if swirls.has(i): var n: Node3D = swirls[i]; n.scale = Vector3.ONE * _grow(n, 0.18); n.position = Vector3(u.x, 2.65 + 0.05 * sin(t * 5) + (sin(u.vt * PI) * 3.2 if u.fl & Sim.VAULT else 0.0), u.y); n.rotation.y -= dt * 9.0
 	for k in live.keys():
-		if not seen.has(k): live[k].queue_free(); live.erase(k)
+		if not seen.has(k): _bye(live[k], 0.3 if k[0] == "m" else 0.12); live.erase(k)
 	for i in s.u.size():
 		var u: Dictionary = s.u[i]; var on: bool = u.fl & Sim.STORM and u.fl & Sim.ALIVE
 		if on and not storms.has(i):
 			var n := Node3D.new(); var tm: int = world.side.call(world.main.roster[i].team)
 			for k in ["storm", "storm2"]: var m := _mi(funnel(k), _mat("water", tm, {"swirl": 2.2 if k == "storm" else 3.4, "density": 0.34, "twist": 1.5}), false); m.set_instance_shader_parameter("seed", randf() * 9); n.add_child(m)
 			_light(n, tm, 1.3, 6.5, 0.7); add_child(n); storms[i] = n; n.scale = Vector3.ONE * 0.2
-		elif not on and storms.has(i): storms[i].queue_free(); storms.erase(i)
-		if storms.has(i): var n: Node3D = storms[i]; n.position = Vector3(u.x, 0.05, u.y); n.rotation.y -= dt * 2.6; n.scale = n.scale.lerp(Vector3.ONE * (1.0 if u.st > 3 else 0.86 + 0.08 * sin(t * 9)), min(1.0, dt * 7))
+		elif not on and storms.has(i): _bye(storms[i], 0.3); storms.erase(i)
+		if storms.has(i): var n: Node3D = storms[i]; n.position = Vector3(u.x, 0.05, u.y); n.rotation.y -= dt * 2.6; n.scale = n.scale.lerp(Vector3.ONE * (1.0 if u.st > 3 else 0.86 + 0.08 * sin(t * 9)), 1.0 - exp(-dt * 7))
 		_mill(i, u, dt)
 		if u.fl & Sim.ALIVE and u.fl & Sim.WET and randf() < dt * 14: puff("spray", Vector3(u.x, 0.2, u.y))
 		if u.fl & Sim.ALIVE and u.hp / u.max < 0.4 and randf() < dt * 3.0: stain(Vector3(u.x + randfn(0, 0.2), 0, u.y + randfn(0, 0.2)), randf_range(0.25, 0.6))
@@ -334,14 +369,14 @@ func _field(q: Dictionary, seen: Dictionary) -> void:
 		return b)
 	var k: float = clampf(q.t / q.d, 0, 1); var after: float = maxf(0.0, q.t - q.d); var ring: Node3D = n.get_child(2)
 	match q.k:
-		"puddle": var e := clampf(after / 0.14, 0.12, 1); n.scale = Vector3(e, 1, e); n.get_child(0).set_instance_shader_parameter("life", 0.55 - after); ring.visible = after < 0.3; n.get_child(1).light_energy = (3.0 + 3.0 * randf()) * clampf(1 - after / 0.55, 0, 1)
+		"puddle": var e := clampf(after / 0.14, 0.12, 1); n.scale = Vector3(e, 1, e); n.get_child(0).set_instance_shader_parameter("life", 0.55 - after); ring.visible = after < 0.3; n.get_child(1).light_energy = (4.5 + 1.0 * sin(t * 37.0) + 0.6 * sin(t * 61.0)) * clampf(1 - after / 0.55, 0, 1)
 		"geyser":
 			n.get_child(0).scale = Vector3.ONE * (0.35 + 0.65 * k); n.get_child(0).set_instance_shader_parameter("life", 0.8 - after); var c: Node3D = n.get_meta("col"); ring.visible = after < 0.2
 			c.visible = after > 0; c.scale = Vector3(1, clampf(sin(minf(1.0, after / 0.8) * PI) * 1.15, 0.01, 1.0), 1); n.get_child(1).light_energy = 2.0 + 3.0 * k * clampf(1 - after / 0.8, 0, 1)
 			if after == 0 and randf() < 0.35: puff("spray", Vector3(q.x + randfn(0, 0.9), 0.1, q.y + randfn(0, 0.9)))
 		"bomb":
 			n.get_child(0).visible = false; var c: Node3D = n.get_meta("ball"); c.visible = after == 0; ring.scale = Vector3.ONE * (1.25 - 0.25 * k)
-			c.global_position = Vector3(lerpf(q.x0, q.x, k), 1.6 * (1 - k) + 0.3 + sin(k * PI) * (1.5 + 5.5 * (q.d - 0.4)), lerpf(q.y0, q.y, k)); c.rotation += Vector3(0.11, 0.07, 0)
+			c.global_position = Vector3(lerpf(q.x0, q.x, k), 1.6 * (1 - k) + 0.3 + sin(k * PI) * (1.5 + 5.5 * (q.d - 0.4)), lerpf(q.y0, q.y, k)); c.rotation = Vector3(q.t * 6.6, q.t * 4.2, 0)
 
 func bolt(a: Vector3, b: Vector3, c: Color) -> void:
 	var n := maxi(3, int(a.distance_to(b) / 0.9)); var prev := a; var side := (b - a).cross(Vector3.UP).normalized()
@@ -359,6 +394,11 @@ func event(e: Array, s: Dictionary) -> void:
 		"hit":
 			var p := Vector3(e[1], 1.35, e[2]); var amt: float = e[3]; var by := int(e[5]); var dir := Vector3.UP
 			if by >= 0 and by < s.u.size(): dir = (Vector3(e[1] - s.u[by][0], 0.9, e[2] - s.u[by][1]).normalized() + Vector3(0, 0.5, 0))
+			if world.fighters[int(e[4])] is Dummy: # straw, not blood
+				puff("chips", p, Color.WHITE, dir)
+				if amt > 80: puff("dust", p)
+				if by >= 0 and by < s.u.size() and world.main.roster[by].cls == "fossil": puff("spray", p, Color.WHITE, dir)
+				return
 			if amt > 25: puff("blood", p, Color.WHITE, dir); stain(p + dir * randf_range(0.3, 1.6), clampf(amt / 95.0, 0.7, 2.4))
 			if amt > 80: puff("mist", p)
 			if by >= 0 and by < s.u.size() and world.main.roster[by].cls == "fossil": puff("spray", p, Color.WHITE, dir)

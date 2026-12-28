@@ -27,8 +27,8 @@ func _process(_d: float) -> bool:
 	match t:
 		5: P = load("res://ui/prefs.gd"); P.d.keys = P.defaults().keys; click(find("Settings"))
 		8: ok("Settings opens from the main menu", m.menu.over != null); key(KEY_ESCAPE)
-		11: ok("Esc closes it", m.menu.over == null); click(find("Practice against bots"))
-		16: ok("Practice starts", m.screen == "play"); key(KEY_ESCAPE)
+		11: ok("Esc closes it", m.menu.over == null); click(find("Practice room"))
+		16: ok("The practice room opens: you and a dummy", m.screen == "play" and m.room and m.roster.size() == 2); key(KEY_ESCAPE)
 		19: ok("Esc opens the menu with Resume, Settings, Leave and Exit", find("Resume") != null and find("Settings") != null and find("Leave to main menu") != null and find("Exit game") != null); click(find("Settings"))
 		22: for c in m.menu.over.find_children("*", "TabContainer", true, false): c.current_tab = 1
 		25: click(key_button("Right skill 2"))

@@ -28,6 +28,7 @@ func show_screen(s: String) -> void:
 	page = null; note_l = null; lobby_box = null
 	if s == "menu": _menu()
 	elif s == "lobby": page = _panel_page(); lobby_box = Kit.col([], 14); page.add_child(lobby_box)
+	if page: page.modulate.a = 0.0; page.create_tween().tween_property(page, "modulate:a", 1.0, 0.18)
 
 func _shade(from: Color, to: Color, dir := Vector2(1, 0)) -> TextureRect:
 	var g := Gradient.new(); g.colors = [from, to]
@@ -61,7 +62,7 @@ func _menu() -> void:
 	var title := Kit.label("Last Tide", 132, Kit.BONE, true); title.add_theme_color_override("font_shadow_color", Color("d8385c")); title.add_theme_constant_override("shadow_offset_y", 6); title.add_theme_constant_override("shadow_offset_x", 5); title.add_theme_color_override("font_outline_color", Color("140c2c")); title.add_theme_constant_override("outline_size", 16)
 	var left := Kit.col([title, Kit.para("Four against four. One life each. The sea takes the rest.", 22), gap, Kit.label("Your name", 16, Kit.DIM), name_box,
 		Kit.button("Find a match", main.connect_to.bind({"mode": "quick"}), true), Kit.button("Make a private room", main.connect_to.bind({"mode": "create"})), Kit.row([Kit.grow(code), Kit.button("Join", join)]),
-		Kit.button("Practice against bots", main.start_local), Kit.button("Settings", settings), Kit.button("Exit game", main.quit), note_l], 12)
+		Kit.button("Practice room", main.start_room), Kit.button("Settings", settings), Kit.button("Exit game", main.quit), note_l], 12)
 	left.custom_minimum_size.x = 400
 	var mid := Control.new(); mid.size_flags_horizontal = SIZE_EXPAND_FILL; mid.mouse_filter = MOUSE_FILTER_IGNORE
 	pick_box = Kit.col([], 10); pick_box.custom_minimum_size.x = 500; pick_box.alignment = BoxContainer.ALIGNMENT_END
@@ -164,6 +165,9 @@ func pause() -> void:
 	var b := Kit.col([Kit.label("Last Tide", 54, Kit.BONE, true)], 12); b.custom_minimum_size.x = 340
 	if main.ws and main.screen == "play": b.add_child(Kit.para("The match goes on while this is open.", 16, Kit.DIM))
 	var res := Kit.button("Resume", clear_over, true); b.add_child(res)
+	if main.room and main.screen == "play":
+		var g := GridContainer.new(); g.columns = 2; b.add_child(Kit.label("Practise as", 16, Kit.DIM)); b.add_child(g)
+		for c in main.Sim.CLASS_IDS: g.add_child(Kit.grow(Kit.button(main.Sim.CLASSES[c].name, func(): Prefs.d.cls = c; Prefs.save(); main.start_room())))
 	b.add_child(Kit.button("Settings", settings)); b.add_child(Kit.button("Leave to main menu", main.to_menu)); b.add_child(Kit.button("Exit game", main.quit))
 	_overlay(b, clear_over); res.grab_focus()
 

@@ -5,6 +5,7 @@ const Prefs = preload("res://ui/prefs.gd")
 const Mats = preload("res://core/mats.gd")
 const Fighter = preload("res://core/fighter.gd")
 const Fx = preload("res://core/fx.gd")
+const Dummy = preload("res://core/dummy.gd")
 const CAM_DIR := Vector3(0.4545, 0.766, 0.4545) # from the ground up to the camera: 50 degrees
 
 var main
@@ -20,6 +21,7 @@ var fighters: Array = []
 var side: Callable
 var me := -1
 var focus3 := Vector3.ZERO
+var pan := Vector3.ZERO # how fast the camera is moving when it follows someone else
 var zoom := 31.5
 var shake := 0.0
 var shake_t := 0.0
@@ -178,7 +180,7 @@ func clear() -> void:
 func reset(roster: Array, you: int, s: Callable) -> void:
 	clear(); _aim(false); side = s; me = you; shake = 0
 	for i in roster.size():
-		var f := Fighter.new(); add_child(f); f.setup(roster[i].cls, side.call(roster[i].team) == 1, i == you, self); fighters.append(f)
+		var f: Fighter = Dummy.new() if roster[i].get("dummy") else Fighter.new(); add_child(f); f.setup(roster[i].cls, side.call(roster[i].team) == 1, i == you, self); fighters.append(f)
 # The menu: one fighter, close up, by lamplight before a chapel.
 func stage(cls: String) -> void:
 	clear(); me = -1; _aim(true)
@@ -221,8 +223,11 @@ func frame(s: Dictionary, dt: float, focus: Dictionary, own: bool) -> void:
 	var g: Vector2 = main.glide
 	if not focus.is_empty():
 		var t := Vector3(focus.x, 0, focus.y)
-		if own: focus3 = t + Vector3(g.x, 0, g.y)
-		else: focus3 = t if focus3.distance_to(t) > 40 else focus3.lerp(t, min(1.0, dt * 10))
+		if own: focus3 = t + Vector3(g.x, 0, g.y); pan = Vector3.ZERO
+		elif focus3.distance_to(t) > 80: focus3 = t; pan = Vector3.ZERO
+		else: # sets off and settles gently, whoever it goes to next
+			var off := focus3 - t; var c := pan + off * 9.0
+			pan = (pan - c * 9.0 * dt) * exp(-9.0 * dt); focus3 = t + (off + c * dt) * exp(-9.0 * dt)
 	var asp := get_viewport().get_visible_rect().size
 	zoom = 15.0 / (tan(deg_to_rad(15)) * clampf(asp.x / max(1.0, asp.y), 1.2, 2.0))
 	shake = max(0.0, shake - dt * 3.2)
