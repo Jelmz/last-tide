@@ -60,7 +60,7 @@ func _light() -> void:
 	var w := WorldEnvironment.new(); w.environment = env; add_child(w)
 	moon = DirectionalLight3D.new(); moon.directional_shadow_max_distance = 62; moon.directional_shadow_split_1 = 0.45; moon.shadow_bias = 0.06; moon.shadow_normal_bias = 3.0; moon.shadow_blur = 1.1; moon.light_volumetric_fog_energy = 0.4; moon.layers = 3; add_child(moon); _aim(false) # on both layers, so the water sees things lit
 	hero_light = OmniLight3D.new(); hero_light.light_color = Color(1.0, 0.82, 0.66); hero_light.omni_attenuation = 1.0; hero_light.light_volumetric_fog_energy = 0.0; add_child(hero_light)
-func _aim(close: bool) -> void: moon.look_at_from_position(Vector3(2.6, 3.0, 3.4) if close else Vector3(9, 12, 4.5), Vector3.ZERO); moon.directional_shadow_max_distance = 30 if close else 62
+func _aim(close: bool) -> void: moon.look_at_from_position(Vector3(2.6, 3.0, 3.4) if close else Vector3(9, 12, 4.5), Vector3.ZERO); moon.directional_shadow_max_distance = 30 if close else 74
 
 func _ground() -> void:
 	ground = ShaderMaterial.new(); ground.shader = load("res://shaders/ground.gdshader"); ground.set_shader_parameter("splat", load("res://art/splat.png")); ground.set_shader_parameter("pack", Mats.pack("stone")); ground.set_shader_parameter("dusk", load("res://art/fx/sky.jpg"))
@@ -257,7 +257,7 @@ func frame(s: Dictionary, dt: float, focus: Dictionary, own: bool) -> void:
 			var off := focus3 - t; var c := pan + off * 9.0
 			pan = (pan - c * 9.0 * dt) * exp(-9.0 * dt); focus3 = t + (off + c * dt) * exp(-9.0 * dt)
 	var asp := get_viewport().get_visible_rect().size
-	zoom = 15.0 / (tan(deg_to_rad(15)) * clampf(asp.x / max(1.0, asp.y), 1.2, 2.0))
+	zoom = 18.0 / (tan(deg_to_rad(15)) * clampf(asp.x / max(1.0, asp.y), 1.2, 2.0))
 	shake = max(0.0, shake - dt * 3.2)
 	shake_t += dt # a quick sway along a smooth path: a new random place every frame reads as tearing
 	var j: Vector3 = Vector3(sin(shake_t * 41.0), 0, sin(shake_t * 33.0 + 1.3)) * shake * shake * 0.14 if Prefs.d.shake and shake > 0 else Vector3.ZERO
@@ -283,7 +283,7 @@ func pick(p: Vector2) -> int:
 	for i in drawn:
 		if main.roster[i].team == main.roster[me].team: continue
 		var u: Dictionary = main.view.u[i]
-		var q := _near(p, u.x, u.y, 2.3, 0.85)
+		var q := _near(p, u.x, u.y, 2.3, 1.0)
 		if q < bd: bd = q; best = i
 	for m in pets_drawn:
 		if not m.team: continue
@@ -307,7 +307,7 @@ func event(e: Array, s: Dictionary) -> void:
 			if int(e[4]) == me: shake = max(shake, clampf(e[3] / 400.0, 0.0, 0.8)) # quick light hits do not pile up
 		"kill":
 			fighters[int(e[2])].die(int(e[1])); shake = min(1.0, shake + 0.5 * near(e[3], e[4]))
-		"boom": shake = min(1.0, shake + 0.5 * near(e[2], e[3]))
+		"boom": shake = maxf(shake, 0.6 * near(e[2], e[3])) # one leap after another does not pile up
 		"burst": if e[1] != "puddle": shake = min(1.0, shake + 0.4 * near(e[2], e[3]))
 		"pet": if e[3]: shake = min(1.0, shake + 0.25 * near(e[1], e[2]))
 func near(x: float, y: float) -> float: return max(0.0, 1.0 - Vector2(x - focus3.x, y - focus3.z).length() / 20.0)

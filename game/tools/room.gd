@@ -32,12 +32,12 @@ func _process(_d: float) -> bool:
 		load("res://ui/prefs.gd").d.cls = ["mill", "lamp", "sea", "fossil"][n]; m.start_room(); t = 3; dealt = {}
 		at = Vector2(m.local.m.units[1].x, m.local.m.units[1].y); return false
 	var sk: int = (t / 150) % m.my_skills().size()
-	if n == 0 and t % 150 == 1 and m.pred: var u = m.local.m.units[0]; u.x = at.x - 2.0; u.y = at.y # the blade is short
+	if n == 0 and t % 150 == 1 and m.pred: var u = m.local.m.units[0]; u.vault = null; u.whirl = null; u.x = at.x - 2.0; u.y = at.y # the blade is short
 	if t % 30 == 0: m.choose("right", sk); m.let_go("right"); m.hold = null; m.start_cast("right"); m.hold.tg = 1
 	var f = m.world.fighters[0]
 	if n == 0 and f.anim.assigned_animation == "slice":
 		var tip: Vector3 = f.skel.get_bone_global_pose(f.tip_bone) * Vector3(0, 0, 2); var when: float = f.anim.current_animation_position
-		if when > 0.36 and when < 0.5: over = maxf(over, tip.y)
-		if when > 0.47 and when < 0.53: ahead = maxf(ahead, tip.z)
+		if when > 0.09 and when < 0.18: over = maxf(over, tip.y)
+		if when > 0.19 and when < 0.23: ahead = maxf(ahead, tip.z)
 	for e in m.latest.get("ev", []): if e[0] == "hit": dealt[m.my_skills()[sk].id] = true
 	return false

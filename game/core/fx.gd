@@ -43,6 +43,11 @@ func _ready() -> void:
 	_recipe("spray", 12, 26, 0.75, 75, [2, 9], -14, [0.10, 0.36], [Color(0.75, 0.95, 1.0), Color(0.22, 0.55, 0.75)], "dot", 1.0, true)
 	_recipe("drops", 24, 7, 0.5, 70, [1.5, 5], -13, [0.07, 0.2], [Color(0.95, 1.0, 1.0), Color(0.35, 0.75, 0.95)], "dot", 1.0, true)
 	_recipe("chips", 10, 18, 0.8, 75, [3, 9], -18, [0.08, 0.22], [Color(0.85, 0.74, 0.60), Color(0.45, 0.35, 0.40)], "dot", 1.0)
+	_recipe("steam", 24, 30, 0.75, 35, [0.8, 3.6], 3.2, [0.08, 0.26], [Color(0.95, 1.0, 1.0), Color(0.35, 0.72, 0.95)], "dot", 1.0) # water going up
+	for q in [["steam", 0.42, 1.0], ["tail", 0.16, 0.6]]:
+		if q[0] == "tail": _recipe("tail", 26, 230, 0.9, 180, [0.2, 1.3], -1.6, [0.16, 0.62], [Color(0.85, 0.98, 1.0), Color(0.22, 0.66, 1.0), Color(0.06, 0.30, 0.80)], "dot", 1.0) # what a lance sheds along its way
+		for e in pools[q[0]]: e.process_material.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX; e.process_material.emission_box_extents = Vector3(q[1], q[2], q[1])
+	for e in pools.tail: e.one_shot = false; e.explosiveness = 0.0; e.randomness = 0.2; e.fixed_fps = 60; e.visibility_aabb = AABB(Vector3(-28, -4, -28), Vector3(56, 10, 56))
 	_weather()
 
 func _recipe(n: String, copies: int, count: int, life: float, spread: float, sp: Array, grav: float, size: Array, ramp: Array, tex: String, glow: float, streak := false) -> void:
@@ -84,11 +89,11 @@ func glow(p: Vector3, c: Color, e: float, r: float, life: float) -> void:
 func _until(n: Node3D, life: float, f: Callable) -> void:
 	for i in range(clocks.size() - 1, -1, -1): if clocks[i][0] == n: clocks.remove_at(i)
 	clocks.append([n, t, life, f])
-func burst(kind: float, p: Vector3, size: Vector2, c: Color, life: float, basis_ := Basis.IDENTITY) -> void:
+func burst(kind: float, p: Vector3, size: Vector2, c: Color, life: float, basis_ := Basis.IDENTITY, from := 0.0) -> void: # from: skip the flash it opens with
 	var m := bursts[burst_at]; burst_at = (burst_at + 1) % bursts.size()
 	(m.mesh as PlaneMesh).size = size; m.global_transform = Transform3D(basis_, p); m.visible = true
-	m.set_instance_shader_parameter("kind", kind); m.set_instance_shader_parameter("tone", c); m.set_instance_shader_parameter("k", 0.0)
-	_until(m, life, func(k): m.set_instance_shader_parameter("k", k))
+	m.set_instance_shader_parameter("kind", kind); m.set_instance_shader_parameter("tone", c); m.set_instance_shader_parameter("k", from)
+	_until(m, life, func(k): m.set_instance_shader_parameter("k", lerpf(from, 1.0, k)))
 func stain(p: Vector3, size: float) -> void:
 	var d := decals[next_decal]; next_decal = (next_decal + 1) % decals.size()
 	d.position = Vector3(p.x, 0.1, p.z); d.rotation.y = randf() * TAU; d.size = Vector3(size, 1.4, size) * Vector3(1.5, 1, 1.5); d.visible = true
@@ -116,6 +121,7 @@ func fling(p: Vector3, dir: Vector3, n: int) -> void:
 
 # Gone from the match: let it shrink away in a breath instead of blinking out.
 func _bye(n: Node3D, life: float) -> void:
+	if n.has_meta("tail"): n.get_meta("tail").emitting = false
 	n.set_meta("free", true); var s := n.scale; var at := n.position; var v: Vector3 = n.get_meta("v", Vector3.ZERO); var flat: bool = n.has_meta("flat")
 	var glows := n.find_children("*", "OmniLight3D", true, false).map(func(l): return [l, l.light_energy]); var born := t
 	_until(n, life, func(k):
@@ -138,10 +144,10 @@ func warm() -> void:
 		q.l.append({"id": id, "x": far.x, "y": far.z, "team": tm, "by": 0}); q.m.append({"id": id, "k": 1, "x": far.x, "y": far.z, "team": tm, "hp": 1.0, "by": 0}); id -= 1
 		for k in ["storm", "storm2"]: var m := _mi(funnel(k), _mat("water", tm, {"swirl": 2.2 if k == "storm" else 3.4, "density": 0.34, "twist": 1.5}), false); add_child(m); m.position = far; m.set_meta("free", true); _until(m, 0.1, func(_k): pass)
 		for k in ["mill", "mill2"]: var m := _mi(funnel(k), _mat("water", tm, {"swirl": 3.0, "density": 0.45, "twist": 1.2} if tm else {"swirl": 3.0, "density": 0.45, "twist": 1.2, "col": Color("35c4f0")}), false); add_child(m); m.position = far; m.set_meta("free", true); _until(m, 0.1, func(_k): pass)
-		wake(far, far + Vector3(3, 0, 0), tm)
+		vapor(far, tm, false); vapor(far, tm, true)
 		puff("spark", far, col(tm)); puff("ash", far, col(tm))
 	var sw := _mi(funnel("swirl"), _swirl_mat(), false); add_child(sw); sw.position = far; sw.set_meta("free", true); _until(sw, 0.1, func(_k): pass)
-	for n in ["blood", "mist", "gush", "dust", "spray", "drops", "chips"]: puff(n, far)
+	for n in ["blood", "mist", "gush", "dust", "spray", "drops", "chips", "steam", "tail"]: puff(n, far)
 	burst(0, far, Vector2.ONE, ALLY, 0.1); glow(far, ALLY, 0.1, 1, 0.1)
 	frame(q, 0.0)
 
@@ -245,11 +251,14 @@ func crest(team: int) -> MeshInstance3D:
 	var m := _mi(bodies.crest, _mat("crest", team), false); m.set_instance_shader_parameter("seed", randf()); return m
 # Was it the Floodmancer's water that just ended here?
 func wet_at(x: float, y: float) -> bool: return live.values().any(func(n): return n.has_meta("wet") and Vector2(n.position.x - x, n.position.z - y).length() < 3.0)
+# The long trail of water behind a lance. It is left hanging in the air when the lance is gone.
+func _tail(p: Vector3) -> GPUParticles3D:
+	var a: Array = pools.tail; pool_at.tail = (pool_at.tail + 1) % a.size(); var e: GPUParticles3D = a[pool_at.tail]; e.global_position = p; e.restart(); e.emitting = true; return e
 func _shot(q: Dictionary) -> Node3D:
 	var n := Node3D.new()
 	match q.k:
 		"spout": n.free(); return _spout(q.team)
-		"tusk": n.add_child(lance(q.team)); n.set_meta("wet", true); _light(n, q.team, 2.2, 5, 0.2)
+		"tusk": n.add_child(lance(q.team)); n.set_meta("wet", true); _light(n, q.team, 2.2, 5, 0.2); n.set_meta("tail", _tail(Vector3(q.x, 1.35, q.y)))
 		"ammo": n.add_child(orb(q.team)); n.set_meta("wet", true); _light(n, q.team, 2.4, 6, 0.4)
 		"wave":
 			n.add_child(crest(q.team)); n.set_meta("flat", true); _light(n, q.team, 1.6, 7, 0.8)
@@ -270,6 +279,7 @@ func frame(s: Dictionary, dt: float) -> void:
 		var n := _keep(seen, "p%d" % q.id, _shot.bind(q)); var p := Vector3(q.x, 0, q.y)
 		if n.has_meta("was") and dt > 0: n.set_meta("v", (p - n.get_meta("was")) / dt)
 		n.set_meta("was", p)
+		if n.has_meta("tail"): n.get_meta("tail").global_transform = Transform3D(Basis(Vector3.UP, PI / 2 - q.a) * Basis(Vector3.RIGHT, PI / 2), p + Vector3(0, 1.35, 0) - Vector3(cos(q.a), 0, sin(q.a)) * 1.5)
 		var big := _grow(n, 0.1); n.scale = Vector3(1, big, 1) if q.k == "wave" else Vector3.ONE * big
 		match q.k:
 			"spout": n.position = p; n.rotation.y = 0
@@ -305,7 +315,7 @@ func frame(s: Dictionary, dt: float) -> void:
 			for j in 3: var b := SphereMesh.new(); b.radius = 0.07; b.height = 0.14; b.radial_segments = 10; b.rings = 6; var o := _mi(b, _bead(), false); o.position = Vector3(cos(j * TAU / 3) * 0.9, 0.45 + j * 0.09, sin(j * TAU / 3) * 0.9); n.add_child(o)
 			add_child(n); swirls[i] = n
 		elif not on and swirls.has(i): _bye(swirls[i], 0.18); swirls.erase(i)
-		if swirls.has(i): var n: Node3D = swirls[i]; n.scale = Vector3.ONE * _grow(n, 0.18); n.position = Vector3(u.x, 2.65 + 0.05 * sin(t * 5) + (sin(u.vt * PI) * 3.2 if u.fl & Sim.VAULT else 0.0), u.y); n.rotation.y -= dt * 9.0
+		if swirls.has(i): var n: Node3D = swirls[i]; n.scale = Vector3.ONE * _grow(n, 0.18); n.position = Vector3(u.x, 2.65 + 0.05 * sin(t * 5) + (sin(u.vt * PI) * u.vh if u.fl & Sim.VAULT else 0.0), u.y); n.rotation.y -= dt * 9.0
 	for k in live.keys():
 		if not seen.has(k): _bye(live[k], 0.3 if k[0] == "m" else 0.12); live.erase(k)
 	for i in s.u.size():
@@ -331,23 +341,12 @@ func _mill(i: int, u: Dictionary, dt: float) -> void:
 	if not mills.has(i): return
 	var n: Node3D = mills[i]; n.position = Vector3(u.x, 0.06, u.y); n.rotation.y -= dt * 11.0; n.scale = n.scale.lerp(Vector3.ONE * (1.0 if on else 0.2), min(1.0, dt * 14)); n.visible = on or n.scale.x > 0.3
 	if on and randf() < dt * 26: var a := randf() * TAU; puff("drops", n.position + Vector3(cos(a) * 3.0, 0.6, sin(a) * 3.0), Color.WHITE, Vector3(sin(a), 0.7, -cos(a)))
-# The rope of water a teleport draws, and the splash where the swimmer comes up.
-func _rope() -> ArrayMesh:
-	if bodies.has("rope"): return bodies.rope
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var nu := 16; var nv := 56
-	for v in nv + 1:
-		for u in nu + 1: st.set_uv(Vector2(u / float(nu), v / float(nv))); st.add_vertex(Vector3(0, 0, v / float(nv)))
-	for v in nv:
-		for u in nu:
-			var i := v * (nu + 1) + u
-			for q in [i, i + 1, i + nu + 1, i + 1, i + nu + 2, i + nu + 1]: st.add_index(q)
-	bodies.rope = st.commit(); bodies.rope.custom_aabb = AABB(Vector3(-2, -2, -1), Vector3(4, 4, 64)); return bodies.rope
-func wake(a: Vector3, b: Vector3, team: int) -> void:
-	var m := _mi(_rope(), _mat("wake", team), false); m.set_meta("free", true); add_child(m); m.global_transform = Transform3D(Basis(Vector3.UP, atan2(b.x - a.x, b.z - a.z)), Vector3(a.x, 0.95, a.z))
-	m.set_instance_shader_parameter("len", Vector2(b.x - a.x, b.z - a.z).length()); m.set_instance_shader_parameter("seed", randf() * 9); m.set_instance_shader_parameter("k", 0.0)
-	_until(m, 0.75, func(k): m.set_instance_shader_parameter("k", k))
-func surface(p: Vector3, c: Color) -> void:
-	puff("spray", p + Vector3(0, 0.4, 0)); puff("drops", p + Vector3(0, 1.0, 0)); burst(0, p * Vector3(1, 0, 1) + Vector3(0, 0.12, 0), Vector2(3.6, 3.6), c, 0.35)
+# A teleport's water: a figure of it where somebody left, tearing away upwards, and one drawn together where they arrive.
+func vapor(p: Vector3, team: int, come: bool) -> void:
+	if not bodies.has("figure"): bodies.figure = _funnel(0.44, 0.17, 2.75, 0.1)
+	var m := _mi(bodies.figure, _mat("vapor", team), false); m.set_meta("free", true); m.position = Vector3(p.x, 0.05, p.z); m.extra_cull_margin = 3.0; add_child(m)
+	m.set_instance_shader_parameter("come", float(come)); m.set_instance_shader_parameter("seed", randf() * TAU); m.set_instance_shader_parameter("k", 0.0)
+	_until(m, 0.26 if come else 0.55, func(k): m.set_instance_shader_parameter("k", k))
 var _sm: ShaderMaterial
 func _swirl_mat() -> ShaderMaterial:
 	if _sm == null: _sm = ShaderMaterial.new(); _sm.shader = load("res://shaders/water.gdshader"); _sm.set_shader_parameter("col", Color(0.45, 1.0, 0.85)); _sm.set_shader_parameter("swirl", 5.0); _sm.set_shader_parameter("twist", 2.0); _sm.set_shader_parameter("density", 2.2)
@@ -409,16 +408,20 @@ func event(e: Array, s: Dictionary) -> void:
 			for i in 7: stain(p + Vector3(randfn(0, 1.2), 0, randfn(0, 1.2)), randf_range(1.2, 3.4))
 		"tele":
 			var tm: int = world.side.call(world.main.roster[int(e[5])].team); var c := col(tm); var a := Vector3(e[1], 0.5, e[2]); var b := Vector3(e[3], 0.5, e[4])
-			if a.distance_to(b) > 1.0: wake(a, b, tm)
-			puff("spray", a, Color.WHITE, (b - a).normalized() + Vector3(0, 0.6, 0)); puff("drops", a); glow(b + Vector3(0, 1.4, 0), c, 2.5, 7, 0.35)
+			puff("steam", a + Vector3(0, 1.0, 0)); vapor(b, tm, true); puff("drops", b); glow(b + Vector3(0, 1.4, 0), c, 2.0, 6, 0.3)
+			burst(0, b * Vector3(1, 0, 1) + Vector3(0, 0.12, 0), Vector2(3.0, 3.0), c, 0.3, Basis.IDENTITY, 0.3)
+		"swell":
+			var c := col(world.side.call(int(e[3]))); var p := Vector3(e[1], 0.3, e[2]); burst(0, p * Vector3(1, 0, 1) + Vector3(0, 0.12, 0), Vector2.ONE * Sim.SWELL_R * 2.3, c, 0.45)
+			for i in 3: var a := i * TAU / 3 + randf(); puff("spray", p + Vector3(cos(a), 0, sin(a)) * 1.1, Color.WHITE, Vector3(cos(a), 0.9, sin(a)))
 		"cast":
 			var i := int(e[1]); var u = s.u[i]; var c := col(world.side.call(world.main.roster[i].team)); var id: String = Sim.CLASSES[world.main.roster[i].cls].skills[int(e[2])].id
+			if id == "tele": vapor(Vector3(u[0], 0, u[1]), world.side.call(world.main.roster[i].team), false); puff("steam", Vector3(u[0], 0.7, u[1])) # the water is there before the body has gone
 			if id in ["tusk", "wave", "ammo", "spout", "storm", "levi", "geyser", "bomb", "lamp", "puddle"]:
 				var p := Vector3(u[0] + cos(u[3]) * 0.8, 1.6, u[1] + sin(u[3]) * 0.8); glow(p, c, 4, 6, 0.3); puff({"spout": "spray", "storm": "spray", "levi": "spray", "geyser": "spray", "bomb": "spray", "lamp": "spark", "puddle": "spark"}.get(id, "spray"), p, c)
 		"zap":
 			var c := col(world.side.call(int(e[5]))); var a := Vector3(e[1], 1.5, e[2]); var b := Vector3(e[3], 1.3, e[4]); bolt(a, b, c.lerp(Color.WHITE, 0.25)); bolt(a, b, c); puff("spark", b, c.lerp(Color.WHITE, 0.4)); glow(b, c, 3.5, 7, 0.16)
 		"boom":
-			var p := Vector3(e[2], 0.14, e[3]); burst(0, p, Vector2.ONE * float(e[4]) * 2.6, Color(1, 0.72, 0.42), 0.5); burst(3, p, Vector2(34, 34), Color(1.0, 0.8, 0.5), 0.6); puff("dust", p); puff("dust", p + Vector3(0.6, 0, 0.3)); puff("chips", p)
+			var p := Vector3(e[2], 0.14, e[3]); burst(0, p, Vector2.ONE * float(e[4]) * 2.6, Color(1, 0.72, 0.42), 0.5); burst(3, p, Vector2(40, 40), Color(1.0, 0.8, 0.5), 0.6); puff("dust", p); puff("dust", p + Vector3(0.6, 0, 0.3)); puff("chips", p)
 		"burst":
 			var c := col(world.side.call(int(e[4]))); var p := Vector3(e[2], 0.3, e[3])
 			match e[1]:

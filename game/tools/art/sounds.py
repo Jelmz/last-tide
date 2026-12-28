@@ -19,7 +19,7 @@ def wet(s, n, f=(300, 1600)): # squelch: many little resonant pops
     x = np.zeros(int(s * SR)); 
     for _ in range(n): i = int(R.random() ** 1.6 * (s - .06) * SR); t = T(.05); g = R.uniform(*f); x[i:i + len(t)] += np.sin(2 * np.pi * g * t * (1 + 6 * t)) * np.exp(-t / .009) * R.uniform(.3, 1)
     return x
-t = T(.5); put('tele', verb(filt(nz(.5), [300, 2500, 500], [1500, 9000, 1200]) * env(t, .04, .11) + sweep(t, 160, 900, .5) * env(t, .02, .07) * .5 + sweep(t, 90, 45) * env(t, .1, .12) * 1.2, .8, .4))
+t = T(.55); x = filt(nz(.55), [500, 2600, 7000], [2200, 7000, 12000]) * env(t, .015, .12) * .8 + wet(.55, 60, (500, 2600)) * .9 + sweep(t, 700, 180, .5) * env(t, .004, .05) * .7; k = int(.08 * SR); x[k:] += (sweep(t, 150, 420, .6) * env(t, .01, .06) * 1.2)[:-k]; put('tele', verb(x, .35, .22, 3500)) # a hiss of steam, then a drop landing
 t = T(.36); [put(f'swing_{i}', filt(nz(.36), [200, 500 + 200 * i, 150], [900, 3600 + 600 * i, 700]) * np.exp(-((t - .13) / .06) ** 2), .7) for i in range(3)]
 t = T(.8); put('slice', verb(filt(nz(.8), [120, 350, 90], [600, 4200, 500]) * np.exp(-((t - .34) / .1) ** 2) + ring(t, [(730, .4), (1170, .3), (2210, .2)], .16) * (t > .34) * np.exp(-np.maximum(0, t - .34) * 9) * .4, .6, .3))
 t = T(.7); put('boom', verb(sweep(t, 110, 32, .4) * env(t, .003, .16) * 1.6 + filt(nz(.7), 60, 900) * env(t, .002, .1) * 1.6 + filt(nz(.7), 900, 5000) * env(t, .002, .05) * .4, 1.0, .3, 1200))

@@ -35,14 +35,8 @@ var trail_on := 0.0
 var tip_bone := -1
 var cloth: SpringBoneSimulator3D
 var sheets := -1 # where this fighter's cloth is worked out, or -1 when the bones in it swing instead
-const DASH := 0.15 # a teleport is over at once; the body swims after it for this long
-const RISE := 0.27 # it glides on, kicking, and then starts to come up
-const STAND := 0.56
-const GLIDE := 0.7 # the last stretch, in metres, taken gently
-var dash_t := INF
-var dash_from := Vector3.ZERO
-var dash_yaw := 0.0
-var pitch := 0.0 # how far it lies forward in the water
+const RISE := 5.2 # how fast a body gathers itself out of the water again: whole in a fifth of a second
+var melt := 0.0 # turning to water, until the jump
 var easer: Ease
 var staggered := false
 var jumping := false
@@ -50,6 +44,8 @@ var tilt := Vector2.ZERO # leaning into a run and out of a stop
 var unwind := 0.0 # what is left of the last turn when a spin ends
 var lean_to := Vector3.ZERO
 static var eased := {} # models whose clips have been evened out; holding them also keeps them loaded
+const VAULT := 0.84 # the leap as it was drawn, and when in it he lands. In a match it keeps pace with the real one
+const LANDS := 0.62
 const WAKE := 0.2 # seconds the blade leaves its crescent behind it
 
 func setup(c: String, is_foe: bool, is_me: bool, w) -> void:
@@ -150,45 +146,26 @@ func param(k: String, v) -> void: mesh.set_instance_shader_parameter(k, v)
 func act(n: String, secs := 0.0, blend := 0.12) -> void:
 	if not anim.has_animation(n): return
 	var len := anim.get_animation(n).length
-	if n != "tele" and dash_t < INF: dash_t = maxf(dash_t, STAND - 0.1) # anything else you do brings you straight up
 	anim.speed_scale = 1.0; anim.play(n, 0.0, len / secs if secs > 0 else 1.0); anim.seek(0.0); easer.go(blend); acting = secs if secs > 0 else len
 func cast(id: String) -> void:
 	var t: float = Sim.CLASSES[cls].skills.filter(func(s): return s.id == id)[0].cast
 	match id:
-		"whirl", "tele": pass
-		"vault": act("vault", 0.84, 0.12); trail_on = 0.8 # comes down as he lands, at 0.62
-		"slice": act("slice", 0.92, 0.1); trail_on = 0.8 # the damage lands at 0.44 and shows on them a moment later, as the blade gets there
+		"whirl": pass
+		"tele": melt = 0.2
+		"vault": act("vault", VAULT, 0.12)
+		"slice": act("slice", 0.0, 0.07) # the blade gets there as the damage does, and is on its way up again for the next
 		"puddle", "levi", "geyser", "storm", "wave", "ammo": act("cast2" if anim.has_animation("cast2") else "cast", t); charge = 1.0
 		_: act("cast", t); charge = 1.0
-func jumped(a: Vector3, b: Vector3) -> void:
-	trail_pts.clear(); dash_t = INF; act("tele", 0.66, 0.06); charge = 1.4; last = Vector3.INF; jumping = true
-	if a.distance_to(b) > 1.0 and not spinning: dash_t = 0.0; dash_from = a; dash_yaw = atan2(b.x - a.x, b.z - a.z)
-	else: anim.seek(0.36, true); acting = 0.3 # nowhere to swim to: only come up
-# Dive in, swim to where you already are, and rise out of it into your stance.
-func _swim(dt: float) -> void:
-	if spinning or not alive: dash_t = INF
-	if dash_t == INF:
-		if pitch > 0 or body.position != Vector3.ZERO: pitch = 0.0; body.position = Vector3.ZERO
-		return
-	var was := dash_t; dash_t += dt
-	var k := clampf(dash_t / DASH, 0, 1); pitch = 1.38 * (1.0 - smoothstep(RISE, STAND, dash_t))
-	if k < 1: rotation.y = dash_yaw
-	# it turns about its middle, a metre up, and dips a little on the way
-	var lie := sin(pitch); var way := dash_from - position; var off := way * (1.0 - k) + way.normalized() * minf(GLIDE, way.length()) * k * (1.0 - smoothstep(DASH, RISE + 0.12, dash_t)); off.y = 0.75 * lie - 0.25 * sin(k * PI)
-	body.position = Basis(Vector3.UP, -rotation.y) * off + Vector3(0, 0, -1.15 * lie)
-	if cloth:
-		cloth.active = k >= 1 # springs cannot follow anything this fast: let it lie along the body
-		if was < DASH and k >= 1: cloth.reset()
-	if was < DASH and k >= 1 and sheets >= 0: Cloth.one.fresh(sheets)
-	if was < DASH and k >= 1: world.fx.surface(position, team_col)
-	if was < RISE and dash_t >= RISE: world.fx.puff("drops", position + Vector3(0, 0.8, 0))
-	if dash_t > STAND: dash_t = INF
+# There is no way between the two places. The body melts where it stands while the spell is cast, and is whole again at the other end.
+func jumped(_a: Vector3, _b: Vector3) -> void:
+	trail_pts.clear(); trail_on = 0.0; melt = 0.0; gone = 1.0; charge = 1.4; last = Vector3.INF; jumping = true; tilt = Vector2.ZERO; unwind = 0.0
+	if not spinning: acting = 0.0
 func hit(amt: float) -> void:
 	flash = clampf(amt / 300.0, 0.25, 1.0)
 	lean_to = Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized() * clampf(amt / 700.0, 0.04, 0.22)
 	if acting <= 0.05 and not spinning and amt > 40: act("hit", 0.3, 0.1)
 func die(_by: int) -> void:
-	alive = false; spinning = false; _swim(0.0); body.rotation = Vector3.ZERO; if cloth: cloth.active = true
+	alive = false; spinning = false; melt = 0.0; body.rotation = Vector3.ZERO; body.position = Vector3.ZERO
 	param("team", Color(team_col, 0.0)) # the dead belong to nobody
 	act("die", 1.1, 0.1); hurt = 1.0; trail_on = 0
 	# they do not leave in one piece
@@ -210,7 +187,7 @@ func show_state(u: Dictionary, dt: float, _own: bool) -> void:
 		tilt.x = lerpf(tilt.x, clampf(speed * 0.006 + (speed - was_speed) / dt * 0.0016, -0.12, 0.16), 1.0 - exp(-dt * 10))
 	if last != Vector3.INF and last.distance_to(p) > 3.0: jumping = true
 	last = p
-	if u.fl & Sim.VAULT: p.y = sin(clampf(u.vt, 0, 1) * PI) * 3.2
+	if u.fl & Sim.VAULT: p.y = sin(clampf(u.vt, 0, 1) * PI) * u.vh
 	position = p
 	if jumping: # cloth and hair start afresh here instead of being dragged across the map
 		jumping = false
@@ -241,22 +218,25 @@ func show_state(u: Dictionary, dt: float, _own: bool) -> void:
 
 func pose(dt: float, sp: float, u: Dictionary) -> void:
 	acting = max(0.0, acting - dt)
-	if sp > 2.0 and anim.current_animation == "tele" and dash_t > RISE + 0.12: acting = 0.0; dash_t = maxf(dash_t, STAND - 0.1) if dash_t < INF else INF # already running: get up and run
+	if anim.current_animation == "slice" and anim.current_animation_position > 0.1 and anim.current_animation_position < 0.24: trail_on = 0.03 # only the blow itself leaves a mark
+	if u.fl & Sim.VAULT and anim.assigned_animation == "vault": # in the air for as long as the leap takes: the blade comes down as he does
+		anim.speed_scale = 0.0; anim.seek(clampf(u.vt, 0, 1) * LANDS * anim.current_animation_length / VAULT, true); acting = VAULT - LANDS; trail_on = maxf(trail_on, 0.03 if u.vt > 0.7 else 0.0)
 	# Free to run again and already moving: let the legs go, or the body skates along in the end of the last skill.
-	if acting > 0 and not (anim.assigned_animation == "slice" and acting > 0.32) and dash_t == INF and sp > 4.0 and not alive_busy(u.fl) and anim.assigned_animation in ["cast", "cast2", "slice", "vault", "hit", "tele"]: acting = 0.0
+	if acting > 0 and not (anim.assigned_animation == "slice" and acting > 0.32) and sp > 4.0 and not alive_busy(u.fl) and anim.assigned_animation in ["cast", "cast2", "slice", "vault", "hit"]: acting = 0.0
 	if acting <= 0 and not spinning:
 		var going := sp > (1.4 if anim.assigned_animation == "run" else 2.4) # two limits, so a slow step does not flicker between them
 		var n := "stun" if u.fl & Sim.STUN and sp < 2 else ("run" if going else "idle")
 		if anim.current_animation != n: anim.play(n, 0.0); easer.go(0.2)
 		anim.speed_scale = clampf(sp / 8.5, 0.8, 1.75) if n == "run" else 1.0
-	else: anim.speed_scale = 1.0
+	elif not u.fl & Sim.VAULT: anim.speed_scale = 1.0
 	lean_to = lean_to.lerp(Vector3.ZERO, 1.0 - exp(-dt * 10)); lean = lean.lerp(lean_to, 1.0 - exp(-dt * 30))
 	if spinning: tilt = tilt.lerp(Vector2.ZERO, 1.0 - exp(-dt * 10))
-	_swim(dt); body.rotation = Vector3(lean.x + tilt.x + pitch, 0, lean.z + tilt.y)
+	body.position.y = gone * gone * 0.3; body.rotation = Vector3(lean.x + tilt.x, 0, lean.z + tilt.y)
 	fade(dt); _trail(dt)
 func alive_busy(fl: int) -> bool: return (fl & (Sim.BUSY | Sim.VAULT | Sim.STUN | Sim.RECOVER | Sim.SPIN)) != 0
 func fade(dt: float) -> void:
-	gone = max(0.0, gone - dt * 4.6); flash = max(0.0, flash - dt * 5.5); charge = max(0.0, charge - dt * 3.2)
+	melt = maxf(0.0, melt - dt); gone = minf(1.0, gone + dt * 13.0) if melt > 0 else maxf(0.0, gone - dt * RISE)
+	flash = max(0.0, flash - dt * 5.5); charge = max(0.0, charge - dt * 3.2)
 	param("gone", gone); param("flash", flash); param("charge", charge); param("hurt", hurt)
 func finish(dt: float) -> void: fade(dt); _trail(dt)
 func _trail(dt: float) -> void:

@@ -9,7 +9,7 @@ const Hud = preload("res://core/hud.gd")
 const Menu = preload("res://core/menu.gd")
 const Sound = preload("res://core/sound.gd")
 const Cursor = preload("res://ui/cursor.gd")
-const TIPS := ["Hold a skill on an enemy to lock on. The pointer gains a ring while you are locked.", "Teleport can carry you out of hit recovery.", "Leviathan's body stops an Undertow.", "A swirl over an enemy's head means every hit holds them longer.", "Buildings and wrecks stop shots. Fight from behind them.", "Storm lamps go out if you travel two screens away.", "A waterbomb lands sooner the closer you throw it."]
+const TIPS := ["Hold a skill on an enemy to lock on. The pointer gains a ring while you are locked.", "Teleport carries you out of hit recovery, always at the same speed.", "A teleport ends your lock. Keep the mouse on yourself and click them again to follow.", "A locked teleport always lands right behind them.", "Leviathan's body stops an Undertow.", "A swirl over an enemy's head means every hit holds them longer.", "Buildings and wrecks stop shots. Fight from behind them.", "Storm lamps go out if you travel too far away.", "A waterbomb lands sooner the closer you throw it."]
 
 var world: World
 var hud: Hud
@@ -45,7 +45,6 @@ var delay := 0.09
 var glide := Vector2.ZERO # how far the camera still trails behind you after a teleport
 var glide_v := Vector2.ZERO
 var shown = null # the moment others are drawn at. It runs with the frames and is only ever nudged, so they never lurch.
-var trust := 0.0 # until when to believe our own teleport while the server still says we are where we were
 var waiting := [] # what happened to others, shown when their picture gets there: [moment, event, state]
 var wins := [0, 0]
 var goal := 5
@@ -123,7 +122,7 @@ func quit() -> void:
 # ---- Matches ----
 func begin(r: Array, you: int, practice := false) -> void:
 	room = practice; Sim.TIDE.start = INF if room else tide_from
-	roster = r; me = you; snaps = []; latest = {}; log = []; pred = null; clock = null; shown = null; glide = Vector2.ZERO; glide_v = Vector2.ZERO; trust = 0; waiting = []
+	roster = r; me = you; snaps = []; latest = {}; log = []; pred = null; clock = null; shown = null; glide = Vector2.ZERO; glide_v = Vector2.ZERO; waiting = []
 	press = 0; seq = 0; hold = null; running = false; watch = 0; finished = false; took = ""; net_acc = 0
 	for q in roster: q.team = int(q.team)
 	ghost = Sim.new(roster); ghost.ghost = true
@@ -154,6 +153,7 @@ func step_local(dt: float) -> void:
 		m.step()
 		if room:
 			for u in m.units: u.hp = u.max
+			m.units[1].x = 2.5; m.units[1].y = -2.5 # on its post: a landing Millwright cannot push it about
 		var s := m.snapshot()
 		if m.units[me].alive: s.me = m.own(m.units[me]).duplicate(true)
 		take(s, i.s)
@@ -193,14 +193,11 @@ func take(s: Dictionary, ack: int) -> void:
 	ghost.adopt(s, me)
 	for i in log: ghost.foresee(me, i)
 	var u := ghost.units[me]
-	if old == null: pred = {"x": u.x, "y": u.y, "px": u.x, "py": u.y, "ex": 0.0, "ey": 0.0, "vt": _vt(u), "pvt": _vt(u), "face": u.face, "pface": u.face}
+	if old == null: pred = {"x": u.x, "y": u.y, "px": u.x, "py": u.y, "ex": 0.0, "ey": 0.0, "vt": _vt(u), "pvt": _vt(u), "vh": 0.0, "face": u.face, "pface": u.face}
 	else:
 		var dx: float = u.x - pred.x
 		var dy: float = u.y - pred.y
 		pred.x = u.x; pred.y = u.y; pred.px += dx; pred.py += dy; pred.ex -= dx; pred.ey -= dy
-		# Hit in the middle of a teleport? The server holds you a moment longer than we guessed, then lets you go. Stay where
-		# you landed until it has caught up, instead of being thrown back and jumping again.
-		if Vector2(dx, dy).length() > 2.5: trust = now() + 0.4 if Vector2(pred.ex, pred.ey).length() > 2.5 else 0.0
 static func _vt(u) -> float: return u.vault.t / u.vault.d if u.vault != null else 0.0
 # Our own casts and landings were already shown the instant we made them.
 func mine_already(e: Array) -> bool:
@@ -311,7 +308,11 @@ func _unhandled_input(e: InputEvent) -> void:
 
 # Aim is measured from where you are, not from the camera, which may still be gliding after you.
 func mouse_world() -> Vector2: return world.ground_at(get_viewport().get_mouse_position()) - glide
-func pick() -> int: return world.pick(get_viewport().get_mouse_position())
+# The enemy under the mouse, or while the camera is still coming after a teleport, the one who will be under it when it gets there.
+func pick() -> int:
+	var i: int = world.pick(get_viewport().get_mouse_position())
+	if i < 0 and glide.length() > 0.3: var p := mouse_world(); i = world.pick(world.screen_of(p.x, p.y, 0.0))
+	return i
 func read_input() -> Dictionary:
 	var a := mouse_world()
 	var i := {"ax": a.x, "ay": a.y, "b": 0, "n": press, "sk": 0, "tg": -1}
@@ -336,10 +337,8 @@ func send_input() -> Dictionary:
 		var jumped := ev.any(func(e): return e[0] == "tele")
 		if jumped:
 			var from := Vector2(pred.x + pred.ex, pred.y + pred.ey)
-			# The server has let us go after a wait and we were already drawn there: nothing more to show.
-			if from.distance_to(Vector2(u.x, u.y)) < 2.5 and Vector2(pred.ex, pred.ey).length() > 2.5: ev = ev.filter(func(e): return e[0] != "tele")
-			glide += from - Vector2(u.x, u.y); pred.ex = 0.0; pred.ey = 0.0; trust = 0.0
-		pred.pvt = 0.0 if jumped else pred.vt; pred.vt = _vt(u); pred.pface = u.face if jumped else pred.face; pred.face = u.face
+			glide += from - Vector2(u.x, u.y); pred.ex = 0.0; pred.ey = 0.0
+		pred.pvt = 0.0 if jumped else pred.vt; pred.vt = _vt(u); pred.vh = u.vault.h if u.vault != null else pred.vh; pred.pface = u.face if jumped else pred.face; pred.face = u.face
 		pred.px = u.x if jumped else pred.x; pred.py = u.y if jumped else pred.y; pred.x = u.x; pred.y = u.y
 		if ev.size():
 			var v := {"u": latest.u.duplicate()}
@@ -378,7 +377,7 @@ func between(t: float, dt: float) -> Dictionary:
 		var u: Array = a.u[i]
 		var v: Array = b.u[i]
 		var far: bool = Vector2(u[0] - v[0], u[1] - v[1]).length() > 2.5 # a teleport: do not slide across it
-		out.u.append({"x": u[0] if far else lerpf(u[0], v[0], k), "y": u[1] if far else lerpf(u[1], v[1], k), "hp": v[2], "face": lerp_angle(u[3], v[3], k), "fl": int(v[4]) | (Sim.VAULT if u[7] and int(v[4]) & Sim.ALIVE else 0), "st": v[5], "cd": v[6], "vt": lerpf(u[7], v[7] if v[7] else (1.0 if u[7] else 0.0), k), "lock": int(v[8]), "max": roster[i].max})
+		out.u.append({"x": u[0] if far else lerpf(u[0], v[0], k), "y": u[1] if far else lerpf(u[1], v[1], k), "hp": v[2], "face": lerp_angle(u[3], v[3], k), "fl": int(v[4]) | (Sim.VAULT if u[7] and int(v[4]) & Sim.ALIVE else 0), "st": v[5], "cd": v[6], "vt": lerpf(u[7], v[7] if v[7] else (1.0 if u[7] else 0.0), k), "vh": maxf(u[9], v[9]), "lock": int(v[8]), "max": roster[i].max})
 	for p in b.p:
 		var o: Array = old.get(int(p[0]), p)
 		out.p.append({"id": int(p[0]), "k": p[1], "x": lerpf(o[2], p[2], k), "y": lerpf(o[3], p[3], k), "a": lerp_angle(o[4], p[4], k), "team": side(int(p[5])), "rr": lerpf(o[6], p[6], k)})
@@ -406,12 +405,12 @@ func _process(dt: float) -> void:
 		var q := clampf((net_acc if ws else local.acc) / Sim.DT, 0, 1)
 		var row := ghost.row(g)
 		var e := exp(-dt * 14)
-		if now() < trust: pass
-		elif Vector2(pred.ex, pred.ey).length() > 2.5: glide += Vector2(pred.ex, pred.ey); pred.ex = 0.0; pred.ey = 0.0 # it never happened: go back, smoothly for the camera
+		if Vector2(pred.ex, pred.ey).length() > 2.5: glide += Vector2(pred.ex, pred.ey); pred.ex = 0.0; pred.ey = 0.0 # it never happened: go back, smoothly for the camera
 		else: pred.ex *= e; pred.ey *= e
 		u.x = lerpf(pred.px, pred.x, q) + pred.ex; u.y = lerpf(pred.py, pred.y, q) + pred.ey
 		u.face = lerp_angle(pred.pface, pred.face, q); u.fl = row[4] | Sim.ALIVE; u.st = row[5]; u.cd = g.cd.map(func(c): return maxf(0.0, c - q * Sim.DT))
 		u.vt = lerpf(pred.pvt, pred.vt if pred.vt > 0 else (1.0 if pred.pvt > 0 else 0.0), q)
+		u.vh = pred.vh
 		if pred.pvt > 0: u.fl |= Sim.VAULT # still coming down until this step is drawn
 		if hold != null and not hold.up: lock = row[8]
 		var o: Array = latest.u[me]
@@ -429,7 +428,7 @@ func _process(dt: float) -> void:
 		if l.is_empty(): l = s.u.filter(func(u): return u.fl & Sim.ALIVE)
 		if l.size(): focus = l[watch % l.size()]
 	# The camera sets off gently, sweeps after you and settles, all in about a third of a second.
-	var w := 15.0
+	var w := 17.0
 	var c := glide_v + glide * w
 	glide_v = (glide_v - c * w * dt) * exp(-w * dt); glide = (glide + c * dt) * exp(-w * dt)
 	world.frame(s, dt, focus, own)

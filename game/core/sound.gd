@@ -83,6 +83,7 @@ func event(e: Array, s: Dictionary, _focus: Vector3) -> void:
 		"phit": at_place("hit", e[1], e[2], -9, 3)
 		"kill": at_place("kill", e[3], e[4], 3)
 		"tele": at_place("tele", e[3], e[4], -5)
+		"swell": at_place("splash", e[1], e[2], -13)
 		"boom": at_place("boom", e[2], e[3], -1)
 		"zap": at_place("zap", e[1], e[2], -7, 2)
 		"stun": var u = s.u[int(e[1])]; at_place("stun", u[0], u[1], -4)

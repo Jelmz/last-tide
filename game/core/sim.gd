@@ -25,16 +25,19 @@ const STORM_TIME := 25.0
 const LEASH := 56.0
 const WHIRL := 10.0
 const SPIN_EVERY := 0.16
-const REC_TELE := 0.12
 const STAGGER := 0.3
 const SWIRL := 4.0
 const SWIRL_K := 1.7
 const SWIRL_MIN := 0.2
-const TELE_RANGE := 15.0
+const TELE_RANGE := 18.0
+const SCREEN := {"x": 18.0, "lean": 0.306, "up": 18.2, "down": 10.3}
+const STOMP := 0.32
+const SWELL_R := 2.0
+const SWELL_EVERY := 0.6
 const CELL := 10.0
 const RANGE := {"mill": 4.0, "lamp": 9.0, "sea": 4.0, "fossil": 12.0}
 const BOT_NAMES := ["Bramble", "Cutter", "Dory", "Fathom", "Gannet", "Hollis", "Isobar", "Jetsam", "Kelp", "Limpet", "Marrow", "Nettle", "Oakum", "Pilchard", "Quill", "Rudder"]
-const OWN := ["x", "y", "face", "n", "sk", "lock", "jump", "press", "dest", "act", "whirl", "vault", "atk", "swung", "spun", "cd", "stun", "stunSafe", "rec", "swirl", "storm", "wet", "input"]
+const OWN := ["x", "y", "face", "n", "sk", "lock", "spent", "press", "dest", "act", "whirl", "vault", "atk", "spun", "cd", "stun", "stunSafe", "rec", "swirl", "storm", "wet", "input"]
 
 static var CLASSES := {}
 static var CLASS_IDS := []
@@ -42,6 +45,8 @@ static var SOLIDS := []
 static var TIDE := {}
 static var REC := {}
 static var PETS := {}
+static var HIT_DELAY := {}
+static var LEAP := {}
 static var ARENA := 105.0
 static var SPAWN := 38.0
 static var SPIN_DMG := 120.0
@@ -53,11 +58,11 @@ static var grid := {}
 static func load_data() -> void:
 	if not CLASSES.is_empty(): return
 	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://core/data.json"))
-	CLASSES = d.CLASSES; CLASS_IDS = d.CLASS_IDS; TIDE = d.TIDE; REC = d.REC; PETS = d.PETS
+	CLASSES = d.CLASSES; CLASS_IDS = d.CLASS_IDS; TIDE = d.TIDE; REC = d.REC; PETS = d.PETS; HIT_DELAY = d.HIT_DELAY; LEAP = d.VAULT
 	ARENA = d.ARENA; SPAWN = d.SPAWN; SPIN_DMG = d.SPIN_DMG; PROTO = int(d.PROTO); WIN_AT = int(d.WIN_AT); SOLIDS = d.SOLIDS
 	for id in CLASS_IDS:
 		for s in CLASSES[id].skills:
-			s.move = s.get("move", false); s.swing = s.get("swing", 0.0)
+			s.move = s.get("move", false)
 	for o in SOLIDS:
 		o.r = o.get("r", 0.0)
 		for a in range(int(floor((o.x - o.b - 2) / CELL)), int(floor((o.x + o.b + 2) / CELL)) + 1):
@@ -132,7 +137,9 @@ static func run_to(p, dest: Dictionary, speed: float, dt: float) -> bool:
 	return false
 
 # What a player sees at once, measured from the middle of their screen.
-static func on_screen(dx: float, dy: float) -> bool: return abs(dx - dy) * sqrt(0.5) < 15 and abs(dx + dy) * sqrt(0.5) < 11.5
+static func on_screen(dx: float, dy: float) -> bool:
+	var up := -(dx + dy) * sqrt(0.5)
+	return up < SCREEN.up and -up < SCREEN.down and abs(dx - dy) * sqrt(0.5) < SCREEN.x + SCREEN.lean * up
 static func blocked(x0: float, y0: float, x1: float, y1: float) -> bool:
 	var L := hyp(x1 - x0, y1 - y0)
 	var mx := (x0 + x1) / 2
@@ -166,14 +173,14 @@ class Unit:
 	var n := 0
 	var sk := 0
 	var lock := -1
-	var jump := false
+	var spent := false
 	var press = null
 	var dest = null
 	var act = null
 	var whirl = null
 	var vault = null
 	var atk := 0.0
-	var swung := 0.0
+	var delays := {}
 	var spun := 0.0
 	var stun := 0.0
 	var stunSafe := 0.0
@@ -234,9 +241,9 @@ func set_input(u: Unit, i: Dictionary) -> void:
 		if i.n != u.n:
 			u.n = i.n; u.dest = null
 			u.lock = -1 if u.skills[sk].id == "whirl" else target(u, i.tg)
-			u.jump = true; u.press = {"sk": sk, "ax": i.ax, "ay": i.ay}
+			u.spent = false; u.press = {"sk": sk, "ax": i.ax, "ay": i.ay}
 		elif sk != u.sk:
-			if sk == 0: u.jump = true
+			u.spent = false
 			if u.press != null: u.press.sk = sk
 		u.sk = sk
 	elif i.b == RUN:
@@ -295,8 +302,25 @@ func stun(u: Unit, secs: float, always := false) -> void:
 	u.act = null; u.whirl = null; u.press = null
 	emit(["stun", u.i])
 
+# A light push away from somebody, with a moment of hit recovery and no damage.
+func shove(u: Unit, from: Unit, far: float, rec: float) -> void:
+	if ghost or not u.alive or u.vault != null or u.whirl != null: return
+	var dx := u.x - from.x
+	var dy := u.y - from.y
+	var a := atan2(dy, dx) if hyp(dx, dy) > 0.01 else from.face
+	u.x += cos(a) * far; u.y += sin(a) * far; collide(u)
+	u.rec = max(u.rec, max(SWIRL_MIN, rec * SWIRL_K) if u.swirl > 0 else rec)
+# May this shot hit that target now? If so the hit is noted: once per shot, or by the skill's next hit delay if it has one.
+func lands(s: Dictionary, v, key: int) -> bool:
+	var wait: float = HIT_DELAY.get(s.k, 0.0)
+	if wait == 0.0:
+		if s.hit.has(key): return false
+		s.hit[key] = 1; return true
+	if v.delays.get(s.k, -INF) > t + EPS: return false
+	v.delays[s.k] = t + wait; return true
+
 func shot(u: Unit, k: String, ang: float, sp: float, r: float, dmg: float, life: float, extra := {}) -> void:
-	var s := {"id": next_id, "k": k, "x": u.x + cos(ang) * 0.6, "y": u.y + sin(ang) * 0.6, "a": ang, "sp": sp, "r": r, "dmg": dmg, "life": life, "by": u.i, "team": u.team, "hit": {}, "pierce": false, "rehit": 0.0, "homing": false, "tg": -1, "rr": 0.0}
+	var s := {"id": next_id, "k": k, "x": u.x + cos(ang) * 0.6, "y": u.y + sin(ang) * 0.6, "a": ang, "sp": sp, "r": r, "dmg": dmg, "life": life, "by": u.i, "team": u.team, "hit": {}, "pierce": false, "homing": false, "tg": -1, "rr": 0.0}
 	next_id += 1
 	s.merge(extra, true)
 	shots.append(s)
@@ -314,13 +338,9 @@ func turn(u: Unit, a: Dictionary) -> void:
 
 func start(u: Unit, p: Dictionary) -> void:
 	var s: Dictionary = u.skills[p.sk]
-	var a := {"sk": p.sk, "tg": u.lock, "ax": p.ax, "ay": p.ay, "t": 0.0}
-	if s.id == "tele":
-		if not u.jump or u.lock < 0: a.tg = target(u, u.input.tg)
-		if u.rec > 0: a.t = -REC_TELE
-	if s.id == "tele": u.atk = floorf(s.cast / DT + 1e-6) * DT - a.t
-	elif not s.move: u.atk = min(0.0, u.atk) + s.cast - a.t
-	if s.swing > 0: u.swung = s.swing
+	var a := {"sk": p.sk, "tg": u.lock, "ax": p.ax, "ay": p.ay, "t": 0.0, "n": u.n}
+	if s.id == "tele": u.atk = floorf(s.cast / DT + 1e-6) * DT
+	elif not s.move: u.atk = min(0.0, u.atk) + s.cast
 	if s.id == "whirl": a.tg = -1; u.stun = 0.0; u.rec = 0.0
 	turn(u, aim_of(u, a))
 	u.act = a; u.press = null
@@ -340,11 +360,16 @@ func fire(u: Unit, a: Dictionary) -> void:
 	var ang := atan2(aim.y - u.y, aim.x - u.x) if dist > 0.6 else u.face
 	match s.id:
 		"tele":
-			var p := reach(u, ang, dist, min(TELE_RANGE, max(0.0, dist - 0.8) if a.tg >= 0 else TELE_RANGE))
+			var locked: bool = a.tg >= 0
+			var onto := locked and (dist <= TELE_RANGE or on_screen(aim.x - u.x, aim.y - u.y))
+			var p := {"x": aim.x - STOMP, "y": aim.y - STOMP} if onto else reach(u, ang, dist, TELE_RANGE)
 			var x0 := u.x
 			var y0 := u.y
 			collide(p)
-			u.x = p.x; u.y = p.y; u.jump = false
+			if onto and blocked(p.x, p.y, aim.x, aim.y): p.x = aim.x; p.y = aim.y
+			u.x = p.x; u.y = p.y
+			if onto: u.face = PI / 4
+			if a.n == u.n: u.lock = -1; u.spent = locked
 			emit(["tele", x0, y0, u.x, u.y, u.i])
 			for q in pets:
 				if q.by == u.i: crash(q, u)
@@ -355,12 +380,13 @@ func fire(u: Unit, a: Dictionary) -> void:
 			for f in near(u.x, u.y, 2.9, u.team):
 				if hyp(f.x - u.x, f.y - u.y) > 0.9 and abs(ang_diff(atan2(f.y - u.y, f.x - u.x), ang)) > 0.95: continue
 				if shielded(u, f, "levi"): emit(["block", f.x, f.y])
-				else: hurt(f, 420, u.i, REC.slice)
-			cut_things(u, 2.9, 420)
+				else: hurt(f, 225, u.i, REC.slice)
+			cut_things(u, 2.9, 225)
 		"vault":
-			var p := reach(u, ang, dist, 11)
+			var p := reach(u, ang, dist, LEAP.range)
 			collide(p)
-			u.vault = {"t": 0.0, "d": 0.62, "x0": u.x, "y0": u.y, "x1": p.x, "y1": p.y}
+			var k: float = min(1.0, hyp(p.x - u.x, p.y - u.y) / LEAP.range)
+			u.vault = {"t": 0.0, "d": LEAP.quick + LEAP.slow * k, "h": LEAP.low + LEAP.high * k, "x0": u.x, "y0": u.y, "x1": p.x, "y1": p.y}
 		"lamp":
 			var p := reach(u, ang, dist, 14)
 			var mine := lamps.filter(func(l): return l.by == u.i and l.hp > 0)
@@ -370,12 +396,12 @@ func fire(u: Unit, a: Dictionary) -> void:
 		"puddle": field(u, "puddle", reach(u, ang, dist, 16), 0.12)
 		"geyser": field(u, "geyser", reach(u, ang, dist, 16), 0.45)
 		"bomb": field(u, "bomb", reach(u, ang, dist, 16), 0.4 + 0.07 * min(dist, 16.0))
-		"spout": shot(u, "spout", ang, 12, 1.05, 200, 1.9, {"pierce": true, "rehit": 0.5, "base": ang, "ph": rand.call() * 6.28})
+		"spout": shot(u, "spout", ang, 3.6, 1.05, 300, 1.9, {"pierce": true, "base": ang, "turn": 0.0, "veer": 0.0, "tick": DT})
 		"storm": u.storm = STORM_TIME
 		"levi": summon(u)
 		"tusk": shot(u, "tusk", ang, 32, 0.4, 350, 0.9, {"pierce": true})
 		"wave":
-			shot(u, "wave", ang, 16, 0, 30, 3.45, {"x": u.x, "y": u.y, "rr": 0.8, "half": 0.55})
+			shot(u, "wave", ang, 9.6, 0, 45, 5.75, {"x": u.x, "y": u.y, "rr": 0.8, "half": 0.55})
 		"ammo": shot(u, "ammo", ang, 7.5, 0.5, 125, 13.5, {"homing": true, "tg": a.tg})
 
 # Something that goes off at a spot after d seconds: a charged puddle, a geyser, a bomb in the air.
@@ -386,7 +412,7 @@ func field(u: Unit, k: String, p: Dictionary, d: float) -> void:
 func summon(u: Unit) -> void:
 	pets = pets.filter(func(q): return q.by != u.i)
 	var hp: float = PETS.levi.hp
-	pets.append({"id": next_id, "k": "levi", "x": u.x, "y": u.y, "hp": hp, "max": hp, "by": u.i, "team": u.team, "bite": 0.5, "stomp": 0.0, "stay": 1.5, "side": 0}); next_id += 1
+	pets.append({"id": next_id, "k": "levi", "x": u.x, "y": u.y, "hp": hp, "max": hp, "by": u.i, "team": u.team, "bite": 0.5, "stomp": 0.0, "stay": 1.5, "side": 0, "delays": {}}); next_id += 1
 	emit(["pet", u.x, u.y, 1])
 
 func crash(q: Dictionary, u: Unit) -> void:
@@ -438,7 +464,7 @@ func step() -> void:
 
 func step_unit(u: Unit) -> void:
 	for n in u.cd.size(): u.cd[n] = max(0.0, u.cd[n] - DT)
-	u.atk = max(-DT, u.atk - DT); u.swung = max(0.0, u.swung - DT); u.rec = max(0.0, u.rec - DT); u.spun = max(-DT, u.spun - DT); u.swirl = max(0.0, u.swirl - DT)
+	u.atk = max(-DT, u.atk - DT); u.rec = max(0.0, u.rec - DT); u.spun = max(-DT, u.spun - DT); u.swirl = max(0.0, u.swirl - DT)
 	u.stun = max(0.0, u.stun - DT); u.stunSafe = max(0.0, u.stunSafe - DT)
 	u.wet = u.vault == null and hyp(u.x, u.y) > tide_radius(t)
 	if u.wet:
@@ -463,11 +489,12 @@ func step_unit(u: Unit) -> void:
 		u.vault = null; collide(u); emit(["boom", "land", u.x, u.y, 2.4, u.i])
 		for f in near(u.x, u.y, 2.4, u.team): hurt(f, 130, u.i)
 		for f in foes(u.team):
-			if on_screen(f.x - u.x, f.y - u.y): stun(f, 0.5)
+			if on_screen(f.x - u.x, f.y - u.y): shove(f, u, LEAP.push, REC.vault)
 		cut_things(u, 2.4, 160)
 	var held := holding(u)
 	if u.lock >= 0 and target(u, u.lock) < 0: u.lock = -1
 	var want = {"sk": u.sk, "ax": u.input.ax, "ay": u.input.ay} if held else u.press
+	if held and u.spent and u.skills[u.sk].id == "tele": want = null
 	if want != null and u.stun > 0 and u.skills[want.sk].id != "whirl": want = null
 	if u.whirl != null:
 		var w: Dictionary = u.whirl
@@ -492,7 +519,7 @@ func step_unit(u: Unit) -> void:
 	if u.act == null and want != null:
 		var s: Dictionary = u.skills[want.sk]
 		if u.cd[want.sk] > 0: u.press = null
-		elif (s.move or u.atk <= EPS) and (s.id == "tele" or s.id == "whirl" or u.rec <= 0) and not (s.swing > 0 and u.swung > 0): start(u, want)
+		elif (s.move or u.atk <= EPS) and (s.id == "tele" or s.id == "whirl" or u.rec <= 0): start(u, want)
 	if u.act != null:
 		var a: Dictionary = u.act
 		a.t += DT
@@ -509,11 +536,11 @@ func step_shots() -> void:
 			s.rr += s.sp * DT
 			for u in foes(s.team):
 				var d := hyp(u.x - s.x, u.y - s.y)
-				if s.hit.has(u.i) or abs(d - s.rr) > 0.9 or abs(ang_diff(atan2(u.y - s.y, u.x - s.x), s.a)) > s.half or blocked(s.x, s.y, u.x, u.y): continue
-				s.hit[u.i] = 1; hurt(u, s.dmg, s.by, REC.wave)
+				if abs(d - s.rr) > 0.9 or abs(ang_diff(atan2(u.y - s.y, u.x - s.x), s.a)) > s.half or blocked(s.x, s.y, u.x, u.y) or not lands(s, u, u.i): continue
+				hurt(u, s.dmg, s.by, REC.wave)
 			for q in pets:
-				if q.team != s.team and not s.hit.has(q.id + 1000) and abs(hyp(q.x - s.x, q.y - s.y) - s.rr) < 0.9 and abs(ang_diff(atan2(q.y - s.y, q.x - s.x), s.a)) < s.half:
-					s.hit[q.id + 1000] = 1; wound(q, s.dmg, s.by)
+				if q.team != s.team and abs(hyp(q.x - s.x, q.y - s.y) - s.rr) < 0.9 and abs(ang_diff(atan2(q.y - s.y, q.x - s.x), s.a)) < s.half and lands(s, q, q.id + 1000):
+					wound(q, s.dmg, s.by)
 			continue
 		if s.homing:
 			var best = mark(s.tg)
@@ -524,7 +551,12 @@ func step_shots() -> void:
 					var d := hyp(f.x - s.x, f.y - s.y)
 					if d < bd: bd = d; best = f
 			if best != null: s.a += clamp(ang_diff(atan2(best.y - s.y, best.x - s.x), s.a), -3 * DT, 3 * DT)
-		if s.k == "spout": s.a = s.base + sin(s.ph + s.life * 5) * 0.55
+		if s.k == "spout":
+			s.tick -= DT
+			if s.tick <= EPS: s.tick += SWELL_EVERY; swell(s)
+			s.veer -= DT
+			if s.veer <= 0: s.veer = 0.12 + rand.call() * 0.25; s.turn = (rand.call() - 0.5) * 16
+			s.a += (s.turn + ang_diff(s.base, s.a) * 2) * DT
 		var n := 2 if s.sp > 20 else 1
 		for _k in n:
 			if s.life <= 0: break
@@ -533,17 +565,21 @@ func step_shots() -> void:
 		if s.life <= 0: emit(["puff", s.x, s.y])
 	shots = shots.filter(func(s): return s.life > 0)
 
+# Everyone around a waterspout, every time.
+func swell(s: Dictionary) -> void:
+	emit(["swell", s.x, s.y, s.team])
+	for f in near(s.x, s.y, SWELL_R, s.team):
+		if not blocked(s.x, s.y, f.x, f.y): hurt(f, s.dmg, s.by, REC.spout)
+	cut_things(units[s.by], SWELL_R, s.dmg, s.x, s.y)
+
 func strike(s: Dictionary) -> void:
 	for q in pets:
 		if q.team == s.team or q.hp <= 0 or hyp(q.x - s.x, q.y - s.y) >= s.r + PETS[q.k].r: continue
-		var key: int = q.id + 1000
-		if s.hit.has(key) and (s.rehit == 0 or s.hit[key] - s.life < s.rehit): continue
-		s.hit[key] = s.life; wound(q, s.dmg, s.by)
+		if not lands(s, q, q.id + 1000): continue
+		wound(q, s.dmg, s.by)
 		if s.k == "ammo": s.life = 0.0; emit(["block", s.x, s.y]); return
 	for u in foes(s.team):
-		if hyp(u.x - s.x, u.y - s.y) > s.r + UNIT_R: continue
-		if s.hit.has(u.i) and (s.rehit == 0 or s.hit[u.i] - s.life < s.rehit): continue
-		s.hit[u.i] = s.life
+		if hyp(u.x - s.x, u.y - s.y) > s.r + UNIT_R or not lands(s, u, u.i): continue
 		hurt(u, s.dmg, s.by, REC[s.k])
 		if not s.pierce: s.life = 0.0; break
 	if s.life <= 0: return
@@ -574,8 +610,8 @@ func step_things() -> void:
 				if q.team != l.team and q.hp > 0 and d < bd: bd = d; best = q
 		if best != null:
 			l.cd = 0.75; emit(["zap", l.x, l.y, best.x, best.y, l.team])
-			if best is Dictionary: wound(best, 44, l.by)
-			else: hurt(best, 44, l.by, REC.zap)
+			if best is Dictionary: wound(best, 50, l.by)
+			else: hurt(best, 50, l.by, REC.zap)
 		else: l.cd = 0.1
 	for l in lamps:
 		if l.hp <= 0: emit(["puff", l.x, l.y])
@@ -590,13 +626,13 @@ func step_things() -> void:
 		for f in near(p.x, p.y, R, p.team):
 			if f.vault != null: continue
 			match p.k:
-				"puddle": hurt(f, 12, p.by); f.swirl = SWIRL; stun(f, 0.7)
+				"puddle": hurt(f, 25, p.by); f.swirl = SWIRL; stun(f, 0.7)
 				"geyser":
 					var caught: bool = f.swirl > 0
 					hurt(f, 45, p.by, REC.geyser)
 					if caught: stun(f, 1, true)
-				"bomb": hurt(f, 230, p.by, REC.bomb)
-		cut_things(u, R, {"puddle": 12, "geyser": 45, "bomb": 230}[p.k], p.x, p.y)
+				"bomb": hurt(f, 175, p.by, REC.bomb)
+		cut_things(u, R, {"puddle": 25, "geyser": 45, "bomb": 175}[p.k], p.x, p.y)
 	fields = fields.filter(func(p): return p.t < p.d + (0.1 if p.k == "bomb" else 0.9))
 	for q in pets:
 		var own := units[q.by]
@@ -642,7 +678,7 @@ func stats() -> Array: return units.map(func(u): return {"kills": u.kills, "deal
 
 func row(u: Unit) -> Array:
 	var fl := (ALIVE if u.alive else 0) | (SPIN if u.whirl != null else 0) | (VAULT if u.vault != null else 0) | (STORM if u.storm > 0 else 0) | (STUN if u.stun > 0 else 0) | (RECOVER if u.rec > 0 else 0) | (WET if u.wet else 0) | (SWIRLING if u.swirl > 0 else 0) | (BUSY if u.act != null or u.press != null else 0)
-	return [r2(u.x), r2(u.y), ceil(u.hp), r2(u.face), fl, ceil(u.storm), u.cd.map(func(c): return floor(c * 10 + 0.5) / 10), r2(u.vault.t / u.vault.d) if u.vault != null else 0.0, lock_of(u)]
+	return [r2(u.x), r2(u.y), ceil(u.hp), r2(u.face), fl, ceil(u.storm), u.cd.map(func(c): return floor(c * 10 + 0.5) / 10), r2(u.vault.t / u.vault.d) if u.vault != null else 0.0, lock_of(u), r2(u.vault.h) if u.vault != null else 0.0]
 
 func own(u: Unit) -> Dictionary:
 	var o := {}
@@ -654,7 +690,7 @@ func adopt(s: Dictionary, me: int) -> void:
 	t = s.k
 	for i in s.u.size():
 		units[i].x = s.u[i][0]; units[i].y = s.u[i][1]; units[i].alive = (int(s.u[i][4]) & ALIVE) != 0
-	pets = s.m.map(func(q): return {"id": int(q[0]), "k": "levi", "x": q[2], "y": q[3], "team": int(q[4]), "hp": q[5], "by": int(q[6]), "stomp": 1.0})
+	pets = s.m.map(func(q): return {"id": int(q[0]), "k": "levi", "x": q[2], "y": q[3], "team": int(q[4]), "hp": q[5], "by": int(q[6]), "stomp": 1.0, "delays": {}})
 	var u := units[me]
 	for k in s.me:
 		if not k in OWN: continue

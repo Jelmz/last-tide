@@ -121,7 +121,7 @@ func _plates() -> void:
 	for i in s.u.size():
 		var u: Dictionary = s.u[i]
 		if not (u.fl & Sim.ALIVE): continue
-		var p := screen_of(u.x, u.y, 2.95 + (sin(u.vt * PI) * 3.4 if u.fl & Sim.VAULT else 0.0))
+		var p := screen_of(u.x, u.y, 2.95 + (sin(u.vt * PI) * u.vh if u.fl & Sim.VAULT else 0.0))
 		if p.x < -80 or p.x > size.x + 80 or p.y < -40 or p.y > size.y + 60: continue
 		var w := 74.0 if i == main.me else 62.0
 		hp_bar(Rect2(p.x - w / 2, p.y, w, 5), i, col_of(i))
