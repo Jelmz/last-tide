@@ -65,7 +65,7 @@ function createServer(opts = {}) {
       return units.filter(u => u.bot && u.alive).sort((a, b) => score(b) - score(a))[0] || null;
     }
     takeOver(c, u) {
-      Object.assign(u, { name: c.name, bot: false, input: Sim.idle(), n: 0, press: null, held: null, dest: null });
+      Object.assign(u, { name: c.name, bot: false, input: Sim.idle(), n: 0, press: null, dest: null, act: null, whirl: null });
       c.unit = u.i; c.team = u.team; c.queue = []; c.ack = 0; this.seats.set(c.id, u.i);
       for (const o of this.clients) if (o !== c) send(o, { t: 'roster', roster: this.match.roster(), joined: u.i });
     }
@@ -106,15 +106,13 @@ function createServer(opts = {}) {
         const u = m.units[c.unit];
         if (!u || !c.queue.length) continue;
         // Fell behind: catch up, but let every press register on the way.
-        while (c.queue.length > 4) m.setInput(u, c.queue.shift());
+        while (c.queue.length > 3) m.setInput(u, c.queue.shift());
         const next = c.queue.shift(); c.ack = next.s; m.setInput(u, next);
       }
       m.step();
-      this.n = (this.n || 0) + 1;
-      if (this.n % 2 === 0) {
-        const body = JSON.stringify(m.snapshot()).slice(1);
-        for (const c of this.clients) if (c.ws.bufferedAmount < 65536) send(c, `{"t":"s","ack":${c.ack},${body}`);
-      }
+      // Everyone gets the same picture, plus their own fighter's full state so their browser can run ahead of us.
+      const body = JSON.stringify(m.snapshot()).slice(1), short = (k, v) => (typeof v === 'number' ? Math.round(v * 1e4) / 1e4 : v);
+      for (const c of this.clients) if (c.ws.bufferedAmount < 65536) { const u = m.units[c.unit]; send(c, `{"t":"s","ack":${c.ack},${u?.alive ? `"me":${JSON.stringify(m.own(u), short)},` : ''}${body}`); }
       if (m.over && this.phase === 'play') {
         this.phase = 'over'; this.endT = cfg.endWait;
         for (const c of this.clients) send(c, { t: 'end', winner: m.winner, stats: m.stats() });

@@ -25,18 +25,24 @@ Everything happens at the mouse. Keys only choose which skills your two buttons 
 - **Teleport** is the first skill (Q or 1) for every fighter. It is free and unlimited, and the main way to get around.
 - **M** toggles sound. **Graphics** steps through High, Medium and Low; until you pick one it adjusts itself.
 
-**Name-locking:** press a skill while the mouse is on an enemy and keep holding. Every cast follows that enemy, wherever they or your mouse go, until you let go. While you hold you cannot run, teleport or change skill. The server enforces this. Teleport is the exception: its lock is good for one jump, and after that it goes wherever your mouse is, so you must keep the mouse on someone to chase them.
+**Name-locking:** press a skill while the mouse is on an enemy and keep holding. Every cast follows that enemy, wherever they or your mouse go, until you let go. Swap skills with the hotkeys while holding and the lock stays. Teleport uses the lock for one jump each time you swap to it; after that it goes where your mouse is, so keep the mouse on someone to chase them.
+
+**Stuns** stop you using skills and halve your speed, but you can always walk out (left click, even while holding a skill).
 
 ## Fighters
 
 Everyone has Teleport.
 
-- **Millwright**: Mill turn (core), Vault (brief stun on landing), Mill slice.
+- **Millwright**: Mill turn (core), Vault (no cooldown, brief stun on landing), Mill slice.
 - **Lampwright**: Storm lamp (core; lamps go out when their owner is two screens, 56 tiles, away), Live puddle.
-- **Kitekeeper**: Waterspout (core), Drowning ring (25 seconds, recast to keep it up).
+- **Kitekeeper**: Waterspout (core), Drowning ring (25 seconds, recast to keep it up), and either a Leviathan or up to five Anglers. They land on whoever you teleport onto. Both stop ammonites; the leviathan can block a Mill slice and anglers soak up parts of a Mill turn.
 - **Fossilist**: Tusk lance (core), Shard wave, Ammonite.
 
 On a phone: tap or drag to run, hold a skill to lock the nearest enemy, and Teleport takes you toward your last tap.
+
+## How online play stays smooth
+
+The server decides everything, but your browser runs the same rules on your own fighter the moment you press a button, then replays any inputs the server has not confirmed yet (`adopt` and `foresee` in `sim.js`, `take` and `sendInput` in `client.js`). Other fighters are drawn slightly in the past, by an amount that adapts to the connection.
 
 ## Files
 
