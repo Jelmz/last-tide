@@ -63,17 +63,17 @@ module.exports = (function () {
       skills: [TELEPORT,
         { id: 'spout', name: 'Waterspout', cd: 0, text: 'A wandering column of black water that tears through everyone it touches.' },
         { id: 'storm', name: 'Drowning ring', cd: 0, text: 'A storm of water circles you and batters anyone close. Lasts 25 seconds. Recast it before it ends and it never drops.' },
-        { id: 'levi', name: 'Leviathan', cd: 5, text: 'Raise a sea monster twice your size. It crashes down wherever you teleport, then after a few seconds goes hunting nearby. Its body stops ammonites and gets in the way of a Mill slice.' },
+        { id: 'levi', name: 'Leviathan', cd: 5, text: 'Raise a sea monster twice your size. It crashes down wherever you teleport, then after a few seconds goes hunting nearby. Its body stops an Undertow and gets in the way of a Mill slice.' },
         { id: 'geyser', name: 'Geyser', cd: 10, text: 'The ground bursts under them. Light damage, but it holds them in place. Anyone still swirling from a live puddle is stunned outright.' },
       ],
     },
     fossil: {
-      name: 'Floodmancer', role: 'Bone caster', frames: 12, hp: 1950, speed: 11, left: 2, right: 1,
+      name: 'Floodmancer', role: 'Water caster', frames: 12, hp: 1950, speed: 11, left: 2, right: 1,
       blurb: 'The flood took his whole parish. He taught it to give them back.',
       skills: [TELEPORT,
-        { id: 'tusk', name: 'Tusk lance', cd: 0, text: 'A long bone spear that hits brutally hard. Straight, and it pierces everyone in line.' },
-        { id: 'wave', name: 'Shard wave', cd: 0, text: 'A wide front of bone splinters. Light damage, no recovery, and it rolls on for two screens.' },
-        { id: 'ammo', name: 'Ammonite', cd: 0, text: 'A slow, heavy shell that hunts enemies across three screens and more, then crumbles.' },
+        { id: 'tusk', name: 'Tide lance', cd: 0, text: 'A long jet of water that hits brutally hard. Straight, and it pierces everyone in line.' },
+        { id: 'wave', name: 'Tidal wave', cd: 0, text: 'A wide, breaking wave. Light damage, no recovery, and it rolls on for two screens.' },
+        { id: 'ammo', name: 'Undertow', cd: 0, text: 'A slow, heavy ball of churning water that hunts enemies across three screens and more, then bursts.' },
       ],
     },
   };
@@ -460,7 +460,7 @@ module.exports = (function () {
       this.shots = this.shots.filter(s => s.life > 0);
     }
     strike(s) {
-        // Sea creatures stop an ammonite dead. Everything else passes through them, wounding as it goes.
+        // Sea creatures stop an Undertow dead. Everything else passes through them, wounding as it goes.
         for (const q of this.pets) if (q.team !== s.team && q.hp > 0 && hyp(q.x - s.x, q.y - s.y) < s.r + PETS[q.k].r) {
           const last = s.hit.get(q); if (last !== undefined && (!s.rehit || last - s.life < s.rehit)) continue;
           s.hit.set(q, s.life); this.wound(q, s.dmg, s.by); if (s.k === 'ammo') { s.life = 0; this.emit('block', s.x, s.y); return; }
@@ -478,7 +478,7 @@ module.exports = (function () {
           if (l.team === s.team || l.hp <= 0 || s.hit.has(l) || hyp(l.x - s.x, l.y - s.y) > s.r + 0.36) continue;
           s.hit.set(l, 0); l.hp -= s.dmg; if (!s.pierce) { s.life = 0; break; }
         }
-        // Walls stop everything. An ammonite rolls along them instead, still hunting.
+        // Walls stop everything. An Undertow rolls along them instead, still hunting.
         for (const o of solidsAt(s.x, s.y)) { const g = gap(o, s.x, s.y); if (s.k === 'ammo') { if (g.d < s.r) { s.x += g.nx * (s.r - g.d); s.y += g.ny * (s.r - g.d); } } else if (g.d < s.r * 0.4) s.life = 0; }
     }
 

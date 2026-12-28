@@ -113,7 +113,7 @@ func jumped(a: Vector3, _b: Vector3) -> void:
 	if a.distance_squared_to(world.focus3) < 2500: leave_husk(a)
 	gone = 0.85; act("tele", Sim.CLASSES[cls].cast * 0.95, 0.0); charge = 1.4; last = Vector3.INF; jumping = true
 func hit(amt: float) -> void:
-	flash = clampf(amt / 120.0, 0.35, 1.0)
+	flash = clampf(amt / 300.0, 0.25, 1.0)
 	lean = Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized() * clampf(amt / 700.0, 0.04, 0.22)
 	if acting <= 0.05 and not spinning and amt > 40: act("hit", 0.3, 0.03)
 func die(_by: int) -> void:

@@ -22,12 +22,12 @@ var me := -1
 var focus3 := Vector3.ZERO
 var zoom := 31.5
 var shake := 0.0
+var shake_t := 0.0
 var lamps: Array[OmniLight3D] = []
 var scatter: Array = [] # [MultiMeshInstance3D, detail level it needs]
 var stage_f: Fighter = null
 var stage_t := 0.0
-var flash := 0.0
-var next_flash := 9.0
+var next_thunder := 9.0
 var drawn := []
 var pets_drawn := []
 var wide := 1.0
@@ -201,10 +201,9 @@ func idle(dt: float) -> void:
 	Mats.set_all("hero_pos", Vector3(0, -99, 0)); fx.clear_state(); sea.set_shader_parameter("radius", 106.0)
 
 func weather(dt: float) -> void:
-	next_flash -= dt; flash = max(0.0, flash - dt * 2.8)
-	if next_flash < 0: next_flash = randf_range(9, 26); flash = 1.0; main.sound.thunder()
-	var f := flash * (0.6 + 0.4 * sin(flash * 40))
-	sky.set_shader_parameter("flash", f); env.tonemap_exposure = 1.0 + f * 0.35
+	# Thunder is only heard. Lighting up the whole picture for it looked like a fault with the screen.
+	next_thunder -= dt
+	if next_thunder < 0: next_thunder = randf_range(9, 26); main.sound.thunder()
 	var t: float = main.now()
 	for i in lamps.size():
 		var l := lamps[i]
@@ -226,7 +225,8 @@ func frame(s: Dictionary, dt: float, focus: Dictionary, own: bool) -> void:
 	var asp := get_viewport().get_visible_rect().size
 	zoom = 15.0 / (tan(deg_to_rad(15)) * clampf(asp.x / max(1.0, asp.y), 1.2, 2.0))
 	shake = max(0.0, shake - dt * 3.2)
-	var j: Vector3 = Vector3(randf() - 0.5, 0, randf() - 0.5) * shake * 0.55 if Prefs.d.shake and shake > 0 else Vector3.ZERO
+	shake_t += dt # a quick sway along a smooth path: a new random place every frame reads as tearing
+	var j: Vector3 = Vector3(sin(shake_t * 41.0), 0, sin(shake_t * 33.0 + 1.3)) * shake * shake * 0.14 if Prefs.d.shake and shake > 0 else Vector3.ZERO
 	cam.fov = 30; cam.position = focus3 + Vector3(0, 0.9, 0) + CAM_DIR * zoom + j; cam.look_at(focus3 + Vector3(0, 0.9, 0) + j)
 	hero_light.position = focus3 + Vector3(0.8, 4.2, 0.8); hero_light.light_energy = 0.7; hero_light.omni_range = 9
 	Mats.set_all("hero_pos", focus3 if not focus.is_empty() else Vector3(0, -99, 0))
@@ -270,7 +270,7 @@ func event(e: Array, s: Dictionary) -> void:
 		"tele": fighters[int(e[5])].jumped(Vector3(e[1], 0, e[2]), Vector3(e[3], 0, e[4]))
 		"hit":
 			fighters[int(e[4])].hit(e[3])
-			if int(e[4]) == me: shake = min(1.0, shake + e[3] / 260.0)
+			if int(e[4]) == me: shake = max(shake, clampf(e[3] / 400.0, 0.0, 0.8)) # quick light hits do not pile up
 		"kill":
 			fighters[int(e[2])].die(int(e[1])); shake = min(1.0, shake + 0.5 * near(e[3], e[4]))
 		"boom": shake = min(1.0, shake + 0.5 * near(e[2], e[3]))

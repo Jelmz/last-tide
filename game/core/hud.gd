@@ -75,6 +75,7 @@ func text(f: Font, p: Vector2, t: String, size: int, c: Color, align := 0, outli
 	if outline: draw_string_outline(f, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, size, outline, Color(0, 0, 0, 0.85 * c.a))
 	draw_string(f, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, size, c)
 func lean(r: Rect2, c: Color, k := 0.32) -> void: # a slanted slab
+	if r.size.x < 0.5 or r.size.y < 0.5: return # nothing to fill, and the engine cannot draw it
 	var d := r.size.y * k; draw_colored_polygon(PackedVector2Array([r.position + Vector2(d, 0), r.position + Vector2(r.size.x + d, 0), r.end, r.position + Vector2(0, r.size.y)]), c)
 func bar(r: Rect2, k: float, c: Color) -> void:
 	k = clampf(k, 0, 1); lean(r.grow(2), Color("120c26e6"))
@@ -102,6 +103,7 @@ func _plates() -> void:
 	for q in s.m:
 		if q.hp > 0.995 and main.hover != 8 + q.id and main.lock != 8 + q.id: continue
 		var p := screen_of(q.x, q.y, 5.1)
+		if p.x < -80 or p.x > size.x + 80 or p.y < -40 or p.y > size.y + 60: continue
 		var w := 70.0
 		bar(Rect2(p.x - w / 2, p.y, w, 4), q.hp, Kit.FOE if q.team else Kit.ALLY)
 

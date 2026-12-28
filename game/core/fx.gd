@@ -39,6 +39,7 @@ func _ready() -> void:
 	_recipe("spark", 12, 22, 0.45, 80, [4, 13], -9, [0.16, 0.42], [Color(1, 1, 1), Color(1, 1, 1)], "star", 1.0)
 	_recipe("ash", 12, 26, 0.8, 60, [0.4, 2.8], 2.4, [0.08, 0.22], [Color(1, 1, 1), Color(1, 1, 1)], "star", 1.0)
 	_recipe("spray", 12, 26, 0.75, 75, [2, 9], -14, [0.10, 0.36], [Color(0.75, 0.95, 1.0), Color(0.22, 0.55, 0.75)], "dot", 1.0, true)
+	_recipe("drops", 24, 7, 0.5, 70, [1.5, 5], -13, [0.07, 0.2], [Color(0.95, 1.0, 1.0), Color(0.35, 0.75, 0.95)], "dot", 1.0, true)
 	_recipe("chips", 10, 18, 0.8, 75, [3, 9], -18, [0.08, 0.22], [Color(0.85, 0.74, 0.60), Color(0.45, 0.35, 0.40)], "dot", 1.0)
 	_weather()
 
@@ -154,7 +155,6 @@ func _mi(m: Mesh, mat: Material = null, shadow := true) -> MeshInstance3D:
 	if mat: n.material_override = mat
 	if not shadow: n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return n
-var shot_meshes := {}
 var mats := {}
 func _mat(shader: String, team: int, extra := {}) -> ShaderMaterial:
 	var k := "%s%d%s" % [shader, team, extra]
@@ -186,16 +186,40 @@ func _spout(team: int) -> Node3D:
 	var n := Node3D.new()
 	for k in ["in", "out"]: var m := _mi(funnel(k), _mat("water", team, {"swirl": 4.0 if k == "in" else 2.6, "density": 0.8 if k == "in" else 0.38}), false); m.set_instance_shader_parameter("seed", randf() * 9); n.add_child(m)
 	_light(n, team, 2.6, 6.5, 1.5); return n
+# The Floodmancer's water. Its own functions so tools/icons can draw the same things.
+var bodies := {}
+func _body(k: String) -> ArrayMesh: # turned about Z, nose forward: [how far along, how thick] from tail to nose
+	if bodies.has(k): return bodies[k]
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var nu := 20; var nv := 22
+	for v in nv + 1:
+		for u in nu + 1:
+			var f := v / float(nv); var a := u / float(nu) * TAU; var z := lerpf(-2.3, 0.75, f); var r := 0.38 * pow(f, 0.6) * sqrt(maxf(0.0, 1.0 - pow(f, 7.0)))
+			if k == "ball": z = -cos(f * PI) * 0.58; r = sin(f * PI) * 0.58
+			st.set_uv(Vector2(u / float(nu), f)); st.set_normal(Vector3(cos(a), sin(a), 0.0) if k != "ball" else Vector3(cos(a) * r, sin(a) * r, z).normalized()); st.add_vertex(Vector3(cos(a) * r, sin(a) * r, z))
+	for v in nv:
+		for u in nu:
+			var i := v * (nu + 1) + u
+			for q in [i, i + 1, i + nu + 1, i + 1, i + nu + 2, i + nu + 1]: st.add_index(q)
+	bodies[k] = st.commit(); return bodies[k]
+func lance(team: int) -> Node3D:
+	var n := Node3D.new(); var m := _mi(_body("jet"), _mat("flow", team, {"torn": 0.34, "wind": 2.6, "speed": 5.0}), false); m.set_instance_shader_parameter("seed", randf() * 9); n.add_child(m); return n
+func orb(team: int) -> Node3D:
+	var n := Node3D.new(); n.add_child(_mi(_body("ball"), _mat("flow", team, {"wind": 3.0, "speed": 1.6}), false))
+	var sm := SphereMesh.new(); sm.radius = 0.8; sm.height = 1.6; var m := _mi(sm, _mat("water", team, {"swirl": 5.0, "twist": 4.0, "density": 0.55}), false); m.rotation.z = 0.5; n.add_child(m); return n
+func crest(team: int) -> MeshInstance3D:
+	if not bodies.has("crest"):
+		var pm := PlaneMesh.new(); pm.size = Vector2(1, 1); pm.subdivide_width = 110; pm.subdivide_depth = 16; pm.custom_aabb = AABB(Vector3(-62, -1, -62), Vector3(124, 5, 124)); bodies.crest = pm
+	var m := _mi(bodies.crest, _mat("crest", team), false); m.set_instance_shader_parameter("seed", randf()); return m
+# Was it the Floodmancer's water that just ended here?
+func wet_at(x: float, y: float) -> bool: return live.values().any(func(n): return n.has_meta("wet") and Vector2(n.position.x - x, n.position.z - y).length() < 3.0)
 func _shot(q: Dictionary) -> Node3D:
-	if shot_meshes.is_empty(): shot_meshes = _worn("shots")
 	var n := Node3D.new()
 	match q.k:
 		"spout": n.free(); return _spout(q.team)
-		"tusk": n.add_child(_mi(shot_meshes.tusk)); _light(n, q.team, 2.2, 5, 0.2)
-		"ammo": n.add_child(_mi(shot_meshes.ammo)); _light(n, q.team, 2.4, 6, 0.4)
+		"tusk": n.add_child(lance(q.team)); n.set_meta("wet", true); _light(n, q.team, 2.2, 5, 0.2)
+		"ammo": n.add_child(orb(q.team)); n.set_meta("wet", true); _light(n, q.team, 2.4, 6, 0.4)
 		"wave":
-			for i in 34: var m := _mi(shot_meshes["shard_%d" % (i % 2)], null, i % 3 == 0); m.set_meta("o", [(i + 0.5) / 34 * 2 - 1 + randfn(0, 0.02), randfn(0, 0.35), randf()]); n.add_child(m)
-			_light(n, q.team, 1.6, 7, 0.6)
+			n.add_child(crest(q.team)); _light(n, q.team, 1.6, 7, 0.8)
 	_team(n, q.team); return n
 func _creature(q: Dictionary) -> Node3D:
 	var n := Node3D.new(); var b: Node3D = load("res://art/models/%s.glb" % "levi").instantiate(); n.add_child(b); b.scale = Vector3.ONE * 1.25
@@ -213,16 +237,15 @@ func frame(s: Dictionary, dt: float) -> void:
 		var n := _keep(seen, "p%d" % q.id, _shot.bind(q)); var p := Vector3(q.x, 0, q.y)
 		match q.k:
 			"spout": n.position = p; n.rotation.y = 0
-			"tusk": n.position = p + Vector3(0, 1.35, 0); n.rotation = Vector3(0, PI / 2 - q.a, 0); n.get_child(0).rotation.z += dt * 14
+			"tusk":
+				n.position = p + Vector3(0, 1.35, 0); n.rotation = Vector3(0, PI / 2 - q.a, 0); n.get_child(0).rotation.z += dt * 14
+				if randf() < dt * 40: puff("drops", n.position - Vector3(cos(q.a), 0, sin(q.a)) * 1.4)
 			"ammo":
 				n.position = p + Vector3(0, 0.75 + 0.08 * sin(t * 6), 0); n.rotation.y = PI / 2 - q.a; n.get_child(0).rotation.x += dt * 7
+				if randf() < dt * 14: puff("drops", p + Vector3(0, 0.4, 0) - Vector3(cos(q.a), 0, sin(q.a)) * 0.6)
 			"wave":
-				n.position = Vector3.ZERO
-				for m in n.get_children():
-					if not m.has_meta("o"): m.position = p + Vector3(cos(q.a), 0.05, sin(q.a)) * q.rr + Vector3(0, 0.8, 0); continue
-					var o: Array = m.get_meta("o"); var a: float = q.a + o[0] * 0.55; var r: float = q.rr + o[1] - 0.2
-					m.position = Vector3(q.x + cos(a) * r, -0.15 + 0.25 * sin(t * 26 + o[2] * 20), q.y + sin(a) * r); m.rotation = Vector3(0.75, PI / 2 - a, 0); m.scale = Vector3.ONE * (0.8 + o[2] * 0.8)
-				if randf() < 0.5: var a: float = q.a + randf_range(-0.55, 0.55); puff("dust", Vector3(q.x + cos(a) * q.rr, 0.2, q.y + sin(a) * q.rr))
+				n.position = p; n.rotation.y = PI / 2 - q.a; n.get_child(0).set_instance_shader_parameter("rr", q.rr); n.get_child(1).position = Vector3(0, 0.8, q.rr)
+				if randf() < dt * 45: var a: float = q.a + randf_range(-0.52, 0.52); puff("drops", Vector3(q.x + cos(a) * (q.rr + 0.3), 0.9, q.y + sin(a) * (q.rr + 0.3)))
 	for q in s.l:
 		var n := _keep(seen, "l%d" % q.id, func():
 			var b: Node3D = load("res://art/models/trap.glb").instantiate(); var m: MeshInstance3D = b.find_children("*", "MeshInstance3D", true, false)[0]
@@ -309,6 +332,7 @@ func event(e: Array, s: Dictionary) -> void:
 			if by >= 0 and by < s.u.size(): dir = (Vector3(e[1] - s.u[by][0], 0.9, e[2] - s.u[by][1]).normalized() + Vector3(0, 0.5, 0))
 			if amt > 25: puff("blood", p, Color.WHITE, dir); stain(p + dir * randf_range(0.3, 1.6), clampf(amt / 95.0, 0.7, 2.4))
 			if amt > 80: puff("mist", p)
+			if by >= 0 and by < s.u.size() and world.main.roster[by].cls == "fossil": puff("spray", p, Color.WHITE, dir)
 			if amt > 200: puff("gush", p, Color.WHITE, dir); fling(p, dir, 2)
 		"phit": puff("blood", Vector3(e[1], 1.6 if e[5] else 0.7, e[2])); puff("spray", Vector3(e[1], 1.0, e[2]))
 		"kill":
@@ -320,7 +344,7 @@ func event(e: Array, s: Dictionary) -> void:
 		"cast":
 			var i := int(e[1]); var u = s.u[i]; var c := col(world.side.call(world.main.roster[i].team)); var id: String = Sim.CLASSES[world.main.roster[i].cls].skills[int(e[2])].id
 			if id in ["tusk", "wave", "ammo", "spout", "storm", "levi", "geyser", "bomb", "lamp", "puddle"]:
-				var p := Vector3(u[0] + cos(u[3]) * 0.8, 1.6, u[1] + sin(u[3]) * 0.8); glow(p, c, 4, 6, 0.3); puff({"spout": "spray", "storm": "spray", "levi": "spray", "geyser": "spray", "bomb": "spray", "lamp": "spark", "puddle": "spark"}.get(id, "chips"), p, c)
+				var p := Vector3(u[0] + cos(u[3]) * 0.8, 1.6, u[1] + sin(u[3]) * 0.8); glow(p, c, 4, 6, 0.3); puff({"spout": "spray", "storm": "spray", "levi": "spray", "geyser": "spray", "bomb": "spray", "lamp": "spark", "puddle": "spark"}.get(id, "spray"), p, c)
 		"zap":
 			var c := col(world.side.call(int(e[5]))); var a := Vector3(e[1], 1.5, e[2]); var b := Vector3(e[3], 1.3, e[4]); bolt(a, b, c.lerp(Color.WHITE, 0.25)); bolt(a, b, c); puff("spark", b, c.lerp(Color.WHITE, 0.4)); glow(b, c, 3.5, 7, 0.16)
 		"boom":
@@ -336,7 +360,9 @@ func event(e: Array, s: Dictionary) -> void:
 					glow(p + Vector3(0, 1, 0), c, 6, 9, 0.35); burst(0, p * Vector3(1, 0, 1) + Vector3(0, 0.12, 0), Vector2.ONE * Sim.BOMB_R * 2.5, c.lerp(Color.WHITE, 0.3), 0.45); puff("dust", p); puff("spark", p, c)
 					for i in 6: var a := i * TAU / 6; puff("spray", p + Vector3(cos(a), 0.2, sin(a)) * 1.2, Color.WHITE, Vector3(cos(a), 1.2, sin(a)))
 		"stun": var u = s.u[int(e[1])]; puff("spark", Vector3(u[0], 1.6, u[1]), Color(1.0, 0.86, 0.35))
+		"puff" when wet_at(e[1], e[2]): puff("spray", Vector3(e[1], 0.9, e[2])); puff("spray", Vector3(e[1], 0.4, e[2])); puff("drops", Vector3(e[1], 1.2, e[2]))
 		"puff": puff("dust", Vector3(e[1], 0.6, e[2])); puff("spray", Vector3(e[1], 0.6, e[2]))
+		"block" when wet_at(e[1], e[2]): puff("spray", Vector3(e[1], 1.2, e[2])); puff("drops", Vector3(e[1], 1.2, e[2]))
 		"block": puff("chips", Vector3(e[1], 1.2, e[2])); puff("spark", Vector3(e[1], 1.2, e[2]), Color(1, 0.8, 0.5))
 		"bite":
 			var n = live.get("m%d" % int(e[1]))

@@ -8,7 +8,7 @@ const Hud = preload("res://core/hud.gd")
 const Menu = preload("res://core/menu.gd")
 const Sound = preload("res://core/sound.gd")
 const Cursor = preload("res://ui/cursor.gd")
-const TIPS := ["Hold a skill on an enemy to lock on. The pointer gains a ring while you are locked.", "Teleport can carry you out of hit recovery.", "Leviathan's body stops ammonites.", "A swirl over an enemy's head means every hit holds them longer.", "Buildings and wrecks stop shots. Fight from behind them.", "Storm lamps go out if you travel two screens away.", "A waterbomb lands sooner the closer you throw it."]
+const TIPS := ["Hold a skill on an enemy to lock on. The pointer gains a ring while you are locked.", "Teleport can carry you out of hit recovery.", "Leviathan's body stops an Undertow.", "A swirl over an enemy's head means every hit holds them longer.", "Buildings and wrecks stop shots. Fight from behind them.", "Storm lamps go out if you travel two screens away.", "A waterbomb lands sooner the closer you throw it."]
 
 var world: World
 var hud: Hud

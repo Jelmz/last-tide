@@ -58,8 +58,8 @@ Everyone has Teleport.
 
 - **Millwright**: Mill turn (core, cannot be locked: it cuts everyone in reach 6.25 times a second, always for the same damage, cannot be stunned or staggered, breaks out of both when it starts, and travels a little slower than running), Vault (six second cooldown; the landing briefly stuns every enemy on screen), Mill slice.
 - **Lampwright**: Storm lamp (core; lamps go out when their owner is two screens, 56 tiles, away), Live puddle (a spammable stun that marks), Water bomb (the farther you throw it, the longer it hangs).
-- **Sea Channeler**: Waterspout (core), Drowning ring (25 seconds, recast to keep it up), Geyser (light, but holds a marked target), and a Leviathan. It lands on whoever you teleport onto, stops ammonites and Mill slices, and a few seconds after your last teleport it goes hunting.
-- **Floodmancer** (`fossil` in the code): Tusk lance (core, very heavy), Shard wave (no recovery, two screens), Ammonite.
+- **Sea Channeler**: Waterspout (core), Drowning ring (25 seconds, recast to keep it up), Geyser (light, but holds a marked target), and a Leviathan. It lands on whoever you teleport onto, stops an Undertow and Mill slices, and a few seconds after your last teleport it goes hunting.
+- **Floodmancer** (`fossil` in the code): Tide lance (core, very heavy), Tidal wave (no recovery, two screens), Undertow (slow, hunts its target). All water; the code still calls them `tusk`, `wave` and `ammo`.
 
 ## How online play stays smooth
 

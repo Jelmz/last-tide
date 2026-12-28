@@ -82,6 +82,7 @@ func event(e: Array, s: Dictionary, _focus: Vector3) -> void:
 		"zap": at_place("zap", e[1], e[2], -7, 2)
 		"stun": var u = s.u[int(e[1])]; at_place("stun", u[0], u[1], -4)
 		"burst": at_place({"puddle": "puddle", "geyser": "geyser", "bomb": "splash"}[e[1]], e[2], e[3], -3)
+		"puff", "block" when get_parent().world.fx.wet_at(e[1], e[2]): at_place("plop", e[1], e[2], -6)
 		"puff": at_place("puff", e[1], e[2], -12)
 		"block": at_place("block", e[1], e[2], -5)
 		"bite": at_place("bite", e[2], e[3], -8)
