@@ -6,7 +6,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   const DT = 1 / 30;
   const ARENA = 105;          // island radius in tiles
-  const SPIN_DMG = 66;
+  const SPIN_DMG = 57;
   const WHIRL = 22;           // tiles a second at full spin; the nearer the mouse, the slower and tighter you turn
   // Leviathan and angler: body radius, how far out they circle, and their bite and landing damage
   const PETS = { levi: { hp: 900, r: 0.95, orbit: 1.35, bite: 10, every: 1.1, reach: 2.2, stomp: 20 }, angler: { hp: 95, r: 0.42, orbit: 1.05, bite: 3, every: 0.9, reach: 1.5, stomp: 4 } };
@@ -28,49 +28,53 @@
   // Unit flags in snapshots
   const F = { ALIVE: 1, SPIN: 2, VAULT: 4, STORM: 8, STUN: 16, REC: 32, WET: 64, BUSY: 128 };
 
-  // at: wind-up before the effect. cast: how often the skill can repeat while held.
-  // Nothing roots you after the effect. Attacks share one rhythm; skills marked move chain straight out of anything.
-  const TELEPORT = { id: 'tele', name: 'Teleport', cast: 0.24, at: 0.06, cd: 0, move: true, text: 'Appear at your mouse. No cost and no limit. A lock carries you to its target once; swap back to Teleport to use it again, or keep your mouse on them.' };
+  // Casting speed, counted the old way: in frames of a 25-frame second. Each class has one value (frames, below) and
+  // every cast it makes, Teleport included, takes exactly that long before the next cast can start.
+  // at: when in the cast the effect happens. The game itself still runs at 30 steps a second; the remainder carries over.
+  // Skills marked move (spin, vault) are not casts: they chain out of anything. A swing also has its own pace.
+  const FPS = 25, frames = n => n / FPS;
+  const TELEPORT = { id: 'tele', name: 'Teleport', at: frames(2), cd: 0, text: 'Appear at your mouse. No cost and no limit. A lock carries you to its target once; swap back to Teleport to use it again, or keep your mouse on them.' };
   const CLASSES = {
     mill: {
-      name: 'Millwright', role: 'Spinning melee', hp: 1650, speed: 18, left: 3, right: 1,
+      name: 'Millwright', role: 'Spinning melee', frames: 9, hp: 1650, speed: 18, left: 3, right: 1,
       blurb: 'He took the blade from a drowned mill and never set it down.',
       skills: [TELEPORT,
-        { id: 'whirl', name: 'Mill turn', cast: 0, at: 0, cd: 0, move: true, text: 'Hold and steer the spin with your mouse. The blade bites with its tip: small circles around someone deal the most and keep them reeling. Sitting on them barely scratches. Cannot be locked.' },
-        { id: 'vault', name: 'Vault', cast: 0, at: 0, cd: 0, move: true, text: 'Leap to the spot, as often as you like. Landing near enemies hurts and briefly stuns them.' },
-        { id: 'slice', name: 'Mill slice', cast: 0.75, at: 0.32, cd: 0, text: 'One slow, enormous swing at close range.' },
+        { id: 'whirl', name: 'Mill turn', at: 0, cd: 0, move: true, text: 'Hold and steer the spin with your mouse. The blade bites with its tip: small circles around someone deal the most and keep them reeling. Sitting on them barely scratches. Cannot be locked.' },
+        { id: 'vault', name: 'Vault', at: 0, cd: 0, move: true, text: 'Leap to the spot, as often as you like. Landing near enemies hurts and briefly stuns them.' },
+        { id: 'slice', name: 'Mill slice', at: frames(8), cd: 0, swing: frames(19), text: 'One slow, enormous swing at close range.' },
       ],
     },
     lamp: {
-      name: 'Lampwright', role: 'Trap layer', hp: 1450, speed: 18, left: 2, right: 1,
+      name: 'Lampwright', role: 'Trap layer', frames: 10, hp: 1450, speed: 18, left: 2, right: 1,
       blurb: 'Keeps the storm in glass, and lets it out near people.',
       skills: [TELEPORT,
-        { id: 'lamp', name: 'Storm lamp', cast: 0.32, at: 0.12, cd: 0, text: 'Plant a lamp that shocks the nearest enemy. Five at most. They go out if you travel two screens away.' },
-        { id: 'puddle', name: 'Live puddle', cast: 0.4, at: 0.16, cd: 0, text: 'Spill a wide charged pool. Anyone who touches it is stunned: no skills, half speed. They can still walk out.' },
+        { id: 'lamp', name: 'Storm lamp', cd: 0, text: 'Plant a lamp that shocks the nearest enemy. Five at most. They go out if you travel two screens away.' },
+        { id: 'puddle', name: 'Live puddle', cd: 0, text: 'Spill a wide charged pool. Anyone who touches it is stunned: no skills, half speed. They can still walk out.' },
       ],
     },
-    kite: {
-      name: 'Kitekeeper', role: 'Storm caster', hp: 1900, speed: 18, left: 2, right: 1,
-      blurb: 'What flies at the end of that line is not a toy.',
+    sea: {
+      name: 'Sea Channeler', role: 'Storm caster', frames: 10, hp: 1900, speed: 18, left: 2, right: 1,
+      blurb: 'The drowned taught her their prayers. The sea answers them.',
       skills: [TELEPORT,
-        { id: 'spout', name: 'Waterspout', cast: 0.38, at: 0.15, cd: 0, text: 'A wandering column of black water that tears through everyone it touches.' },
-        { id: 'storm', name: 'Drowning ring', cast: 0.45, at: 0.2, cd: 0, text: 'A storm of water circles you and batters anyone close. Lasts 25 seconds. Recast it before it ends and it never drops.' },
-        { id: 'levi', name: 'Leviathan', cast: 0.6, at: 0.25, cd: 5, text: 'Raise a sea monster twice your size. It circles you, crashes down wherever you teleport, stops ammonites and gets in the way of a Mill slice. Replaces your anglers.' },
-        { id: 'angler', name: 'Angler', cast: 0.34, at: 0.14, cd: 0, text: 'Call a small biting fish, up to five. They circle you, soak up parts of a Mill turn and stop ammonites. Replaces your leviathan.' },
+        { id: 'spout', name: 'Waterspout', cd: 0, text: 'A wandering column of black water that tears through everyone it touches.' },
+        { id: 'storm', name: 'Drowning ring', cd: 0, text: 'A storm of water circles you and batters anyone close. Lasts 25 seconds. Recast it before it ends and it never drops.' },
+        { id: 'levi', name: 'Leviathan', cd: 5, text: 'Raise a sea monster twice your size. It circles you, crashes down wherever you teleport, stops ammonites and gets in the way of a Mill slice. Replaces your anglers.' },
+        { id: 'angler', name: 'Angler', cd: 0, text: 'Call a small biting fish, up to five. They circle you, soak up parts of a Mill turn and stop ammonites. Replaces your leviathan.' },
       ],
     },
     fossil: {
-      name: 'Fossilist', role: 'Bone caster', hp: 1600, speed: 18, left: 2, right: 1,
+      name: 'Fossilist', role: 'Bone caster', frames: 9, hp: 1600, speed: 18, left: 2, right: 1,
       blurb: 'Everything buried here still answers to her.',
       skills: [TELEPORT,
-        { id: 'tusk', name: 'Tusk lance', cast: 0.4, at: 0.15, cd: 0, text: 'A long bone spear. Straight, fast, and it pierces everyone in line.' },
-        { id: 'wave', name: 'Shard wave', cast: 0.6, at: 0.22, cd: 0, text: 'A wide front of bone splinters. Lighter damage, but it rolls on for several screens.' },
-        { id: 'ammo', name: 'Ammonite', cast: 0.55, at: 0.22, cd: 0, text: 'A slow, heavy shell that hunts enemies down. Up to four at once.' },
+        { id: 'tusk', name: 'Tusk lance', cd: 0, text: 'A long bone spear. Straight, fast, and it pierces everyone in line.' },
+        { id: 'wave', name: 'Shard wave', cd: 0, text: 'A wide front of bone splinters. Lighter damage, but it rolls on for several screens.' },
+        { id: 'ammo', name: 'Ammonite', cd: 0, text: 'A slow, heavy shell that hunts enemies down. Up to four at once.' },
       ],
     },
   };
+  for (const c of Object.values(CLASSES)) { c.cast = frames(c.frames); c.skills = c.skills.map(s => ({ ...s, cast: s.move ? 0 : c.cast, at: s.at ?? frames(4) })); }
   const CLASS_IDS = Object.keys(CLASSES);
-  const OWN = ['x', 'y', 'face', 'n', 'sk', 'lock', 'jump', 'press', 'dest', 'act', 'whirl', 'vault', 'atk', 'tp', 'spun', 'cd', 'stun', 'stunSafe', 'rec', 'storm', 'wet', 'input'];
+  const OWN = ['x', 'y', 'face', 'n', 'sk', 'lock', 'jump', 'press', 'dest', 'act', 'whirl', 'vault', 'atk', 'swung', 'spun', 'cd', 'stun', 'stunSafe', 'rec', 'storm', 'wet', 'input'];
 
   const hyp = Math.hypot;
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -180,7 +184,7 @@
           i, name: r.name, cls: r.cls, team: r.team, bot: !!r.bot,
           x: side * spawn + off * 0.7, y: -side * spawn + off * 0.7, face: r.team ? Math.PI * 0.75 : -Math.PI * 0.25,
           hp: c.hp, max: c.hp, cd: c.skills.map(() => 0), alive: true,
-          input: idle(), n: 0, sk: 0, lock: -1, jump: false, press: null, dest: null, act: null, atk: 0, tp: 0, whirl: null, vault: null,
+          input: idle(), n: 0, sk: 0, lock: -1, jump: false, press: null, dest: null, act: null, atk: 0, swung: 0, whirl: null, vault: null,
           stun: 0, stunSafe: 0, rec: 0, storm: 0, stormHit: 0, wet: false, drown: 0,
           kills: 0, dealt: 0, lastBy: -1, ai: {},
         };
@@ -251,7 +255,9 @@
       const s = CLASSES[u.cls].skills[p.sk];
       const act = { sk: p.sk, tg: u.lock, ax: p.ax, ay: p.ay, t: 0 };
       // A lock is good for one jump each time Teleport is chosen. After that it goes where the mouse is.
-      if (s.id === 'tele') { if (!u.jump || u.lock < 0) act.tg = this.target(u, u.input.tg); if (u.rec > 0) act.t = -REC_TELE; u.tp = Math.min(0, u.tp) + s.cast - act.t; }
+      if (s.id === 'tele') { if (!u.jump || u.lock < 0) act.tg = this.target(u, u.input.tg); if (u.rec > 0) act.t = -REC_TELE; }
+      if (!s.move) u.atk = Math.min(0, u.atk) + s.cast - act.t;
+      if (s.swing) u.swung = s.swing;
       if (s.id === 'whirl') act.tg = -1;
       this.turn(u, this.aimOf(u, act));
       u.act = act; u.press = null;
@@ -293,22 +299,22 @@
           break;
         }
         case 'puddle': { const p = reach(16); collide(p); this.puddles.push({ id: this.nextId++, x: p.x, y: p.y, t: 0, by: u.i, team: u.team, hit: new Set() }); break; }
-        case 'spout': this.shot(u, 'spout', ang, 15, 1.05, 172, 1.6, { pierce: true, rehit: 0.4, base: ang, ph: this.rand() * 6.28 }); break;
+        case 'spout': this.shot(u, 'spout', ang, 15, 1.05, 190, 1.6, { pierce: true, rehit: 0.4, base: ang, ph: this.rand() * 6.28 }); break;
         case 'storm': u.storm = STORM_TIME; break;
         case 'levi': case 'angler': this.summon(u, s.id); break;
-        case 'tusk': this.shot(u, 'tusk', ang, 38, 0.4, 150, 0.75, { pierce: true }); break;
+        case 'tusk': this.shot(u, 'tusk', ang, 38, 0.4, 140, 0.75, { pierce: true }); break;
         // One growing arc rather than many shots: no gaps however far it goes. 80 tiles is about three screens.
-        case 'wave': this.shots.push({ id: this.nextId++, k: 'wave', x: u.x, y: u.y, a: ang, sp: 25, rr: 0.8, half: 0.55, dmg: 55, life: 3.2, by: u.i, team: u.team, hit: new Map() }); break;
+        case 'wave': this.shots.push({ id: this.nextId++, k: 'wave', x: u.x, y: u.y, a: ang, sp: 25, rr: 0.8, half: 0.55, dmg: 38, life: 3.2, by: u.i, team: u.team, hit: new Map() }); break;
         case 'ammo': {
           const mine = this.shots.filter(o => o.k === 'ammo' && o.by === u.i);
           if (mine.length >= 4) mine[0].life = 0;
-          this.shot(u, 'ammo', ang, 8.5, 0.5, 130, 9, { homing: true, tg: act.tg });
+          this.shot(u, 'ammo', ang, 8.5, 0.5, 116, 9, { homing: true, tg: act.tg });
           break;
         }
       }
     }
 
-    // ---- The Kitekeeper's sea creatures: one leviathan or up to five anglers, never both ----
+    // ---- The Sea Channeler's creatures: one leviathan or up to five anglers, never both ----
     summon(u, k) {
       this.pets = this.pets.filter(q => q.by !== u.i || (k === 'angler' && q.k === 'angler'));
       const mine = this.pets.filter(q => q.by === u.i); if (mine.length >= 5) this.pets.splice(this.pets.indexOf(mine[0]), 1);
@@ -352,7 +358,7 @@
 
     stepUnit(u) {
       for (let n = 0; n < u.cd.length; n++) u.cd[n] = Math.max(0, u.cd[n] - DT);
-      u.atk = Math.max(0, u.atk - DT); u.tp = Math.max(-DT, u.tp - DT); u.rec = Math.max(0, u.rec - DT); u.spun = Math.max(0, (u.spun || 0) - DT);
+      u.atk = Math.max(-DT, u.atk - DT); u.swung = Math.max(0, u.swung - DT); u.rec = Math.max(0, u.rec - DT); u.spun = Math.max(0, (u.spun || 0) - DT);
       u.stun = Math.max(0, u.stun - DT); u.stunSafe = Math.max(0, u.stunSafe - DT);
       u.wet = !u.vault && hyp(u.x, u.y) > tideRadius(this.t);
       if (u.wet) {
@@ -402,11 +408,11 @@
       if (!u.act && want) {
         const s = skills[want.sk];
         if (u.cd[want.sk] > 0) u.press = null;
-        else if (s.id === 'tele' ? u.tp <= 1e-6 : u.rec <= 0 && (s.move || u.atk <= 0)) this.start(u, want);
+        else if ((s.move || u.atk <= 1e-6) && (s.id === 'tele' || u.rec <= 0) && !(s.swing && u.swung > 0)) this.start(u, want);
       }
       if (u.act) {
         const a = u.act, s = skills[a.sk]; a.t += DT;
-        if (a.t >= s.at - 1e-6) { u.act = null; if (!s.move) u.atk = s.cast - s.at; this.fire(u, a); }
+        if (a.t >= s.at - 1e-6) { u.act = null; this.fire(u, a); }
         return; // rooted only during the wind-up
       }
       if (u.dest && !(held && u.stun <= 0)) {
@@ -474,7 +480,7 @@
         let best = null, bd = 10;
         for (const f of this.foes(l.team)) { const d = hyp(f.x - l.x, f.y - l.y); if (d < bd && !blocked(l.x, l.y, f.x, f.y)) { bd = d; best = f; } }
         if (!best) for (const q of this.pets) { const d = hyp(q.x - l.x, q.y - l.y); if (q.team !== l.team && q.hp > 0 && d < bd) { bd = d; best = q; } } // nobody near: shock a sea creature
-        if (best) { l.cd = 0.75; this.emit('zap', l.x, l.y, best.x, best.y, l.team); if (best.k) this.wound(best, 41, l.by); else this.hurt(best, 41, l.by, REC.zap); } else l.cd = 0.1;
+        if (best) { l.cd = 0.75; this.emit('zap', l.x, l.y, best.x, best.y, l.team); if (best.k) this.wound(best, 44, l.by); else this.hurt(best, 44, l.by, REC.zap); } else l.cd = 0.1;
       }
       this.lamps = this.lamps.filter(l => { if (l.hp <= 0) this.emit('puff', l.x, l.y); return l.hp > 0; });
       for (const p of this.puddles) {
@@ -531,7 +537,7 @@
   }
 
   // ---- Bots: they play by the same rules, pressing, holding a lock, letting go, teleporting ----
-  const RANGE = { mill: 4, lamp: 9, kite: 4, fossil: 12 };
+  const RANGE = { mill: 4, lamp: 9, sea: 4, fossil: 12 };
 
   const S0 = (u, i) => CLASSES[u.cls].skills[i.sk].id;
   function think(m, u) {
@@ -584,7 +590,7 @@
       if (t.stunSafe <= 0 && rnd > 0.6) return lock('puddle', 0.42);
       return lock(m.lamps.filter(l => l.by === u.i && hyp(l.x - t.x, l.y - t.y) < 9).length < 5 ? 'lamp' : 'puddle', hold);
     }
-    if (u.cls === 'kite') {
+    if (u.cls === 'sea') {
       const pets = m.pets.filter(q => q.by === u.i); ai.pet ??= m.rand() < 0.5 ? 'levi' : 'angler';
       if (u.storm < 4) return go('storm', 0.3, t.x, t.y);
       if (ai.pet === 'levi' ? !pets.length && ready('levi') : pets.length < 3) return go(ai.pet, ai.pet === 'levi' ? 0.35 : 0.9, t.x, t.y);
@@ -610,5 +616,5 @@
     return out;
   }
 
-  return { DT, ARENA, UNIT_R, PUDDLE_R, PETS, STORM_R, STORM_TIME, LEASH, REC, LOCK_RANGE, SPAWN, SIGHT, TELE_RANGE, TIDE, RUN, CAST, F, CLASSES, CLASS_IDS, SOLIDS, gap, hidden, blocked, collide, seeded, Match, runTo, tideRadius, cleanInput, fillRoster, idle };
+  return { DT, ARENA, UNIT_R, PUDDLE_R, PETS, STORM_R, STORM_TIME, LEASH, REC, FPS, LOCK_RANGE, SPAWN, SIGHT, TELE_RANGE, TIDE, RUN, CAST, F, CLASSES, CLASS_IDS, SOLIDS, gap, hidden, blocked, collide, seeded, Match, runTo, tideRadius, cleanInput, fillRoster, idle };
 });

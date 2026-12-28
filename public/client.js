@@ -13,6 +13,7 @@ import { createScene, TW, TH, TEAM, iso, uniso } from './scene.js';
   const setTouch = on => { touch = on; document.body.classList.toggle('touch', on); };
 
   // ---- State ----
+  if (store.get('lt-cls') === 'kite') store.set('lt-cls', 'sea');
   let cls = CLASS_IDS.includes(store.get('lt-cls')) ? store.get('lt-cls') : 'mill';
   let screen = 'menu', roster = [], me = -1, snaps = [], fx = [], anim = [], shake = 0, delay = 0.05;
   let local = null, demo = false, ws = null, seq = 0, pred = null, ghost = null, log = [], latest = null, online = false, watch = 0, drawn = [], petsDrawn = [], took = null;
@@ -39,7 +40,7 @@ import { createScene, TW, TH, TEAM, iso, uniso } from './scene.js';
   function begin(r, you) {
     roster = r; me = you; snaps = []; fx = []; log = []; pred = null; latest = null; seq = 0; watch = 0; took = null; hold = null; clock = null; glide.x = glide.y = 0;
     ghost = new Sim.Match(r); ghost.ghost = true; press = 0; running = false;
-    anim = r.map(() => ({ swing: -9 })); world.reset(r.map(q => ({ ...q, team: side(q.team) })));
+    anim = r.map(() => ({ swing: -9, cast: -9 })); world.reset(r.map(q => ({ ...q, team: side(q.team) })));
     $('#feed').textContent = ''; $('#result').hidden = true;
     if (!demo) { buildHud(); show('play'); }
   }
@@ -109,7 +110,7 @@ import { createScene, TW, TH, TEAM, iso, uniso } from './scene.js';
       if (who === me) { shake = Math.min(8, shake + amt / 25); beep(160, 70, 0.12, 'square', 0.05); } else if (by === me) beep(520, 300, 0.07, 'triangle', 0.05);
     } else if (e[0] === 'cast') {
       const [, u, slot] = e, id = CLASSES[roster[u].cls].skills[slot].id, p = s.u[u], v = loud(p[0], p[1]) * 0.07, at = { x: p[0], y: p[1], a: p[3] };
-      if (id !== 'tele' && id !== 'whirl' && id !== 'vault') anim[u].swing = now;
+      if (id === 'slice') anim[u].swing = now; else if (id !== 'whirl' && id !== 'vault') { anim[u].cast = now; anim[u].tele = id === 'tele'; }
       const snd = { whirl: [220, 620, .18, 1], vault: [180, 60, .35, 0], slice: [700, 90, .5, 1], lamp: [500, 1000, .16, 0], puddle: [900, 160, .28, 1], spout: [260, 800, .4, 1], storm: [120, 700, 1, 1], tusk: [340, 90, .2, 0], wave: [1800, 300, .5, 1], ammo: [90, 160, .5, 0], levi: [50, 130, 1.1, 0], angler: [500, 180, .2, 1] }[id];
       if (snd) beep(snd[0], snd[1], snd[2], 'triangle', v, !!snd[3]);
     } else if (e[0] === 'tele') {
@@ -319,7 +320,8 @@ import { createScene, TW, TH, TEAM, iso, uniso } from './scene.js';
     hover = own && !touch ? pick() : -1;
     const j = shake && !calm ? shake : 0;
     world.render({ t, dt: frame, cx: cam.x + (Math.random() - .5) * j, cy: cam.y + (Math.random() - .5) * j, zoom: cam.z, R, units: s.u, shots: s.p, lamps: s.l, puddles: s.f, pets: s.m, me, lock: s0.lock, hover, focus: f, behind: own ? Sim.hidden(f.x, f.y) : null,
-      swing: (i, mill) => { const q = (now - anim[i].swing) / (mill ? .62 : .34); return q < 1 ? q : 0; } });
+      // How far through a swing or a cast each fighter is. A cast's motion lasts exactly as long as the cast.
+      swing: i => { const q = (now - anim[i].swing) / .66; return q < 1 ? q : 0; }, cast: i => { const q = (now - anim[i].cast) / CLASSES[roster[i].cls].cast; return q < 1 ? q + .001 : 0; }, tele: i => anim[i].tele });
     const c = ctx; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
     const dest = own && pred && ghost.units[me].dest;
     if (dest && !hold) { const [a, b] = iso(dest.x, dest.y), q = (1 + Math.sin(t * 9) * .15) * cam.z; c.beginPath(); c.ellipse((a - cam.x) * cam.z + W / 2, (b - cam.y) * cam.z + H / 2, 13 * q, 6.5 * q, 0, 0, TAU); c.strokeStyle = '#e6dcc6aa'; c.lineWidth = 2; c.stroke(); }
@@ -406,7 +408,7 @@ import { createScene, TW, TH, TEAM, iso, uniso } from './scene.js';
   function pickClass(id) {
     cls = id; store.set('lt-cls', id); const c = CLASSES[id];
     for (const b of $('#classes').children) { const on = b.dataset.cls === id; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; }
-    const intro = document.createElement('p'); intro.textContent = c.blurb;
+    const intro = document.createElement('p'); intro.textContent = `${c.blurb} Casting speed: ${c.frames} frames.`;
     const how = document.createElement('p'); how.className = 'how'; how.textContent = touch ? 'Tap or drag to run. Hold a skill to lock the nearest enemy. Teleport takes you toward your last tap.' : 'Left click runs. Shift + left click and right click each use one skill; hotkeys swap which. Press a skill on an enemy and hold to stay locked on. Swap skills with the hotkeys without losing the lock. Let go to run.';
     $('#detail').replaceChildren(intro, ...c.skills.map((k, i) => { const p = document.createElement('p'), b = document.createElement('b'); b.textContent = k.name + ' '; if (!touch) { const key = document.createElement('kbd'); key.textContent = keyName(keys.right[i]) || '–'; p.append(key); } p.append(b, k.text); return p; }), how);
   }
@@ -436,7 +438,7 @@ import { createScene, TW, TH, TEAM, iso, uniso } from './scene.js';
 
   // Graphics quality: automatic unless you pick one. If the machine cannot keep up, effects go first and sharpness last.
   // A slow patch (loading, another program) is forgiven: it steps back up once things run well, unless that failed before.
-  const GFX = ['Low', 'Medium', 'High'], SMOOTH = 21; let gfx = store.get('lt-gfx'), level = gfx === null || !GFX[+gfx] ? 2 : +gfx, auto = gfx === null, times = [], good = 0, scale = 1, warm = 0; const failed = {};
+  const GFX = ['Low', 'Medium', 'High'], SMOOTH = 21; let gfx = store.get('lt-gfx'), level = gfx === null || !GFX[+gfx] ? 1 : +gfx, auto = gfx === null, times = [], good = 0, scale = 1, warm = 0; const failed = {};
   const setGfx = () => { world.setQuality(level); world.setScale(scale); $('#gfx').textContent = `Graphics: ${GFX[level]}`; times = []; good = 0; warm = performance.now() + 2500; };
   $('#gfx').onclick = () => { auto = false; scale = 1; level = (level + 2) % 3; store.set('lt-gfx', level); setGfx(); $('#gfx').blur(); }; setGfx();
   function watchSpeed(ms) {
@@ -444,7 +446,7 @@ import { createScene, TW, TH, TEAM, iso, uniso } from './scene.js';
     times.push(ms); if (times.length < 90) return;
     const mid = times.sort((a, b) => a - b)[45]; times = [];
     if (mid > SMOOTH) { failed[level + '/' + scale] = 1; if (level) level--; else if (scale > .8) scale = +(scale - .1).toFixed(1); else return; setGfx(); }
-    else if (++good >= 8) { good = 0; const s = scale < 1 ? +(scale + .1).toFixed(1) : 1, l = scale < 1 ? level : Math.min(2, level + 1); if (!failed[l + '/' + s] && (l !== level || s !== scale)) { level = l; scale = s; setGfx(); } }
+    else if (++good >= 3) { good = 0; const s = scale < 1 ? +(scale + .1).toFixed(1) : 1, l = scale < 1 ? level : Math.min(2, level + 1); if (!failed[l + '/' + s] && (l !== level || s !== scale)) { level = l; scale = s; setGfx(); } }
   }
 
   // ---- Main loop ----
