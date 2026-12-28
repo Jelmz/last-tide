@@ -1,5 +1,6 @@
 extends Node3D
 # The island and everything on it: light, weather, ruins, sea, fighters and their magic.
+const Flair = preload("res://core/flair.gd")
 const Sim = preload("res://core/sim.gd")
 const Prefs = preload("res://ui/prefs.gd")
 const Mats = preload("res://core/mats.gd")
@@ -14,6 +15,8 @@ var env: Environment
 var moon: DirectionalLight3D
 var sea: ShaderMaterial
 var sky: ShaderMaterial
+var sun: MeshInstance3D # behind the fighter in the menu
+var rising: Tween
 var ground: ShaderMaterial
 var hero_light: OmniLight3D
 var fx: Fx
@@ -177,6 +180,7 @@ func clear() -> void:
 	for f in fighters: f.queue_free()
 	fighters = []; fx.clear()
 	if stage_f: stage_f.queue_free(); stage_f = null
+	if sun: sun.visible = false
 func reset(roster: Array, you: int, s: Callable) -> void:
 	clear(); _aim(false); side = s; me = you; shake = 0
 	for i in roster.size():
@@ -192,6 +196,15 @@ func stage(cls: String) -> void:
 	stage_f.position = d; stage_f.rotation.y = 0; stage_t = 0
 	hero_light.position = d + Vector3(1.6, 3.2, 2.2)
 	focus3 = d
+	if sun == null:
+		sun = MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(170, 170); sun.mesh = q; sun.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/sunburst.gdshader"); sun.material_override = sm; add_child(sun)
+	sun.visible = true; sun.position = d + Vector3(0, 11, -125); sun.material_override.set_shader_parameter("tint", Flair.TINT[cls])
+	if rising: rising.kill()
+	rising = create_tween(); rising.tween_method(func(k): sun.material_override.set_shader_parameter("rise", k), 0.0, 1.0, 0.7).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+# Whoever was just picked shows what they do.
+func flourish() -> void:
+	if stage_f and stage_f.acting <= 0.0: stage_f.act("slice" if stage_f.cls == "mill" else "cast2" if stage_f.anim.has_animation("cast2") else "cast", 0.95, 0.12)
 func idle(dt: float) -> void:
 	weather(dt); fx.tick(dt)
 	if stage_f == null: return

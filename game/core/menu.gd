@@ -3,6 +3,7 @@ extends Control
 const Sim = preload("res://core/sim.gd")
 const Kit = preload("res://ui/kit.gd")
 const Prefs = preload("res://ui/prefs.gd")
+const Flair = preload("res://core/flair.gd")
 const CREWS := ["Port crew", "Starboard crew"]
 var main
 var page: Control
@@ -46,51 +47,67 @@ func _panel_page() -> CenterContainer:
 # ---- Main menu ----
 func _menu() -> void:
 	page = Control.new(); Kit.fill(page); page.mouse_filter = MOUSE_FILTER_IGNORE; add_child(page)
-	var l := _shade(Color(0.04, 0.025, 0.12, 0.86), Color(0.04, 0.025, 0.12, 0)); l.set_anchors_preset(PRESET_LEFT_WIDE); l.anchor_right = 0.42; page.add_child(l)
-	var l2 := _shade(Color(0.04, 0.025, 0.12, 0), Color(0.04, 0.025, 0.12, 0.88)); l2.set_anchors_preset(PRESET_RIGHT_WIDE); l2.anchor_left = 0.62; page.add_child(l2)
-	var r := _shade(Color(0.04, 0.025, 0.12, 0), Color(0.04, 0.025, 0.12, 0.86)); r.set_anchors_preset(PRESET_FULL_RECT); r.anchor_left = 0.6; page.add_child(r)
-	var m := _margin(56); page.add_child(m)
-	var name_box := LineEdit.new(); name_box.text = Prefs.d.name; name_box.placeholder_text = "Castaway"; name_box.max_length = 14; name_box.custom_minimum_size.y = 44
+	var l := _shade(Color(0.04, 0.025, 0.12, 0.72), Color(0.04, 0.025, 0.12, 0)); l.set_anchors_preset(PRESET_LEFT_WIDE); l.anchor_right = 0.38; page.add_child(l)
+	var r := _shade(Color(0.04, 0.025, 0.12, 0), Color(0.04, 0.025, 0.12, 0.93)); r.set_anchors_preset(PRESET_FULL_RECT); r.anchor_left = 0.56; page.add_child(r)
+	page.add_child(Flair.tide())
+	var m := _margin(56); page.add_child(m); m.add_theme_constant_override("margin_top", 34); m.add_theme_constant_override("margin_bottom", 40)
+	var name_box := LineEdit.new(); name_box.text = Prefs.d.name; name_box.placeholder_text = "Castaway"; name_box.max_length = 14; name_box.custom_minimum_size = Vector2(250, 44)
+	name_box.add_theme_font_override("font", Flair.face()); name_box.add_theme_font_size_override("font_size", 30)
+	for q in [["normal", Color("8a7bd0")], ["focus", Kit.BRASS]]: var line := Kit.box(Color(0.05, 0.03, 0.12, 0.6), Color.TRANSPARENT, 0, 4); line.border_color = q[1]; line.border_width_bottom = 3; name_box.add_theme_stylebox_override(q[0], line)
 	name_box.text_changed.connect(func(t): Prefs.d.name = t; Prefs.save())
-	var code := LineEdit.new(); code.placeholder_text = "Room code"; code.max_length = 4; code.custom_minimum_size = Vector2(140, 44)
-	var join := func() -> void:
-		if code.text.strip_edges().length() == 4: main.connect_to({"mode": "code", "code": code.text.strip_edges().to_upper()})
-		else: note("Room codes are four letters.")
-	code.text_submitted.connect(func(_t): join.call())
-	note_l = Kit.para(message, 18, Color("f0c27a"))
-	var gap := Control.new(); gap.size_flags_vertical = SIZE_EXPAND_FILL
-	var title := Kit.label("Last Tide", 132, Kit.BONE, true); title.add_theme_color_override("font_shadow_color", Color("d8385c")); title.add_theme_constant_override("shadow_offset_y", 6); title.add_theme_constant_override("shadow_offset_x", 5); title.add_theme_color_override("font_outline_color", Color("140c2c")); title.add_theme_constant_override("outline_size", 16)
-	var left := Kit.col([title, Kit.para("Four against four. One life each. The sea takes the rest.", 22), gap, Kit.label("Your name", 16, Kit.DIM), name_box,
-		Kit.button("Find a match", main.connect_to.bind({"mode": "quick"}), true), Kit.button("Make a private room", main.connect_to.bind({"mode": "create"})), Kit.row([Kit.grow(code), Kit.button("Join", join)]),
-		Kit.button("Practice room", main.start_room), Kit.button("Leaderboard", leaderboard), Kit.button("Settings", settings), Kit.button("Exit game", main.quit), note_l], 12)
-	left.custom_minimum_size.x = 400
+	var who := Kit.label("Your name", 19, Color("d6cfe8")); who.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	note_l = Kit.para(message, 20, Color("ffd08a")); note_l.custom_minimum_size.x = 430; note_l.add_theme_color_override("font_outline_color", Flair.INK); note_l.add_theme_constant_override("outline_size", 6)
+	var gap := Control.new(); gap.size_flags_vertical = SIZE_EXPAND_FILL; gap.mouse_filter = MOUSE_FILTER_IGNORE
+	var shore := Control.new(); shore.custom_minimum_size.y = 84; shore.mouse_filter = MOUSE_FILTER_IGNORE # keeps the words clear of the water
+	var items := [Flair.Entry.new("Find a match", main.connect_to.bind({"mode": "quick"}), true), Flair.Entry.new("Private room", private_room), Flair.Entry.new("Practice room", main.start_room), Flair.Entry.new("Leaderboard", leaderboard), Flair.Entry.new("Settings", settings), Flair.Entry.new("Exit game", main.quit)]
+	for i in items.size(): items[i].born = 0.1 + i * 0.05
+	var left := Kit.col([Flair.Logo.new(), Kit.label("Four against four. One life each. The sea takes the rest.", 21), gap, note_l, Kit.row([who, name_box], 14)] + items + [shore], 6)
+	left.mouse_filter = MOUSE_FILTER_IGNORE; left.custom_minimum_size.x = 440
 	var mid := Control.new(); mid.size_flags_horizontal = SIZE_EXPAND_FILL; mid.mouse_filter = MOUSE_FILTER_IGNORE
-	pick_box = Kit.col([], 10); pick_box.custom_minimum_size.x = 500; pick_box.alignment = BoxContainer.ALIGNMENT_END
-	var row := Kit.row([left, mid, pick_box], 20); row.mouse_filter = MOUSE_FILTER_IGNORE; m.add_child(row)
+	pick_box = Kit.col([], 8); pick_box.custom_minimum_size.x = 566; pick_box.alignment = BoxContainer.ALIGNMENT_END; pick_box.mouse_filter = MOUSE_FILTER_IGNORE
+	var row := Kit.row([left, mid, pick_box], 0); row.mouse_filter = MOUSE_FILTER_IGNORE; m.add_child(row)
 	_picker()
 	var b: String = Engine.get_meta("build", "")
 	if b != "":
-		var v := Kit.label("Build " + b, 15, Kit.DIM); v.set_anchors_and_offsets_preset(PRESET_BOTTOM_RIGHT, PRESET_MODE_MINSIZE, 14); page.add_child(v)
+		var v := Kit.label("Build " + b, 15, Color("d6cfe8")); v.set_anchors_and_offsets_preset(PRESET_BOTTOM_RIGHT, PRESET_MODE_MINSIZE, 12); page.add_child(v)
 		_look_for_update()
-func _picker() -> void:
+func _picker(fresh := true) -> void:
 	for c in pick_box.get_children(): c.queue_free()
 	var id: String = Prefs.d.cls
 	var c: Dictionary = Sim.CLASSES[id]
-	pick_box.add_child(Kit.label(c.name, 58, Kit.BONE, true))
-	pick_box.add_child(Kit.para(c.blurb, 20))
-	pick_box.add_child(Kit.label("%s. Casts in %d frames." % [c.role, c.frames], 18, Color("d6cfe8")))
+	var title := Kit.label(c.name, 88, Kit.BONE, true); title.add_theme_color_override("font_shadow_color", Flair.TINT[id]); title.add_theme_constant_override("shadow_offset_x", 4); title.add_theme_constant_override("shadow_offset_y", 5); title.add_theme_color_override("font_outline_color", Flair.INK); title.add_theme_constant_override("outline_size", 12)
+	pick_box.add_child(title)
+	pick_box.add_child(Kit.para(c.blurb, 22))
+	pick_box.add_child(Kit.label("%s. Casts in %d frames." % [c.role, c.frames], 18, Kit.BRASS))
+	# One skill at a time is told in full: the one under the mouse, or the last one that was.
+	var what := Kit.label("", 32, Kit.BONE, true); var text := Kit.para("", 19, Color("e2dcf2")); var tell := Kit.col([what, text], 0); tell.custom_minimum_size.y = 172
+	var icons := Kit.row([], 4); var all := []
+	var show_skill := func(i: int) -> void:
+		what.text = c.skills[i].name; text.text = c.skills[i].text
+		for j in all.size(): all[j].on = j == i
 	for i in c.skills.size():
-		var q: Dictionary = c.skills[i]
-		var ic := TextureRect.new(); ic.custom_minimum_size = Vector2(52, 52); ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; ic.size_flags_vertical = SIZE_SHRINK_BEGIN
-		var path := "res://art/icons/%s.png" % q.id
-		if ResourceLoader.exists(path): ic.texture = load(path)
-		pick_box.add_child(Kit.row([ic, Kit.grow(Kit.col([Kit.label("%s   [%s]" % [q.name, Prefs.key_name(Prefs.d.keys["r%d" % i])], 19), Kit.para(q.text, 18, Color("d6cfe8"))], 2))], 12))
-	var g := GridContainer.new(); g.columns = 2
-	for k in Sim.CLASS_IDS:
-		var b := Kit.grow(Kit.button(Sim.CLASSES[k].name, func(): Prefs.d.cls = k; Prefs.save(); main.world.stage(k); _picker())); _face(b, k)
-		if k == id: b.add_theme_stylebox_override("normal", Kit.slant(Kit.PICKED, Kit.BRASS, 2))
-		g.add_child(b)
+		var q: Dictionary = c.skills[i]; var b := Flair.Skill.new(q.id, q.name, Prefs.key_name(Prefs.d.keys["r%d" % i]), show_skill.bind(i))
+		b.mouse_entered.connect(show_skill.bind(i)); b.focus_entered.connect(show_skill.bind(i)); b.born = i * 0.04; all.append(b); icons.add_child(b)
+	show_skill.call(1); pick_box.add_child(icons); pick_box.add_child(tell)
+	var g := Kit.row([], 4)
+	for n in Sim.CLASS_IDS.size():
+		var k: String = Sim.CLASS_IDS[n]; var b := Flair.Card.new(k, Sim.CLASSES[k].name, k == id, pick.bind(k)); b.born = 0.1 + n * 0.05 if fresh else -1.0; g.add_child(b)
 	pick_box.add_child(g)
+	for q in [title, tell]: q.modulate.a = 0.0; q.create_tween().tween_property(q, "modulate:a", 1.0, 0.25)
+func pick(k: String) -> void:
+	if k == Prefs.d.cls: main.world.flourish(); return
+	Prefs.d.cls = k; Prefs.save(); main.world.stage(k); main.world.flourish(); _picker(false)
+func private_room() -> void:
+	var code := LineEdit.new(); code.placeholder_text = "Code"; code.max_length = 4; code.custom_minimum_size = Vector2(170, 58); code.alignment = HORIZONTAL_ALIGNMENT_CENTER; code.add_theme_font_size_override("font_size", 28)
+	var bad := Kit.label("", 18, Color("ffd08a"))
+	var go := func(msg: Dictionary) -> void: clear_over(); main.connect_to(msg) # the menu behind says how it is going
+	var join := func() -> void:
+		if code.text.strip_edges().length() == 4: go.call({"mode": "code", "code": code.text.strip_edges().to_upper()})
+		else: bad.text = "Room codes are four letters."
+	code.text_submitted.connect(func(_t): join.call())
+	var box := Kit.col([Kit.label("Private room", 64, Kit.BONE, true), Kit.para("Make a room and send its code to your friends, or type in the code they sent you.", 20, Color("d6cfe8")),
+		Kit.button("Make a private room", go.bind({"mode": "create"}), true), Kit.row([code, Kit.grow(Kit.button("Join with code", join))]), bad, Kit.button("Back", clear_over)], 14)
+	box.custom_minimum_size.x = 520; _overlay(box, clear_over); code.grab_focus()
 
 func _face(b: Button, k: String) -> void:
 	b.icon = load("res://art/icons/card_%s.png" % k); b.expand_icon = true; b.custom_minimum_size.y = 64; b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.add_theme_constant_override("icon_max_width", 60)
@@ -159,7 +176,7 @@ func _overlay(content: Control, back: Callable) -> void:
 	if over and is_instance_valid(over): over.queue_free()
 	over = ColorRect.new(); over.color = Color(0.04, 0.025, 0.12, 0.68); Kit.fill(over); over.set_meta("back", back)
 	var c := CenterContainer.new(); Kit.fill(c); over.add_child(c)
-	var p := PanelContainer.new(); p.add_child(content); c.add_child(p); add_child(over)
+	var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", Kit.box(Kit.PANEL, Kit.LINE, 1, 26)); Flair.trim(p); p.add_child(content); c.add_child(p); add_child(over)
 	over.modulate.a = 0.0; over.create_tween().tween_property(over, "modulate:a", 1.0, 0.12)
 func pause() -> void:
 	main.paused = true; main.drop()
