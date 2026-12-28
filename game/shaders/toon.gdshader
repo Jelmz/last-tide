@@ -33,7 +33,11 @@ uniform vec3 rimc : source_color = vec3(1.0, .86, .72);
 uniform float rim = .5;
 uniform float fade = 0.0; // stones of slightly different colours
 varying vec3 wp; varying vec3 op; varying vec3 hi; varying vec3 lo; varying vec3 up_; varying vec3 f0_; varying float ro; varying float ao;
-void vertex() { op = VERTEX; wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; up_ = normalize(MODELVIEW_NORMAL_MATRIX * vec3(0.0, 1.0, 0.0)); }
+void vertex() {
+	#ifdef CREW
+	drape(VERTEX, NORMAL, TANGENT, BINORMAL, UV2);
+	#endif
+	op = VERTEX; wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; up_ = normalize(MODELVIEW_NORMAL_MATRIX * vec3(0.0, 1.0, 0.0)); }
 void fragment() {
 	ao = COLOR.r; ro = rough; float edge_ = COLOR.g;
 	#ifndef CREW

@@ -21,12 +21,12 @@ def skirt(k, mat, z0, z1, rx, ry, flare, cols=10, segs=4, cut=None, folds=9, amp
         pr = parent; row = []
         for q in range(segs + 1): nm = f'{name}{i}_{q}'; row.append(k.joint(nm, pr, pt(np.array(u), np.array(q / segs), False))); pr = nm
         ids.append(row); k.chains.append(name)
-    ids = np.array(ids); J = len(k.names)
+    ids = np.array(ids); J = len(k.names); k.sheets = getattr(k, 'sheets', []); no = len(k.sheets); k.sheets.append(dict(name=name, kind=name.rstrip('0123456789'), cols=cols, rows=segs + 1, closed=int(closed), parent=parent)) # for core/cloth.gd
     def W(u, v):
         w = np.zeros((len(u), J)); x = u * n; i = np.minimum(np.floor(x).astype(int), n - 1 if not closed else n); fx = x - i; y = v * segs; q = np.minimum(np.floor(y).astype(int), segs); fy = y - q; r = np.arange(len(u))
         for a, wa in ((i % cols, 1 - fx), ((i + 1) % cols, fx)):
             for b, wb in ((np.maximum(q - 1, 0), 1 - fy), (np.minimum(q, segs - 1), fy)): np.add.at(w, (r, ids[a, b]), wa * wb)
-        t = np.clip(1 - v * 7, 0, 1)[:, None]; e = np.zeros(J); e[k.j(parent)] = 1; return w * (1 - t) + e * t
+        t = np.clip(1 - v * 7, 0, 1)[:, None]; e = np.zeros(J); e[k.j(parent)] = 1; return np.column_stack([w * (1 - t) + e * t, no * 32 + u * n, 1 + v * segs])
     k.grid(mat, pt, int((90 if closed else 60) * res), int(30 * res), W=W, cut=cut, closed=closed, rim=rim, thick=thick, tint=tint, inner=inner, scale=scale, wear=.15); return pt
 def ragged(depth=.12, f=9, o=0.0, slit=()): # a torn hem, with optional slits [(u, width, up to v)]
     def c(u, v, p):

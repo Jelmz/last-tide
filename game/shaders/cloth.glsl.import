@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://sh8rmid1upud"
+path="res://.godot/imported/cloth.glsl-9696f38b4cc0370079e36ab4d2845e80.res"
+
+[deps]
+
+source_file="res://shaders/cloth.glsl"
+dest_files=["res://.godot/imported/cloth.glsl-9696f38b4cc0370079e36ab4d2845e80.res"]
+
+[params]
+

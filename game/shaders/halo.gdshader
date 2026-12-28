@@ -7,6 +7,7 @@ render_mode unshaded, cull_front, shadows_disabled;
 uniform float px = 2.8;
 varying vec3 op;
 void vertex() {
+	vec3 t_ = vec3(1.0, 0.0, 0.0), b_ = t_; drape(VERTEX, NORMAL, t_, b_, UV2);
 	op = VERTEX; vec4 v = MODELVIEW_MATRIX * vec4(VERTEX, 1.0); POSITION = PROJECTION_MATRIX * v;
 	vec4 w = PROJECTION_MATRIX * vec4(v.xyz + normalize(v.xyz) * .30, 1.0); POSITION.z = w.z / w.w * POSITION.w;
 	vec3 n = normalize(MODELVIEW_NORMAL_MATRIX * NORMAL); vec2 o = n.xy / max(length(n.xy), .001); o.y = -o.y;

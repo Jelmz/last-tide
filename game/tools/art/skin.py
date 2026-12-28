@@ -1,6 +1,6 @@
 # The tailor's workshop: a real body with a skeleton, and tools to cut clothes and plate to fit it.
 # Space: metres, Z up, facing -Y, the fighter's right hand at -X. Written out as glTF (Y up, facing +Z) with animations.
-import json, struct, math, numpy as np
+import json, os, struct, math, numpy as np
 C = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], float)
 R = np.random.default_rng(3)
 def unit(a): return a / np.maximum(1e-9, np.linalg.norm(a, axis=-1, keepdims=True))
@@ -61,12 +61,13 @@ class Skin:
         s.torso = 1 - np.clip(s.isarm + s.isleg + s.ishead, 0, 1)
     def inflate(s, d): s.P = s.P + s.N * d[:, None]; s.N = vnormals(s.P, s.F) # d per vertex, metres
     def add(s, mat, V, N, UV, F, J=None, W=None, col=None, joint=None):
-        V = np.asarray(V, float)
+        V = np.asarray(V, float); q = np.zeros((len(V), 2))
+        if W is not None and W.shape[1] == len(s.names) + 2: W, q = W[:, :-2], W[:, -2:] # the last two say where on which sheet of cloth
         if joint is not None: J = np.zeros((len(V), 4), int); J[:, 0] = s.j(joint) if isinstance(joint, str) else joint; W = np.tile([1., 0, 0, 0], (len(V), 1))
         elif J is None: o = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, o, 1); J, W = o, w / np.maximum(1e-9, w.sum(1, keepdims=True))
         assert len(W) == len(V) == len(J), (mat, len(V), len(W)) # one short list shifts the weights of everything after it
-        p = s.parts.setdefault(mat, dict(v=[], n=[], u=[], f=[], j=[], w=[], c=[], k=0)); col = np.tile([1., 0, 0, 1], (len(V), 1)) if col is None else col
-        for a, b in zip('vnufjwc', (V, unit(np.asarray(N, float)), np.asarray(UV, float), np.asarray(F).reshape(-1, 3) + p['k'], J, W, col)): p[a].append(b)
+        p = s.parts.setdefault(mat, dict(v=[], n=[], u=[], f=[], j=[], w=[], c=[], q=[], k=0)); col = np.tile([1., 0, 0, 1], (len(V), 1)) if col is None else col
+        for a, b in zip('vnufjwcq', (V, unit(np.asarray(N, float)), np.asarray(UV, float), np.asarray(F).reshape(-1, 3) + p['k'], J, W, col, q)): p[a].append(b)
         p['k'] += len(V)
     # ---- cutting ----
     def cut(s, P, F, f, attrs): # keep the part of a mesh where f > 0, with clean edges. attrs: per vertex arrays. returns edge segments too
@@ -200,8 +201,8 @@ class Skin:
         for i in range(J): c = [k for k in range(J) if s.par[k] == i]; nodes[i].update(dict(children=c) if c else {})
         pr = []; mats = list(s.parts)
         for m, p in s.parts.items():
-            v, n, u, f, jj, w, c = (np.concatenate(p[k]) for k in 'vnufjwc')
-            pr.append(dict(attributes=dict(POSITION=put((v @ C.T).astype(f32), 'VEC3', 5126, 34962, True), NORMAL=put((unit(n) @ C.T).astype(f32), 'VEC3', 5126, 34962), TEXCOORD_0=put(u.astype(f32), 'VEC2', 5126, 34962), COLOR_0=put((np.clip(c, 0, 1) * 255).astype(np.uint8), 'VEC4', 5121, 34962, False, True), JOINTS_0=put(jj.astype(np.uint8), 'VEC4', 5121, 34962), WEIGHTS_0=put(w.astype(f32), 'VEC4', 5126, 34962)), indices=put(f.astype(np.uint32).reshape(-1, 1), 'SCALAR', 5125, 34963), material=mats.index(m)))
+            v, n, u, f, jj, w, c, uq = (np.concatenate(p[k]) for k in 'vnufjwcq')
+            pr.append(dict(attributes=dict(POSITION=put((v @ C.T).astype(f32), 'VEC3', 5126, 34962, True), NORMAL=put((unit(n) @ C.T).astype(f32), 'VEC3', 5126, 34962), TEXCOORD_0=put(u.astype(f32), 'VEC2', 5126, 34962), COLOR_0=put((np.clip(c, 0, 1) * 255).astype(np.uint8), 'VEC4', 5121, 34962, False, True), JOINTS_0=put(jj.astype(np.uint8), 'VEC4', 5121, 34962), WEIGHTS_0=put(w.astype(f32), 'VEC4', 5126, 34962), **(dict(TEXCOORD_1=put(uq.astype(f32), 'VEC2', 5126, 34962)) if uq.any() else {})), indices=put(f.astype(np.uint32).reshape(-1, 1), 'SCALAR', 5125, 34963), material=mats.index(m)))
         roots = [i for i in range(J) if s.par[i] < 0]; nodes.append(dict(name='body', mesh=0, skin=0)); an = []
         for name, (T, RR, X) in s.anims.items(): # T times, RR[frame][joint] world rotations, X root positions
             ti = put(np.array(T, f32).reshape(-1, 1), 'SCALAR', 5126, None, True); sa, ch = [], []
@@ -216,6 +217,7 @@ class Skin:
         if an: d['animations'] = an
         while len(buf) % 4: buf.append(0)
         d['buffers'][0]['byteLength'] = len(buf); j = json.dumps(d).encode(); j += b' ' * (-len(j) % 4)
+        if getattr(s, 'sheets', None): open(os.path.join(os.path.dirname(path), '../cloth_%s.json' % os.path.basename(path)[:-4]), 'w').write(json.dumps(s.sheets, indent=1) + '\n')
         open(path, 'wb').write(struct.pack('<III', 0x46546C67, 2, 28 + len(j) + len(buf)) + struct.pack('<II', len(j), 0x4E4F534A) + j + struct.pack('<II', len(buf), 0x004E4942) + buf)
 def quat(m):
     t = np.trace(m)

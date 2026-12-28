@@ -3,6 +3,7 @@ extends Node3D
 const Sim = preload("res://core/sim.gd")
 const Mats = preload("res://core/mats.gd")
 const Ease = preload("res://core/ease.gd")
+const Cloth = preload("res://core/cloth.gd")
 const SCALE := 1.36
 const CREW := [Color("3f8cff"), Color("ff4650")]
 const STIFF := {"skirt": 2.2, "over": 2.0, "sash": 1.4, "cape": 1.3, "hair": 1.6, "hairs": 1.8, "rag": 0.5, "hang": 0.5}
@@ -33,6 +34,7 @@ var trail_t := 0.0
 var trail_on := 0.0
 var tip_bone := -1
 var cloth: SpringBoneSimulator3D
+var sheets := -1 # where this fighter's cloth is worked out, or -1 when the bones in it swing instead
 const DASH := 0.15 # a teleport is over at once; the body swims after it for this long
 const RISE := 0.27 # it glides on, kicking, and then starts to come up
 const STAND := 0.56
@@ -65,7 +67,7 @@ func setup(c: String, is_foe: bool, is_me: bool, w) -> void:
 	anim.play("idle"); anim.seek(randf() * 2.0)
 	tip_bone = skel.find_bone("weapon")
 	easer = Ease.new(); skel.add_child(easer); easer.learn(skel) # before the cloth, which hangs from the result
-	_cloth()
+	_cloth(); set_cloth(world == null or world.real_cloth)
 	if cls == "mill":
 		trail = MeshInstance3D.new(); trail_mesh = ImmediateMesh.new(); trail.mesh = trail_mesh; trail.top_level = true; trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var t := ShaderMaterial.new(); t.shader = load("res://shaders/trail.gdshader"); t.set_shader_parameter("col", team_col); trail.material_override = t; add_child(trail)
@@ -98,14 +100,15 @@ static func even_out(an: AnimationPlayer, passes: int) -> void:
 			for i in N + 1: a.rotation_track_insert_key(tr, minf(i / HZ, a.length), q[i])
 
 func _cloth() -> void:
-	var ch := []
+	if cloth: skel.remove_child(cloth); cloth.free(); cloth = null
+	var ch := []; var real := Cloth.spec(cls).map(func(q): return q.name) if sheets >= 0 else []
 	for i in skel.get_bone_count():
 		var n := skel.get_bone_name(i)
 		var us := n.rfind("_")
 		if us < 0 or n.substr(us + 1) != "0": continue
 		var b := n.substr(0, us); var e := 0
 		while skel.find_bone("%s_%d" % [b, e + 1]) >= 0: e += 1
-		if e > 0: ch.append([n, "%s_%d" % [b, e], b.rstrip("0123456789")])
+		if e > 0 and not real.any(func(q): return b.begins_with(q) and b.substr(q.length()).is_valid_int()): ch.append([n, "%s_%d" % [b, e], b.rstrip("0123456789")])
 	if ch.is_empty(): return
 	var s := SpringBoneSimulator3D.new(); cloth = s; skel.add_child(s); s.setting_count = ch.size()
 	for i in ch.size():
@@ -123,6 +126,19 @@ func _cloth() -> void:
 			var d := skel.get_bone_rest(kid).origin
 			c.position_offset = d * 0.5; c.rotation_offset = Quaternion(Vector3.UP, d.normalized())
 
+# Real cloth (core/cloth.gd) where the card can do it. The springs in the sheets then stand still, so both do not pull at once.
+func set_cloth(on: bool) -> void:
+	if skel == null: return
+	var c = Cloth.get_one() if on else null
+	if (sheets >= 0) == (c != null): return
+	if c: sheets = c.wear(self, skel, mesh, cls)
+	else: _undress()
+	_cloth()
+	mesh.set_instance_shader_parameter("cloth_at", float(sheets))
+func _undress() -> void:
+	if sheets >= 0 and Cloth.one: Cloth.one.take_off(sheets)
+	sheets = -1
+func _exit_tree() -> void: _undress()
 func param(k: String, v) -> void: mesh.set_instance_shader_parameter(k, v)
 func act(n: String, secs := 0.0, blend := 0.12) -> void:
 	if not anim.has_animation(n): return
@@ -156,6 +172,7 @@ func _swim(dt: float) -> void:
 	if cloth:
 		cloth.active = k >= 1 # springs cannot follow anything this fast: let it lie along the body
 		if was < DASH and k >= 1: cloth.reset()
+	if was < DASH and k >= 1 and sheets >= 0: Cloth.one.fresh(sheets)
 	if was < DASH and k >= 1: world.fx.surface(position, team_col)
 	if was < RISE and dash_t >= RISE: world.fx.puff("drops", position + Vector3(0, 0.8, 0))
 	if dash_t > STAND: dash_t = INF
@@ -191,6 +208,7 @@ func show_state(u: Dictionary, dt: float, _own: bool) -> void:
 	if jumping: # cloth and hair start afresh here instead of being dragged across the map
 		jumping = false
 		if cloth: cloth.reset()
+		if sheets >= 0: Cloth.one.fresh(sheets)
 	hurt = 1.0 - u.hp / u.max
 	# Caught by a heavy blow: the body folds and the spell is gone.
 	var rec: bool = u.fl & Sim.RECOVER and not u.fl & Sim.SPIN and not u.fl & Sim.STUN
