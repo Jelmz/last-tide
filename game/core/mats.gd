@@ -24,6 +24,25 @@ const WEAR := {
 	"gold": {"c": ["e6b04a", "7d4a35"], "metal": 1.0, "ink": 1.3}, "iron": {"c": ["6f7a90", "2f3348"], "metal": 1.0, "hard": 1.0}, "steel": {"c": ["d5e0ec", "6d7a9a"], "metal": 1.0, "hard": 1.0}, "brass": {"c": ["e6b04a", "7d4a35"], "metal": 1.0}, "glow": {"c": ["8ff6ff", "8ff6ff"], "glow": 1.6}, "glow_sea": {"c": ["7dffe0", "7dffe0"], "glow": 1.6}, "glow_flood": {"c": ["c78bff", "c78bff"], "glow": 1.6},
 	"flesh": {"c": ["1c7f8c", "0c3a5c"], "rim": 0.9, "ink": 1.6}, "bone_dark": {"crew": 1.0, "c": ["ff6a66", "a0385e"], "ink": 0.5}, "gum": {"c": ["b8385a", "601a48"], "rim": 0.0}, "eye": {"c": ["ffd84a", "ffb020"], "glow": 0.9, "rim": 0.0}, "weed": {"c": ["2f8a78", "154a58"], "ink": 0.6}, "gore": {"c": ["c8102e", "5e0520"], "ink": 1.3}, "lampglow": {"c": ["ffffff", "ffffff"], "crew": 1.0, "glow": 1.7, "rim": 0.0, "ink": 0.0},
 }
+# What each surface is like to the touch: rough, metal, pack (the scanned surface it wears), g (how often that repeats), bump, sheen, sss, deep, worn.
+# Anything left out keeps what its own entry above says. Names in SET without a pack use the pack of their picture.
+const FEEL := {
+	"stone": {"rough": 0.95, "bump": 1.1}, "trim": {"rough": 0.8, "pack": "trim"}, "slate": {"rough": 0.6, "pack": "slate", "bump": 1.2}, "wood": {"rough": 0.8, "pack": "wood"}, "bark": {"rough": 0.95, "bump": 1.2}, "iron": {"rough": 0.7, "metal": 0.7, "pack": "rust"}, "brass": {"rough": 0.4, "pack": "iron"}, "bone": {"rough": 0.45, "sss": 0.4},
+	"dutch_ship_medium_sails": {"rough": 0.9, "sss": 0.6, "deep": "ff9a60"}, "gothic_statue": {"rough": 0.7}, "cannon_01": {"rough": 0.6, "metal": 0.7}, "street_lamp_01": {"rough": 0.6, "metal": 0.6}, "large_iron_gate": {"rough": 0.6, "metal": 0.6},
+	"brass_candleholders_01": {"rough": 0.35, "metal": 1.0}, "brass_candleholders_02": {"rough": 0.35, "metal": 1.0}, "brass_candleholders_03": {"rough": 0.35, "metal": 1.0}, "brass_candleholders_candles": {"rough": 0.5, "sss": 1.0, "deep": "ff7a30"},
+}
+const LINEN := {"rough": 0.95, "pack": "linen", "g": 2.0, "sheen": 0.35, "bump": 2.2}
+const VELVET := {"rough": 0.85, "pack": "velvet", "g": 2.0, "sheen": 0.7, "bump": 2.0}
+const HAIR := {"rough": 0.42, "sss": 0.35}
+const PLATE := {"rough": 0.38, "metal": 1.0, "pack": "iron", "g": 1.0, "bump": 0.7, "worn": 1.0}
+const TOUCH := {
+	"skin": {"rough": 0.48, "sss": 1.0, "deep": "ff3a22"}, "face": {"rough": 0.5, "sss": 0.8, "deep": "ff4a30"}, "team": {"rough": 0.8, "pack": "linen", "g": 2.0, "sheen": 0.4, "bump": 1.8},
+	"black": {"rough": 0.6, "pack": "leather", "g": 1.5, "worn": 0.7, "bump": 1.8}, "leather": {"rough": 0.6, "pack": "leather", "g": 1.5, "worn": 1.0, "bump": 1.8}, "coat": {"rough": 0.75, "pack": "leather", "g": 1.0, "worn": 0.5, "bump": 1.6}, "navy": LINEN, "night": VELVET, "night_s": VELVET, "lining": VELVET, "cream": LINEN, "sail": {"rough": 0.95, "sss": 0.4, "deep": "ffa060"},
+	"violet": VELVET, "violet_in": {"rough": 0.4, "pack": "velvet", "g": 2.0, "sheen": 0.8}, "amber": {"rough": 0.4, "pack": "velvet", "g": 2.0, "sheen": 0.6}, "wood": {"rough": 0.6, "pack": "wood"}, "deep": VELVET, "teal": {"rough": 0.4, "pack": "velvet", "g": 2.0, "sheen": 0.7}, "plum": VELVET, "cope": VELVET,
+	"pearl": {"rough": 0.18, "sss": 0.5, "deep": "ffb0c8", "sheen": 0.7}, "foam": {"rough": 0.5, "sss": 0.6, "deep": "60ffd8", "sheen": 0.5}, "coral": {"rough": 0.45, "sss": 0.8, "deep": "ff5040"}, "bone": {"rough": 0.45, "sss": 0.4, "deep": "ffb070"}, "fur": {"rough": 0.9, "sheen": 0.8, "sss": 0.3},
+	"hair_mill": HAIR, "hair_lamp": HAIR, "hair_lit": HAIR, "hair_sea": HAIR, "hair_foam": HAIR, "hair_flood": HAIR, "gold": {"rough": 0.26, "metal": 1.0, "pack": "iron", "bump": 0.5, "worn": 0.6}, "brass": {"rough": 0.3, "metal": 1.0, "pack": "iron", "worn": 0.6}, "iron": PLATE, "steel": {"rough": 0.22, "metal": 1.0},
+	"flesh": {"rough": 0.28, "pack": "scales", "g": 1.0, "sss": 0.8, "deep": "20e0c0"}, "bone_dark": {"rough": 0.45, "sss": 0.4}, "gum": {"rough": 0.2, "sss": 1.0, "deep": "ff2030"}, "eye": {"rough": 0.1}, "weed": {"rough": 0.35, "sss": 0.7, "deep": "70e060"}, "gore": {"rough": 0.15, "sss": 0.7, "deep": "ff1010"},
+}
 static var shaders := {}
 static func _shader(file: String, defs: Array) -> Shader: # one file, several builds: only pay for what a surface uses
 	var k := file + "".join(defs)
@@ -38,10 +57,23 @@ static var ink_on := true
 static func ink(on: bool) -> void:
 	ink_on = on
 	for q in inked: q[0].next_pass = q[1] if on else q[1].next_pass
-static func toon(q: Dictionary, defs: Array, crew := false, width := 0.0) -> ShaderMaterial:
-	var m := ShaderMaterial.new(); m.shader = _shader("toon", defs)
+# Shine and grain on or off. Kept in the materials: the launcher loads this game into itself, so a project-wide setting would not reach it.
+static var surfaces := 1.0
+static func surface(on: int) -> void:
+	surfaces = float(on)
+	for m in cache.values() + worn.values():
+		if m is ShaderMaterial: m.set_shader_parameter("surfaces", surfaces)
+static func pack(n: String) -> Texture2D: return load("res://art/pbr/%s.webp" % n) if ResourceLoader.exists("res://art/pbr/%s.webp" % n) else null
+static func toon(src: Dictionary, defs: Array, crew := false, width := 0.0, feel := {}) -> ShaderMaterial:
+	var q := src.duplicate(); q.merge(feel, true)
+	var pk := pack(q.get("pack", q.get("pic", "")))
+	if pk: defs = defs + ["PACK"]
+	var m := ShaderMaterial.new(); m.shader = _shader("toon", defs); m.set_shader_parameter("surfaces", surfaces)
 	m.set_shader_parameter("lite", Color(q.c[0])); m.set_shader_parameter("dark", Color(q.c[1]))
-	for k in ["metal", "hard", "glow", "rim", "fade", "crew", "tips"]:
+	if pk: m.set_shader_parameter("pack", pk); m.set_shader_parameter("grain", q.get("g", q.get("s", 1.0)))
+	if q.has("deep"): m.set_shader_parameter("deep", Color(q.deep))
+	m.set_shader_parameter("dusk", load("res://art/fx/sky.jpg"))
+	for k in ["metal", "hard", "glow", "rim", "fade", "crew", "tips", "rough", "bump", "sheen", "sss", "worn"]:
 		if q.has(k): m.set_shader_parameter(k, q[k])
 	if q.has("tips"): m.set_shader_parameter("hair", 1.0); m.set_shader_parameter("tip", Color(q.c[2]))
 	if q.has("glow") and crew: m.set_shader_parameter("rim", 0.0)
@@ -59,7 +91,7 @@ static var worn := {}
 static func wear(name: String, cls := "") -> Material:
 	var key := name + (cls if name in ["skin", "face"] else "")
 	if worn.has(key): return worn[key]
-	var m := toon(WEAR.get("skin_" + cls if name in ["skin", "face"] else name, WEAR.leather), ["CREW"], true, 1.9)
+	var m := toon(WEAR.get("skin_" + cls if name in ["skin", "face"] else name, WEAR.leather), ["CREW"], true, 1.9, TOUCH.get(name, {}))
 	if name == "face": m.set_shader_parameter("face", 1.0); m.set_shader_parameter("paint", load("res://art/faces/%s.png" % cls))
 	inked[-1][1].next_pass = halo()
 	if not ink_on: m.next_pass = halo()
@@ -84,7 +116,7 @@ static func get_mat(name: String) -> Material:
 		if q.get("see", false): defs.append("SEE")
 		if q.has("pic"): defs.append("MAP")
 		if q.get("cut", false): defs.append("CUTOUT")
-		m = toon(q, defs)
+		m = toon(q, defs, false, 0.0, FEEL.get(name, {}))
 	cache[name] = m
 	return m
 # Dress a mesh from our own files. Import keeps the material names; everything else is decided here.

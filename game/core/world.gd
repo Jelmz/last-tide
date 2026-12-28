@@ -7,6 +7,7 @@ const Mats = preload("res://core/mats.gd")
 const Fighter = preload("res://core/fighter.gd")
 const Fx = preload("res://core/fx.gd")
 const Dummy = preload("res://core/dummy.gd")
+const Mirror = preload("res://core/mirror.gd")
 const CAM_DIR := Vector3(0.4545, 0.766, 0.4545) # from the ground up to the camera: 50 degrees
 
 var main
@@ -20,6 +21,7 @@ var rising: Tween
 var ground: ShaderMaterial
 var hero_light: OmniLight3D
 var fx: Fx
+var mirror: Mirror
 var fighters: Array = []
 var side: Callable
 var me := -1
@@ -41,6 +43,8 @@ func _ready() -> void:
 	_light(); _ground(); _solids(); _decor()
 	fx = Fx.new(); fx.world = self; add_child(fx)
 	cam = Camera3D.new(); cam.fov = 30; cam.near = 1.0; cam.far = 260; add_child(cam); cam.make_current()
+	mirror = Mirror.new(self); add_child(mirror)
+	for m in [ground, sea]: m.set_shader_parameter("mirror", mirror.get_texture())
 
 func _light() -> void:
 	env = Environment.new()
@@ -53,15 +57,16 @@ func _light() -> void:
 	env.volumetric_fog_density = 0.006; env.volumetric_fog_albedo = Color(0.75, 0.62, 0.95); env.volumetric_fog_length = 70; env.volumetric_fog_ambient_inject = 0.2
 	env.adjustment_enabled = true; env.adjustment_contrast = 1.05; env.adjustment_saturation = 1.08
 	var w := WorldEnvironment.new(); w.environment = env; add_child(w)
-	moon = DirectionalLight3D.new(); moon.directional_shadow_max_distance = 62; moon.directional_shadow_split_1 = 0.45; moon.shadow_bias = 0.06; moon.shadow_normal_bias = 3.0; moon.shadow_blur = 1.1; moon.light_volumetric_fog_energy = 0.4; add_child(moon); _aim(false)
+	moon = DirectionalLight3D.new(); moon.directional_shadow_max_distance = 62; moon.directional_shadow_split_1 = 0.45; moon.shadow_bias = 0.06; moon.shadow_normal_bias = 3.0; moon.shadow_blur = 1.1; moon.light_volumetric_fog_energy = 0.4; moon.layers = 3; add_child(moon); _aim(false) # on both layers, so the water sees things lit
 	hero_light = OmniLight3D.new(); hero_light.light_color = Color(1.0, 0.82, 0.66); hero_light.omni_attenuation = 1.0; hero_light.light_volumetric_fog_energy = 0.0; add_child(hero_light)
 func _aim(close: bool) -> void: moon.look_at_from_position(Vector3(2.6, 3.0, 3.4) if close else Vector3(9, 12, 4.5), Vector3.ZERO); moon.directional_shadow_max_distance = 30 if close else 62
 
 func _ground() -> void:
-	ground = ShaderMaterial.new(); ground.shader = load("res://shaders/ground.gdshader"); ground.set_shader_parameter("splat", load("res://art/splat.png"))
+	ground = ShaderMaterial.new(); ground.shader = load("res://shaders/ground.gdshader"); ground.set_shader_parameter("splat", load("res://art/splat.png")); ground.set_shader_parameter("pack", Mats.pack("stone")); ground.set_shader_parameter("dusk", load("res://art/fx/sky.jpg"))
+	for k in ["mud", "turf", "shore"]: ground.set_shader_parameter("p_" + k, Mats.pack(k))
 	var pm := PlaneMesh.new(); pm.size = Vector2(280, 280); pm.subdivide_width = 79; pm.subdivide_depth = 79; pm.material = ground
 	var g := MeshInstance3D.new(); g.mesh = pm; g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(g)
-	sea = ShaderMaterial.new(); sea.shader = load("res://shaders/sea.gdshader")
+	sea = ShaderMaterial.new(); sea.shader = load("res://shaders/sea.gdshader"); sea.set_shader_parameter("dusk", load("res://art/fx/sky.jpg"))
 	var sm := PlaneMesh.new(); sm.size = Vector2(700, 700); sm.subdivide_width = 249; sm.subdivide_depth = 249; sm.material = sea
 	var q := MeshInstance3D.new(); q.mesh = sm; q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; q.position.y = 0.02; add_child(q)
 
@@ -88,7 +93,7 @@ func _canopy(at: Vector3, tall: float) -> void: # leaves in rounded clumps, lit 
 			if d.y < -.35: d.y *= -.6; d = d.normalized()
 			var p: Vector3 = b[0] + d * b[1] * Vector3(1.15, .78, 1.15) * rng.randf_range(.86, 1.08); var bs := Basis.looking_at(d + Vector3(0, .3, 0), Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized()).scaled(Vector3.ONE * rng.randf_range(.26, .42) * s)
 			mm.set_instance_transform(j, Transform3D(bs, p)); mm.set_instance_custom_data(j, _tone((d * Vector3(1.25, .55, 1.0) + (b[0] - at - Vector3(0, tall * .8, 0)) / (3.0 * s) * .45 + Vector3(rng.randfn(), rng.randfn(), rng.randfn()) * .13).normalized())); j += 1
-	var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.material_override = Mats.leaf("dc6a50", "9e2f55", "4a1d54", 0.0, 1.0); n.material_override.set_shader_parameter("shade", 0.27); add_child(n)
+	var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.material_override = Mats.leaf("dc6a50", "9e2f55", "4a1d54", 0.0, 1.0); n.material_override.set_shader_parameter("shade", 0.27); n.layers = 17; add_child(n)
 	var F := 150; var fm := MultiMesh.new(); fm.transform_format = MultiMesh.TRANSFORM_3D; fm.use_custom_data = true; fm.mesh = _leaf_mesh(); fm.instance_count = F # and those that have come down
 	for i in F: var q := rng.randf() * TAU; var r := sqrt(rng.randf()) * 6.5 * s; fm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, PI / 2).scaled(Vector3.ONE * rng.randf_range(.16, .28)), at + Vector3(cos(q) * r, .03 + i * .00015, sin(q) * r))); fm.set_instance_custom_data(i, _tone(Vector3(rng.randfn(), rng.randfn(), rng.randfn())))
 	var fn := MultiMeshInstance3D.new(); fn.multimesh = fm; fn.material_override = Mats.leaf("d9694e", "a8335e", "6a2456", 0.0, 0.0); fn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(fn); scatter.append([fn, 1])
@@ -96,7 +101,7 @@ func _canopy(at: Vector3, tall: float) -> void: # leaves in rounded clumps, lit 
 func lamp(p: Vector3, c: Color, e: float, r: float, fog := 1.0) -> OmniLight3D:
 	var l := OmniLight3D.new(); l.position = p; l.light_color = c; l.light_energy = e; l.omni_range = r; l.omni_attenuation = 1.4; l.light_volumetric_fog_energy = fog; l.set_meta("e", e)
 	l.distance_fade_enabled = true; l.distance_fade_begin = 48; l.distance_fade_length = 14; l.distance_fade_shadow = 40; l.shadow_bias = 0.06
-	add_child(l); lamps.append(l); return l
+	l.layers = 3; add_child(l); lamps.append(l); return l
 static func at3(o: Dictionary, lx: float, h: float, ly: float) -> Vector3: return Vector3(o.x + lx * o.cos - ly * o.sin, h, o.y + lx * o.sin + ly * o.cos)
 func _solids() -> void:
 	var n := {}
@@ -105,7 +110,7 @@ func _solids() -> void:
 		var v: int = n.get(o.kind, 0); n[o.kind] = v + 1
 		var file := "%s_%d" % [o.kind, (v / 2) % (3 if o.kind == "tree" else 2)] # mirrored pairs match, so neither crew has better cover
 		for mesh in Mats.model(file).values():
-			var m := MeshInstance3D.new(); m.mesh = mesh; m.position = Vector3(o.x, 0, o.y); m.rotation.y = -o.get("a", 0.0) + (o.x * 1.7 if o.kind == "tree" else 0.0)
+			var m := MeshInstance3D.new(); m.layers = 17; m.mesh = mesh; m.position = Vector3(o.x, 0, o.y); m.rotation.y = -o.get("a", 0.0) + (o.x * 1.7 if o.kind == "tree" else 0.0)
 			if o.kind == "tree": m.scale = Vector3.ONE * (1.25 + 0.12 * sin(o.x * 3.0))
 			add_child(m)
 			if o.kind == "tree": _canopy(m.position, mesh.get_aabb().end.y * m.scale.y)
@@ -150,6 +155,7 @@ func _decor() -> void:
 			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = green.size() > 0; mm.mesh = mesh; mm.instance_count = cells[key].size()
 			for i in cells[key].size(): mm.set_instance_transform(i, cells[key][i]); if green.size(): var c := rng.randf(); mm.set_instance_custom_data(i, _tone(Vector3(.55, .75, .35) if c > .72 else (Vector3(.3, .2, -.6) if c > .35 else Vector3(-.6, -.7, -.3))))
 			var n := MultiMeshInstance3D.new(); n.multimesh = mm; if green.size(): n.material_override = green[1]
+			if not small: n.layers = 17 # tall enough to be seen in water
 			if plant or k.begins_with("bone"): n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(n); scatter.append([n, key[1]])
 
@@ -167,8 +173,12 @@ func apply_quality(q: Dictionary) -> void:
 	v.positional_shadow_atlas_size = [0, 1024, 2048, 4096, 8192][q.shadows]
 	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 4096, 4096, 8192][q.shadows], true)
 	RenderingServer.directional_soft_shadow_filter_set_quality([0, 1, 2, 3, 4][q.shadows]); RenderingServer.positional_soft_shadow_filter_set_quality([0, 1, 2, 3, 4][q.shadows])
+	# Ultra opens a shadow's edge out with distance, as a real sky does. The rest blur it evenly, which costs far less.
+	moon.light_angular_distance = 1.6 if q.shadows >= 4 else 0.0; moon.shadow_blur = [1.0, 1.2, 2.0, 2.6, 1.3][q.shadows]
+	Mats.surface(q.pbr); ground.set_shader_parameter("surfaces", float(q.pbr))
+	mirror.size_by = 0.0 if q.pbr == 0 else [0.0, 0.5, 1.0][q.mirror]
 	moon.shadow_enabled = q.shadows > 0; moon.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if q.shadows < 4 else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	for l in lamps: l.shadow_enabled = q.shadows > 0 and (q.lights >= 2 or q.lights == 1 and (l.has_meta("street") or l.light_energy > 4))
+	for l in lamps: l.shadow_enabled = q.shadows > 0 and (q.lights >= 2 or q.lights == 1 and (l.has_meta("street") or l.light_energy > 4)); l.light_size = 0.16 if l.shadow_enabled and q.shadows >= 4 else 0.0
 	Mats.ink(q.ink > 0)
 	env.volumetric_fog_enabled = q.fog > 0; RenderingServer.environment_set_volumetric_fog_volume_size(96 if q.fog == 2 else 64, 96 if q.fog == 2 else 64)
 	env.glow_enabled = q.glow > 0
@@ -215,7 +225,7 @@ func idle(dt: float) -> void:
 	stage_f.rotation.y = 0.35 + sin(stage_t * 0.25) * 0.25
 	var t := stage_f.position + Vector3(0, 1.45, 0)
 	cam.fov = 30; cam.position = t + Vector3(0.2 + sin(stage_t * 0.13) * 0.25, 0.35, 6.4); cam.look_at(t)
-	hero_light.light_energy = 0.0
+	hero_light.light_energy = 0.0; mirror.frame(cam, focus3, 106.0)
 	Mats.set_all("hero_pos", Vector3(0, -99, 0)); fx.clear_state(); sea.set_shader_parameter("radius", 106.0)
 
 func weather(dt: float) -> void:
@@ -252,7 +262,7 @@ func frame(s: Dictionary, dt: float, focus: Dictionary, own: bool) -> void:
 	hero_light.position = focus3 + Vector3(0.8, 4.2, 0.8); hero_light.light_energy = 0.7; hero_light.omni_range = 9
 	Mats.set_all("hero_pos", focus3 if not focus.is_empty() else Vector3(0, -99, 0))
 	sea.set_shader_parameter("radius", Sim.tide_radius(s.k) + (0.0 if s.k > Sim.TIDE.start else 1.5))
-	fx.frame(s, dt)
+	fx.frame(s, dt); mirror.frame(cam, focus3, Sim.tide_radius(s.k))
 
 # ---- Between the screen and the ground ----
 func ground_at(p: Vector2) -> Vector2:
