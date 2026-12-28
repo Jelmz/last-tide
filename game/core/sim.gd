@@ -43,7 +43,7 @@ static var REC := {}
 static var PETS := {}
 static var ARENA := 105.0
 static var SPAWN := 38.0
-static var SPIN_DMG := 61.0
+static var SPIN_DMG := 120.0
 static var PROTO := 0
 static var WIN_AT := 5
 static var grid := {}
@@ -279,7 +279,7 @@ func hurt(u: Unit, amt: float, by: int, rec := 0.0) -> void:
 		units[by].dealt += min(amt, u.hp); u.lastBy = by
 	u.hp -= amt
 	if u.swirl > 0 and rec >= 0: rec = max(SWIRL_MIN, rec * SWIRL_K)
-	if rec > 0 and u.vault == null:
+	if rec > 0 and u.vault == null and u.whirl == null:
 		u.rec = max(u.rec, rec)
 		if rec >= STAGGER and u.act != null and u.act.sk != 0: u.act = null; u.atk = 0.0
 	emit(["hit", u.x, u.y, amt, u.i, by])
@@ -289,7 +289,7 @@ func hurt(u: Unit, amt: float, by: int, rec := 0.0) -> void:
 		emit(["kill", u.lastBy, u.i, u.x, u.y])
 
 func stun(u: Unit, secs: float, always := false) -> void:
-	if ghost or (u.stunSafe > 0 and not always) or u.vault != null or not u.alive: return
+	if ghost or (u.stunSafe > 0 and not always) or u.vault != null or u.whirl != null or not u.alive: return
 	u.stun = secs; u.stunSafe = secs + 0.8
 	u.act = null; u.whirl = null; u.press = null
 	emit(["stun", u.i])
@@ -319,7 +319,7 @@ func start(u: Unit, p: Dictionary) -> void:
 		if u.rec > 0: a.t = -REC_TELE
 	if not s.move: u.atk = min(0.0, u.atk) + s.cast - a.t
 	if s.swing > 0: u.swung = s.swing
-	if s.id == "whirl": a.tg = -1
+	if s.id == "whirl": a.tg = -1; u.stun = 0.0; u.rec = 0.0
 	turn(u, aim_of(u, a))
 	u.act = a; u.press = null
 	emit(["cast", u.i, p.sk])
@@ -465,8 +465,8 @@ func step_unit(u: Unit) -> void:
 		cut_things(u, 2.4, 160)
 	var held := holding(u)
 	if u.lock >= 0 and target(u, u.lock) < 0: u.lock = -1
-	var want = null
-	if u.stun <= 0: want = {"sk": u.sk, "ax": u.input.ax, "ay": u.input.ay} if held else u.press
+	var want = {"sk": u.sk, "ax": u.input.ax, "ay": u.input.ay} if held else u.press
+	if want != null and u.stun > 0 and u.skills[want.sk].id != "whirl": want = null
 	if u.whirl != null:
 		var w: Dictionary = u.whirl
 		w.t -= DT; w.age += DT
@@ -490,7 +490,7 @@ func step_unit(u: Unit) -> void:
 	if u.act == null and want != null:
 		var s: Dictionary = u.skills[want.sk]
 		if u.cd[want.sk] > 0: u.press = null
-		elif (s.move or u.atk <= 1e-6) and (s.id == "tele" or u.rec <= 0) and not (s.swing > 0 and u.swung > 0): start(u, want)
+		elif (s.move or u.atk <= 1e-6) and (s.id == "tele" or s.id == "whirl" or u.rec <= 0) and not (s.swing > 0 and u.swung > 0): start(u, want)
 	if u.act != null:
 		var a: Dictionary = u.act
 		a.t += DT

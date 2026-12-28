@@ -3,9 +3,9 @@
 module.exports = (function () {
   const DT = 1 / 30;
   const ARENA = 105;          // island radius in tiles
-  const PROTO = 8;            // raised whenever game and server must be updated together
+  const PROTO = 9;            // raised whenever game and server must be updated together
   const WIN_AT = 5;           // rounds a crew needs to take the match
-  const SPIN_DMG = 61, SPIN_EVERY = 0.16; // the spin cuts everyone in reach once per turn of the blade, 6.25 times a second, always for the same
+  const SPIN_DMG = 120, SPIN_EVERY = 0.16; // the spin cuts everyone in reach once per turn of the blade, 6.25 times a second, always for the same
   const WHIRL = 10;           // tiles a second at full spin; the nearer the mouse, the slower and tighter you turn
   // Leviathan: body radius, how far out it circles, and its bite and landing damage
   const PETS = { levi: { hp: 900, r: 0.95, orbit: 1.35, bite: 12, every: 1, reach: 2.2, stomp: 20 } };
@@ -42,7 +42,7 @@ module.exports = (function () {
       name: 'Millwright', role: 'Spinning melee', frames: 12, hp: 2350, speed: 11, left: 3, right: 1,
       blurb: 'He took the blade from a drowned mill and never set it down.',
       skills: [TELEPORT,
-        { id: 'whirl', name: 'Mill turn', at: 0, cd: 0, move: true, text: 'Hold and steer the spin with your mouse. The blade cuts everyone in reach just over six times a second, always just as hard. You travel a little slower than you run. Cannot be locked.' },
+        { id: 'whirl', name: 'Mill turn', at: 0, cd: 0, move: true, text: 'Hold and steer the spin with your mouse. The blade cuts everyone in reach just over six times a second, always just as hard. Nothing can stun or stagger you while you spin, and starting to spin breaks you out of both. You travel a little slower than you run. Cannot be locked.' },
         { id: 'vault', name: 'Vault', at: 0, cd: 6, move: true, text: 'Leap to the spot. The landing hurts anyone close and briefly stuns every enemy on your screen.' },
         { id: 'slice', name: 'Mill slice', at: frames(11), cd: 0, swing: frames(25), text: 'One slow, enormous swing at close range.' },
       ],
@@ -229,7 +229,7 @@ module.exports = (function () {
       if (src) { src.dealt += Math.min(amt, u.hp); u.lastBy = by; }
       u.hp -= amt;
       if (u.swirl > 0 && rec >= 0) rec = Math.max(SWIRL_MIN, rec * SWIRL_K);
-      if (rec > 0 && !u.vault) {
+      if (rec > 0 && !u.vault && !u.whirl) { // nothing holds back a spinning Millwright
         u.rec = Math.max(u.rec, rec);
         if (rec >= STAGGER && u.act && u.act.sk) { u.act = null; u.atk = 0; }
       }
@@ -241,9 +241,9 @@ module.exports = (function () {
         this.emit('kill', u.lastBy, u.i, u.x, u.y);
       }
     }
-    // Stunned: no skills and half speed, but you can always walk out. A short grace follows each stun.
+    // Stunned: no skills and half speed, but you can always walk out, and a Millwright can spin out. A short grace follows each stun.
     stun(u, secs, always = false) {
-      if (this.ghost || (u.stunSafe > 0 && !always) || u.vault || !u.alive) return;
+      if (this.ghost || (u.stunSafe > 0 && !always) || u.vault || u.whirl || !u.alive) return;
       u.stun = secs; u.stunSafe = secs + 0.8; u.act = u.whirl = u.press = null;
       this.emit('stun', u.i);
     }
@@ -270,7 +270,7 @@ module.exports = (function () {
       if (s.id === 'tele') { if (!u.jump || u.lock < 0) act.tg = this.target(u, u.input.tg); if (u.rec > 0) act.t = -REC_TELE; }
       if (!s.move) u.atk = Math.min(0, u.atk) + s.cast - act.t;
       if (s.swing) u.swung = s.swing;
-      if (s.id === 'whirl') act.tg = -1;
+      if (s.id === 'whirl') { act.tg = -1; u.stun = u.rec = 0; } // the spin breaks out of stuns and hit recovery
       this.turn(u, this.aimOf(u, act));
       u.act = act; u.press = null;
       this.emit('cast', u.i, p.sk);
@@ -392,7 +392,8 @@ module.exports = (function () {
       }
       const skills = CLASSES[u.cls].skills, held = this.holding(u);
       if (u.lock >= 0 && this.target(u, u.lock) < 0) u.lock = -1; // dead, or two screens away
-      const want = u.stun > 0 ? null : held ? { sk: u.sk, ax: u.input.ax, ay: u.input.ay } : u.press;
+      let want = held ? { sk: u.sk, ax: u.input.ax, ay: u.input.ay } : u.press;
+      if (want && u.stun > 0 && skills[want.sk].id !== 'whirl') want = null;
       if (u.whirl) {
         const w = u.whirl; w.t -= DT; w.age += DT;
         const steer = held && w.n === u.n && skills[u.sk].id === 'whirl';
@@ -414,7 +415,7 @@ module.exports = (function () {
       if (!u.act && want) {
         const s = skills[want.sk];
         if (u.cd[want.sk] > 0) u.press = null;
-        else if ((s.move || u.atk <= 1e-6) && (s.id === 'tele' || u.rec <= 0) && !(s.swing && u.swung > 0)) this.start(u, want);
+        else if ((s.move || u.atk <= 1e-6) && (s.id === 'tele' || s.id === 'whirl' || u.rec <= 0) && !(s.swing && u.swung > 0)) this.start(u, want);
       }
       if (u.act) {
         const a = u.act, s = skills[a.sk]; a.t += DT;

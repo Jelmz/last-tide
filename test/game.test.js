@@ -78,6 +78,14 @@ test('the spin cannot be locked, and cuts 6.25 times a second for the same damag
   }
   assert.ok(S.WHIRL < S.CLASSES.mill.speed, 'slower than running');
 });
+test('nothing stuns or staggers a spinning Millwright, and starting to spin breaks out of both', () => {
+  const m = duel('mill', 'sea', 30), [u, t] = m.units, spin = n => m.setInput(u, { ax: 5, ay: 5, b: S.CAST, n, sk: 1, tg: -1 });
+  run(m, .2, () => spin(1)); assert.ok(u.whirl); m.stun(u, 1, true); m.hurt(u, 10, 1, .5); assert.ok(u.whirl); assert.deepEqual([u.stun, u.rec], [0, 0]); assert.ok(u.hp < u.max, 'still takes damage');
+  release(m); run(m, .5); assert.equal(u.whirl, null); m.hurt(u, 10, 1, .5); m.stun(u, 1, true); assert.ok(u.stun > 0 && u.rec > 0);
+  for (const sk of [0, 2, 3]) { m.setInput(u, { ax: 5, ay: 5, b: S.CAST, n: 10 + sk, sk, tg: -1 }); m.step(); assert.ok(!u.act && !u.vault && u.stun > 0, 'only the spin gets out'); }
+  spin(20); m.step(); assert.ok(u.whirl); assert.deepEqual([u.stun, u.rec], [0, 0]);
+  m.stun(t, 1, true); m.setInput(t, { ax: 0, ay: 0, b: S.CAST, n: 1, sk: 1, tg: -1 }); run(m, .3); assert.equal(m.shots.length, 0, 'other fighters stay stunned');
+});
 test('hit recovery: holds back skills and slows running, core skills most, but teleport always gets out', () => {
   for (const k of ['whirl', 'tusk', 'spout']) for (const o of ['wave', 'storm', 'ammo']) assert.ok(S.REC[k] > S.REC[o]);
   const m = duel('fossil', 'sea', 30), [u] = m.units, T = idx('fossil', 'tusk'); m.hurt(u, 10, 1, .3);

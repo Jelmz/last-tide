@@ -50,13 +50,13 @@ Everything happens at the mouse. Keys only choose which skills your two buttons 
 
 **Hit recovery:** being hit briefly stops you starting a skill and slows your run, longest for core skills. Heavy hits also break off the spell you were casting. A live puddle leaves its victims marked with a swirl for four seconds, and everything holds them longer meanwhile. Teleport always gets you out, a touch slower than usual. A lock breaks for good once its target is two screens away. Sea creatures can be locked and killed too.
 
-**Stuns** stop you using skills and halve your speed, but you can always walk out (left click, even while holding a skill).
+**Stuns** stop you using skills and halve your speed, but you can always walk out (left click, even while holding a skill), and a Millwright can spin out.
 
 ## Fighters
 
 Everyone has Teleport.
 
-- **Millwright**: Mill turn (core, cannot be locked: it cuts everyone in reach 6.25 times a second, always for the same damage, and travels a little slower than running), Vault (six second cooldown; the landing briefly stuns every enemy on screen), Mill slice.
+- **Millwright**: Mill turn (core, cannot be locked: it cuts everyone in reach 6.25 times a second, always for the same damage, cannot be stunned or staggered, breaks out of both when it starts, and travels a little slower than running), Vault (six second cooldown; the landing briefly stuns every enemy on screen), Mill slice.
 - **Lampwright**: Storm lamp (core; lamps go out when their owner is two screens, 56 tiles, away), Live puddle (a spammable stun that marks), Water bomb (the farther you throw it, the longer it hangs).
 - **Sea Channeler**: Waterspout (core), Drowning ring (25 seconds, recast to keep it up), Geyser (light, but holds a marked target), and a Leviathan. It lands on whoever you teleport onto, stops ammonites and Mill slices, and a few seconds after your last teleport it goes hunting.
 - **Floodmancer** (`fossil` in the code): Tusk lance (core, very heavy), Shard wave (no recovery, two screens), Ammonite.
