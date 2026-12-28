@@ -372,7 +372,7 @@ import { createScene, TW, TH, TEAM, iso, uniso } from './scene.js';
     const sl = mySlots();
     CLASSES[roster[me].cls].skills.forEach((q, i) => {
       const [tag, b] = $('#skills').children[i].children, tag2 = b.children[3], c = u.cd[i], l = sl.left === i, r = sl.right === i; b.classList.toggle('l', l && !touch); b.classList.toggle('r', r && !touch);
-      text(tag, l && r ? 'Both buttons' : l ? 'Shift + left' : r ? 'Right click' : ''); b.children[1].style.transform = `scaleY(${alive ? (q.cd ? c / q.cd : 0) : 1})`; const ring = q.id === 'storm' && alive; const n = q.id === 'lamp' ? s.l.filter(l => l.by === me).length : q.id === 'angler' ? s.m.filter(p => p.by === me && !p.k).length : 0; text(tag2, n ? `${n}/5` : q.id === 'levi' && s.m.some(p => p.by === me && p.k) ? `${Math.round(s.m.find(p => p.by === me && p.k).hp * 100)}%` : ''); text(b.children[2], c >= 1 ? String(Math.ceil(c)) : ring && u.st ? `${u.st}s` : ''); b.classList.toggle('low', ring && u.st < 5);
+      text(tag, l && r ? 'Both buttons' : l ? 'Shift + left' : r ? 'Right click' : ''); b.children[1].style.transform = `scaleY(${alive ? (q.cd ? c / q.cd : 0) : 1})`; const ring = q.id === 'storm' && alive; const n = q.id === 'lamp' ? s.l.filter(l => l.by === me).length : q.id === 'angler' ? s.m.filter(p => p.by === me && !p.k).length : 0; text(tag2, q.id === 'storm' ? (u.st && alive ? `${u.st}s` : '') : n ? `${n}/5` : q.id === 'levi' && s.m.some(p => p.by === me && p.k) ? `${Math.round(s.m.find(p => p.by === me && p.k).hp * 100)}%` : ''); text(b.children[2], c >= 1 ? String(Math.ceil(c)) : ''); b.classList.toggle('low', ring && u.st < 5);
     });
   }
   // Island map: everyone, all the time, with names.
