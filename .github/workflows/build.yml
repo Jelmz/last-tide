@@ -1,0 +1,74 @@
+# Every push to main that touches the game builds it for Windows and publishes it as the newest release.
+# The launcher on each player's computer picks that release up by itself.
+name: Build the Windows game
+on:
+  push:
+    branches: [main]
+    paths: ['game/**', '.github/workflows/build.yml']
+  workflow_dispatch:
+concurrency: { group: build, cancel-in-progress: true }
+permissions: { contents: write }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env: { V: 4.7.1 }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - uses: actions/cache@v5
+        with:
+          path: ~/godot
+          key: godot-${{ env.V }}
+      - uses: actions/cache@v5
+        with:
+          path: game/.godot
+          key: import-${{ env.V }}-${{ hashFiles('game/art/**') }}-${{ github.run_id }}
+          restore-keys: |
+            import-${{ env.V }}-${{ hashFiles('game/art/**') }}
+            import-${{ env.V }}-
+      - name: Get Godot
+        run: |
+          T=~/.local/share/godot/export_templates/$V.stable; mkdir -p ~/godot $T
+          if [ ! -x ~/godot/godot ]; then
+            B=https://github.com/godotengine/godot/releases/download/$V-stable/Godot_v$V-stable
+            curl -fsSL -o /tmp/e.zip ${B}_linux.x86_64.zip; unzip -q /tmp/e.zip -d /tmp/e; mv /tmp/e/Godot* ~/godot/godot
+            curl -fsSL -o /tmp/t.tpz ${B}_export_templates.tpz; unzip -qj /tmp/t.tpz 'templates/windows_release_x86_64*' 'templates/windows_debug_x86_64*' templates/version.txt -d ~/godot/templates; rm /tmp/t.tpz
+          fi
+          cp ~/godot/templates/* $T/
+      - name: Check the rules match the server's
+        run: |
+          node game/tools/export_data.js; git diff --exit-code game/core/data.json
+          node game/tools/parity.js /tmp/p.json; ~/godot/godot --headless --path game -s tools/parity.gd -- /tmp/p.json
+      - name: Build
+        run: GODOT=~/godot/godot game/tools/build.sh dist ${{ github.run_number }}
+      - name: Work the menus and play some matches without a picture
+        run: |
+          for t in ui soak; do timeout 240 ~/godot/godot --headless --fixed-fps 60 --path game -s tools/$t.gd > /tmp/$t.log 2>&1 || true; grep -E "^(ok|FAILED|match|next)|SCRIPT ERROR" /tmp/$t.log; done
+          ! grep -E "FAILED|SCRIPT ERROR" /tmp/ui.log /tmp/soak.log; grep -q "match 4 over" /tmp/soak.log; grep -q " 0 failed" /tmp/ui.log
+      - uses: actions/upload-artifact@v5
+        with: { name: dist, path: dist, retention-days: 1, compression-level: 0 }
+  windows: # nobody gets a build that does not install, start and update itself on Windows
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with: { sparse-checkout: game/tools }
+      - uses: actions/download-artifact@v6
+        with: { name: dist, path: dist }
+      - run: node game/tools/try_exe.js dist
+  publish:
+    needs: windows
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v6
+        with: { name: dist, path: dist }
+      - name: Publish
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          cd dist; gh release create build-${{ github.run_number }} LastTide.exe art.pck game.pck manifest.json --repo $GITHUB_REPOSITORY --target $GITHUB_SHA --title "Build ${{ github.run_number }}" --latest --notes "Download **LastTide.exe** and run it. If you already have it, just start it: it updates itself."
+          # Keep the last ten builds.
+          gh release list --repo $GITHUB_REPOSITORY --limit 100 --json tagName --jq '.[10:][].tagName' | xargs -r -n1 gh release delete --repo $GITHUB_REPOSITORY --cleanup-tag --yes

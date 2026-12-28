@@ -2,7 +2,21 @@
 
 A dark, bloody, isometric online 4v4 dueling game on a huge drowned island, drawn in real-time 3D. One life each. The sea closes in after a minute, so every match ends.
 
-## Run it
+## Play it on Windows
+
+**[Download LastTide.exe](https://github.com/Jelmz/last-tide/releases/latest/download/LastTide.exe)**, put it somewhere you can write to, such as your Desktop, and run it. Windows may warn about an unknown publisher, because the file is not signed: choose **More info**, then **Run anyway**.
+
+It is a launcher. Each time it starts it fetches the newest build from this repository's releases, and it will not start the game on an old one. It needs a graphics card with Vulkan or DirectX 12, and about 400 MB of disk.
+
+Every push to `main` that touches `game/` is built, tried out on a real Windows machine, and published by `.github/workflows/build.yml`. The last ten builds are kept.
+
+- **Esc** opens the menu: settings, leave, exit. Graphics, every key, sound and the game server's address are in **Settings**.
+- The website and the Windows game share one server and one set of rules, so their players meet in the same matches.
+- To host on your own network, run the server as below and set **Settings > Game > Game server** to your machine's address.
+
+Working on it: the client is a [Godot](https://godotengine.org) 4.7.1 project in `game/`. `core/sim.gd` is a port of `public/sim.js`; after changing the rules, run `node game/tools/export_data.js` and the parity check in the workflow. Models, textures and sounds are made by the scripts in `game/tools/art`. If you change `game/launcher` or the engine, raise `LAUNCHER` in `game/launcher/boot.gd` so everyone's exe replaces itself. Credits are in [game/CREDITS.md](game/CREDITS.md).
+
+## Run the server and the browser version
 
     npm install
     npm start

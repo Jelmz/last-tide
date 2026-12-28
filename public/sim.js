@@ -616,5 +616,5 @@
     return out;
   }
 
-  return { DT, ARENA, UNIT_R, PUDDLE_R, PETS, STORM_R, STORM_TIME, LEASH, REC, FPS, LOCK_RANGE, SPAWN, SIGHT, TELE_RANGE, TIDE, RUN, CAST, F, CLASSES, CLASS_IDS, SOLIDS, gap, hidden, blocked, collide, seeded, Match, runTo, tideRadius, cleanInput, fillRoster, idle };
+  return { DT, ARENA, SPIN_DMG, UNIT_R, PUDDLE_R, PETS, STORM_R, STORM_TIME, LEASH, REC, FPS, LOCK_RANGE, SPAWN, SIGHT, TELE_RANGE, TIDE, RUN, CAST, F, CLASSES, CLASS_IDS, SOLIDS, gap, hidden, blocked, collide, seeded, Match, runTo, tideRadius, cleanInput, fillRoster, idle };
 });
