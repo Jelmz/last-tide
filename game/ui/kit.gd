@@ -70,3 +70,23 @@ static func fill(c: Control) -> Control:
 	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); return c
 static func grow(c: Control) -> Control:
 	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL; return c
+static func title(size: int) -> Label:
+	var l := label("Last Tide", size, BONE, true)
+	l.add_theme_color_override("font_shadow_color", Color("d8385c")); l.add_theme_constant_override("shadow_offset_y", 5); l.add_theme_constant_override("shadow_offset_x", 4)
+	l.add_theme_color_override("font_outline_color", Color("140c2c")); l.add_theme_constant_override("outline_size", 14); return l
+static func shade(a: Color, b: Color, down := false) -> TextureRect: # a soft fade from one colour to the other
+	var g := Gradient.new(); g.colors = PackedColorArray([a, b]); g.offsets = PackedFloat32Array([0, 1])
+	var t := GradientTexture2D.new(); t.gradient = g; t.width = 4 if down else 128; t.height = 128 if down else 4; t.fill_to = Vector2(0, 1) if down else Vector2(1, 0)
+	var r := TextureRect.new(); r.texture = t; r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; r.mouse_filter = Control.MOUSE_FILTER_IGNORE; return r
+static func key_art() -> TextureRect:
+	var p := "res://launcher/bg.jpg"
+	var r := TextureRect.new(); r.texture = load(p) if ResourceLoader.exists(p) else null
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; return fill(r)
+# What you see while the game loads: the same picture in the launcher and in the full screen, so one hands over to the other.
+static func cover(text: String, tip: String) -> Control:
+	var c := ColorRect.new(); c.color = INK; c.theme = theme(); c.add_child(key_art())
+	var s := shade(Color(INK, 0), Color(INK, 0.96), true); c.add_child(s); s.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); s.anchor_top = 0.45
+	var pad := MarginContainer.new(); c.add_child(fill(pad))
+	for q in ["left", "right", "top", "bottom"]: pad.add_theme_constant_override("margin_" + q, 40)
+	var v := col([title(96), label(text, 24, BRASS), para(tip, 19, BONE)], 4); v.alignment = BoxContainer.ALIGNMENT_END; pad.add_child(v)
+	return fill(c)

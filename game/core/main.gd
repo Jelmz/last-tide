@@ -7,6 +7,8 @@ const World = preload("res://core/world.gd")
 const Hud = preload("res://core/hud.gd")
 const Menu = preload("res://core/menu.gd")
 const Sound = preload("res://core/sound.gd")
+const Cursor = preload("res://ui/cursor.gd")
+const TIPS := ["Hold a skill on an enemy to lock on. The pointer gains a ring while you are locked.", "Teleport can carry you out of hit recovery.", "Leviathan's body stops ammonites.", "A swirl over an enemy's head means every hit holds them longer.", "Buildings and wrecks stop shots. Fight from behind them.", "Storm lamps go out if you travel two screens away.", "A waterbomb lands sooner the closer you throw it."]
 
 var world: World
 var hud: Hud
@@ -64,6 +66,11 @@ func _ready() -> void:
 	Prefs.load_all(); Sim.load_data()
 	get_tree().auto_accept_quit = true
 	Prefs.apply_window(get_window())
+	var cover: CanvasLayer = null
+	if Engine.has_meta("build"): # started by the launcher: keep its picture up while the island is built
+		cover = CanvasLayer.new(); cover.layer = 9; add_child(cover); cover.add_child(Kit.cover("Raising the island", TIPS.pick_random())); set_process(false); set_process_unhandled_input(false)
+		get_window().content_scale_factor = clampf(get_window().size.y / 1080.0, 0.6, 3.0)
+		for i in 3: await get_tree().process_frame
 	sound = Sound.new(); add_child(sound)
 	world = World.new(); world.main = self; add_child(world)
 	var ui := CanvasLayer.new(); add_child(ui)
@@ -76,6 +83,10 @@ func _ready() -> void:
 	if how.has("mode"): connect_to(how)
 	for a in OS.get_cmdline_user_args():
 		if a == "--practice": start_local.call_deferred()
+	if cover:
+		set_process(true); set_process_unhandled_input(true)
+		for i in 8: await get_tree().process_frame # the first frames prepare the materials
+		var tw := create_tween(); tw.tween_property(cover.get_child(0), "modulate:a", 0.0, 0.4); tw.tween_callback(cover.queue_free)
 
 func apply_settings() -> void:
 	world.apply_quality(Prefs.d.gfx); sound.apply(); confine()
@@ -83,12 +94,12 @@ func apply_settings() -> void:
 	hud.rebuild()
 func confine() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CONFINED if Prefs.d.lock_cursor and get_window().has_focus() else Input.MOUSE_MODE_VISIBLE
-	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
+	Cursor.fit(get_window().size.y)
 func _notification(what: int) -> void:
 	if world == null: return
 	if what == NOTIFICATION_APPLICATION_FOCUS_IN: confine(); sound.focus(true)
 	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT: drop(); down.clear(); sound.focus(false)
-	elif what == NOTIFICATION_WM_SIZE_CHANGED and hud: get_window().content_scale_factor = Prefs.d.ui_scale * clampf(get_window().size.y / 1080.0, 0.6, 3.0)
+	elif what == NOTIFICATION_WM_SIZE_CHANGED and hud: Cursor.fit(get_window().size.y); get_window().content_scale_factor = Prefs.d.ui_scale * clampf(get_window().size.y / 1080.0, 0.6, 3.0)
 
 static func now() -> float: return Time.get_ticks_usec() / 1e6
 # Colours follow you, not the crew: your side is always blue, the enemy always red.
@@ -97,7 +108,7 @@ func side(t: int) -> int: return 1 - t if me >= 0 and roster[me].team == 1 else 
 # ---- Screens ----
 func show_screen(s: String) -> void:
 	screen = s; paused = false; drop(); hold = null; running = false; run_tap = false
-	hud.visible = s == "play"; menu.show_screen(s); sound.music(s == "menu"); sound.ambience(s == "play")
+	Cursor.show("arrow"); hud.visible = s == "play"; menu.show_screen(s); sound.music(s == "menu"); sound.ambience(s == "play")
 func to_menu(note := "") -> void:
 	if ws: ws.close(); ws = null
 	local = null; me = -1; roster = []; latest = {}; snaps = []; pred = null
@@ -400,4 +411,5 @@ func _process(dt: float) -> void:
 	glide_v = (glide_v - c * w * dt) * exp(-w * dt); glide = (glide + c * dt) * exp(-w * dt)
 	world.frame(s, dt, focus, own)
 	hover = pick() if own and not paused else -1
+	Cursor.show("arrow" if paused or not own else ("locked" if lock >= 0 else ("enemy" if hover >= 0 else "arrow")))
 	hud.frame(s, dt, own)

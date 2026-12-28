@@ -2,7 +2,8 @@ extends Control
 # The launcher. It always checks GitHub for the newest build and will not start the game without it.
 const Kit = preload("res://ui/kit.gd")
 const Prefs = preload("res://ui/prefs.gd")
-const LAUNCHER := 1 # raise this when the launcher itself, or the engine, changes: everyone's exe then replaces itself
+const Cursor = preload("res://ui/cursor.gd")
+const LAUNCHER := 2 # raise this when the launcher itself, or the engine, changes: everyone's exe then replaces itself
 const FEED := "https://github.com/Jelmz/last-tide/releases/latest/download/"
 
 var feed := FEED
@@ -23,6 +24,25 @@ var all_bytes := 0.0
 var speed_t := 0.0
 var speed_b := 0.0
 var speed := 0.0
+var leaves: Leaves
+var starting := false
+
+# Leaves drifting across the picture.
+class Leaves extends Control:
+	var L := []
+	const C := [Color("f07a55"), Color("d6425a"), Color("ffb27a")]
+	func _ready() -> void:
+		mouse_filter = MOUSE_FILTER_IGNORE
+		for i in 22: L.append([randf(), randf(), randf_range(0.03, 0.08), randf() * TAU, randf_range(5, 11), C[i % 3]])
+	func _process(dt: float) -> void:
+		for l in L:
+			l[0] -= l[2] * dt * 1.6; l[1] += l[2] * dt; l[3] += dt * (1.0 + l[2] * 12)
+			if l[0] < -0.05 or l[1] > 1.05: l[0] = randf_range(0.1, 1.4); l[1] = -0.04
+		queue_redraw()
+	func _draw() -> void:
+		for l in L:
+			var p := Vector2(l[0], l[1]) * size + Vector2(0, sin(l[3]) * 8); var a: Vector2 = Vector2.from_angle(l[3] * 0.7) * l[4]; var b: Vector2 = a.orthogonal() * (0.12 + 0.36 * absf(sin(l[3])))
+			draw_colored_polygon(PackedVector2Array([p + a, p + b, p - a, p - b]), l[5])
 
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
@@ -31,6 +51,7 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute("user://builds")
 	_sweep()
 	theme = Kit.theme(); Kit.fill(self)
+	Cursor.fit(DisplayServer.screen_get_size().y)
 	_build()
 	get_window().title = "Last Tide"
 	ping = HTTPRequest.new(); ping.timeout = 90; add_child(ping); ping.request_completed.connect(_on_ping); _ping()
@@ -39,12 +60,13 @@ func _ready() -> void:
 	check()
 
 func _build() -> void:
-	var bg := TextureRect.new(); bg.texture = load("res://launcher/bg.jpg") if ResourceLoader.exists("res://launcher/bg.jpg") else null
-	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; add_child(Kit.fill(bg))
+	add_child(Kit.key_art()); leaves = Leaves.new(); add_child(Kit.fill(leaves))
+	var low := Kit.shade(Color(Kit.INK, 0), Color(Kit.INK, 0.97), true); add_child(Kit.fill(low)); low.anchor_top = 0.42
+	var right := Kit.shade(Color(Kit.INK, 0), Color(Kit.INK, 0.92)); add_child(Kit.fill(right)); right.anchor_left = 0.62
 	var pad := MarginContainer.new(); add_child(Kit.fill(pad))
 	for s in ["left", "right", "top", "bottom"]: pad.add_theme_constant_override("margin_" + s, 36)
 	status = Kit.label("Checking for updates", 22); detail = Kit.label("", 16, Kit.DIM)
-	bar = ProgressBar.new(); bar.show_percentage = false; bar.custom_minimum_size.y = 10; bar.max_value = 1
+	bar = ProgressBar.new(); bar.add_theme_stylebox_override("background", Kit.slant(Color("1f1840"), Color("6a5cb0"))); bar.add_theme_stylebox_override("fill", Kit.slant(Kit.BRASS)); bar.show_percentage = false; bar.custom_minimum_size.y = 14; bar.max_value = 1
 	retry = Kit.button("Try again", check); retry.hide()
 	online = Kit.label("", 16, Kit.DIM)
 	var name_box := LineEdit.new(); name_box.placeholder_text = "Castaway"; name_box.max_length = 14; name_box.text = Prefs.d.name; name_box.custom_minimum_size.y = 44
@@ -55,10 +77,8 @@ func _build() -> void:
 	var side := Kit.col([Kit.label("Your name", 16, Kit.DIM), name_box, play[0], play[1], play[2], Kit.row([Kit.grow(code), play[3]]), online], 12)
 	side.custom_minimum_size.x = 300; side.alignment = BoxContainer.ALIGNMENT_END
 	var foot := Kit.col([Kit.row([Kit.grow(status), retry]), bar, detail], 8); foot.alignment = BoxContainer.ALIGNMENT_END
-	var title := Kit.label("Last Tide", 104, Kit.BONE, true); title.add_theme_color_override("font_shadow_color", Color.BLACK); title.add_theme_constant_override("shadow_offset_y", 4)
-	var left := Kit.col([title, Kit.label("Four against four. One life each. The sea takes the rest.", 21)], 0)
-	var gap := Control.new(); gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	left.add_child(gap); left.add_child(foot)
+	var gap := Control.new(); gap.custom_minimum_size.y = 10
+	var left := Kit.col([Kit.title(96), Kit.label("Four against four. One life each. The sea takes the rest.", 20), gap, foot], 0); left.alignment = BoxContainer.ALIGNMENT_END
 	pad.add_child(Kit.row([Kit.grow(left), side], 48))
 	_lock(true)
 
@@ -165,11 +185,13 @@ func _join() -> void:
 	if code.text.strip_edges().length() != 4: _say("Room codes are four letters"); return
 	start({"mode": "code", "code": code.text.strip_edges().to_upper()})
 func start(how: Dictionary) -> void:
-	if not ready_to_play: return
+	if not ready_to_play or starting: return
+	starting = true
 	if not manifest.is_empty():
 		for f in manifest.files:
 			if not ProjectSettings.load_resource_pack(_path(f), true):
-				DirAccess.remove_absolute(_path(f)); _fail("The game files are damaged", "Try again to download them afresh."); _lock(true); return
+				DirAccess.remove_absolute(_path(f)); _fail("The game files are damaged", "Try again to download them afresh."); _lock(true); starting = false; return
 	Engine.set_meta("join", how); Engine.set_meta("build", manifest.get("build", "")); Engine.set_meta("feed", feed)
 	Prefs.save()
+	add_child(Kit.cover("Setting out", "")); await get_tree().process_frame; await get_tree().process_frame # let the picture appear before loading holds everything up
 	get_tree().change_scene_to_file("res://core/main.tscn")
