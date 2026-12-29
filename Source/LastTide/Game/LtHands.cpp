@@ -17,6 +17,9 @@
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "UnrealClient.h"
+#include "RenderTimer.h"
+#include "DynamicRHI.h"
+#include "RHIStats.h"
 #pragma warning(disable : 4305 4244) // numbers are worked out in double and handed over in float
 
 using namespace lt;
@@ -37,9 +40,17 @@ FBox2D ALtHands::MenuSpot(int32 I, double Wide) { const double X = Wide / 2 - 17
 void ALtHands::BeginPlay()
 {
 	Super::BeginPlay();
-	// A drawn shadow has one clean edge: plenty of detail, and no grainy softening.
-	for (const auto& Q : { TPair<const TCHAR*, int32>(TEXT("r.Shadow.Virtual.SMRT.RayCountDirectional"), 0), TPair<const TCHAR*, int32>(TEXT("r.Shadow.Virtual.SMRT.RayCountLocal"), 0), TPair<const TCHAR*, int32>(TEXT("r.Shadow.Virtual.ResolutionLodBiasDirectional"), -2), TPair<const TCHAR*, int32>(TEXT("r.Shadow.Virtual.ResolutionLodBiasDirectionalMoving"), -2) })
-		if (IConsoleVariable* V = IConsoleManager::Get().FindConsoleVariable(Q.Key)) V->Set(Q.Value, ECVF_SetByConsole);
+	// Set here and not only in the project's settings, because the engine's quality levels write over those when the game starts.
+	int32 Tall = 1080, Broad = 1920; GetViewportSize(Broad, Tall);
+	const TPair<const TCHAR*, float> Looks[] = {
+		// A drawn shadow has one clean edge: plenty of detail, and no grainy softening.
+		{ TEXT("r.Shadow.Virtual.SMRT.RayCountDirectional"), 0 }, { TEXT("r.Shadow.Virtual.SMRT.RayCountLocal"), 0 }, { TEXT("r.Shadow.Virtual.ResolutionLodBiasDirectional"), -2 }, { TEXT("r.Shadow.Virtual.ResolutionLodBiasDirectionalMoving"), -2 },
+		// Every pixel is drawn up to 1440 lines. Above that they are drawn at 1440 and built up over a few frames: provisional, to be measured again on an idle graphics card.
+		{ TEXT("r.ScreenPercentage"), FMath::Clamp(144000.f / FMath::Max(1, Tall), 50.f, 100.f) }, { TEXT("r.TSR.History.ScreenPercentage"), 100 },
+		// Mist and bounce light change slowly across a drawn picture, so they are worked out coarsely.
+		{ TEXT("r.VolumetricFog.GridPixelSize"), 16 }, { TEXT("r.VolumetricFog.GridSizeZ"), 64 }, { TEXT("r.VolumetricFog.HistoryMissSupersampleCount"), 1 },
+		{ TEXT("r.Lumen.ScreenProbeGather.DownsampleFactor"), 32 }, { TEXT("r.Lumen.ScreenProbeGather.TracingOctahedronResolution"), 8 }, { TEXT("r.Lumen.TranslucencyVolume.GridPixelSize"), 64 }, { TEXT("r.LumenScene.SurfaceCache.CardCaptureRefreshFraction"), .06f } };
+	for (const auto& Q : Looks) if (IConsoleVariable* V = IConsoleManager::Get().FindConsoleVariable(Q.Key)) V->Set(*FString::SanitizeFloat(Q.Value, 0), ECVF_SetByConsole); else UE_LOG(LogTemp, Warning, TEXT("LT no setting %s"), Q.Key);
 	World = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/Look/World.World"));
 	Cam = GetWorld()->SpawnActor<ACameraActor>(); Cam->GetCameraComponent()->bConstrainAspectRatio = false; SetViewTarget(Cam);
 	Hero = NewObject<UPointLightComponent>(Cam); Hero->SetMobility(EComponentMobility::Movable); Hero->bUseInverseSquaredFalloff = false; Hero->LightFalloffExponent = 2.2f; Hero->SetAttenuationRadius(945); Hero->SetLightColor(FLinearColor(1, .64f, .39f)); Hero->SetIntensity(.4f); Hero->SetCastShadows(false); Hero->VolumetricScatteringIntensity = 0; Hero->RegisterComponent();
@@ -52,7 +63,8 @@ void ALtHands::BeginPlay()
 	if (UGameViewportClient* V = GetWorld()->GetGameViewport()) { V->AddViewportWidgetContent(Screen.ToSharedRef(), 5); V->SetMouseCaptureMode(EMouseCaptureMode::NoCapture); V->SetHideCursorDuringCapture(false); }
 	FInputModeGameAndUI M; M.SetLockMouseToViewportBehavior(EMouseLockMode::LockAlways); M.SetHideCursorDuringCapture(false); SetInputMode(M);
 	FString Who; if (FParse::Value(FCommandLine::Get(), TEXT("-ltplay="), Who)) { bScript = true; FString S; FParse::Value(FCommandLine::Get(), TEXT("-ltout="), Out); if (FParse::Value(FCommandLine::Get(), TEXT("-ltshots="), S, false)) { TArray<FString> P; S.ParseIntoArray(P, TEXT(",")); for (const FString& Q : P) Shots.Add(FCString::Atod(*Q)); } }
-	Cls K = Cls::Mill; for (int32 I = 0; I < 4; I++) if (Who == ClsIds[I]) K = Cls(I);
+	Cls K = Cls::Mill; for (int32 I = 0; I < 4; I++) if (Who == ClsIds[I] || Who == TEXT("all")) Cast_.Add(Cls(I));
+	if (Cast_.Num()) { K = Cast_[0]; Cast_.RemoveAt(0); } Left = Shots;
 	if (FParse::Param(FCommandLine::Get(), TEXT("ltbots"))) StartBots(K); else StartRoom(K);
 }
 void ALtHands::EndPlay(const EEndPlayReason::Type Why)
@@ -201,19 +213,24 @@ void ALtHands::Words(float Dt)
 // Plays the practice room by itself: every skill at the dummy in turn, then a chain of teleports, then a run, taking pictures on the way.
 void ALtHands::Script(float Dt)
 {
-	const double Lead = 4, Each = 2.4, T = Now - Lead; const int32 N = Classes[int(Mine)].Skills; const View& V = Game.Shown;
-	while (Shots.Num() && Now >= Shots[0]) { FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("C:/Lasttideunreal/LastTide/Saved/Film/%s_%05.2f.png"), *Out, Shots[0]), true, false); Shots.RemoveAt(0); }
+	const double Lead = 4, Each = 2.4, T = Now - From - Lead; const int32 N = Classes[int(Mine)].Skills; const View& V = Game.Shown;
+	while (Left.Num() && Now - From >= Left[0]) { FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("C:/Lasttideunreal/LastTide/Saved/Film/%s_%s_%05.2f.png"), *Out, ANSI_TO_TCHAR(ClsIds[int(Mine)]), Left[0]), true, false); Left.RemoveAt(0); }
 	if (Game.Predicting() && V.U.size() > 1) { const FVector2D P(V.U[0].X, V.U[0].Y); if (Dt > 0 && !LastPos.IsZero()) { const double G = FVector2D::Distance(P, LastPos) / Dt; if (G < 60) WorstGap = FMath::Max(WorstGap, G); } LastPos = P; }
-	if (T < 0 || V.U.size() < 2) { Mouse = FVector2D(Eye.Wide / 2, 300); return; }
-	if (!bRoom) { if (Shots.IsEmpty() && T > 60) { UE_LOG(LogTemp, Display, TEXT("LT bots t %.1f rounds %d %d game %.3f ms a frame"), T, Wins[0], Wins[1], Spent / Frames); ConsoleCommand(TEXT("quit")); } return; }
+	if (T < 0 || V.U.size() < 2) { Mouse = FVector2D(Eye.Wide / 2, 300); if (bRoom && Mine == Cls::Sea && T > -3 && T < -2.5) { Local->Game->Units[0].X = .2; Local->Game->Units[0].Y = -.2; } return; }
+	static bool bAsked = false; if (!bAsked && T > .5 && FParse::Param(FCommandLine::Get(), TEXT("ltprofile"))) { bAsked = true; ConsoleCommand(TEXT("r.ProfileGPU.ShowUI 0")); ConsoleCommand(TEXT("ProfileGPU")); }
+	const double Wall = FPlatformTime::Seconds(); if (Real > 0) { Seen++; Draw_ += Wall - Real; Slow = FMath::Max(Slow, Wall - Real); Gpu += FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles(0)); Cpu += FPlatformTime::ToMilliseconds(FMath::Max(GGameThreadTime, GRenderThreadTime)); } Real = Wall;
+	if (!bRoom) { if (Left.IsEmpty() && T > 60) { UE_LOG(LogTemp, Display, TEXT("LT bots t %.1f rounds %d %d game %.3f ms a frame"), T, Wins[0], Wins[1], Spent / Frames); ConsoleCommand(TEXT("quit")); } return; }
 	const FVector2D You(V.U[0].X, V.U[0].Y), Foe(V.U[1].X, V.U[1].Y); const int32 S = int32(T / Each); const double In = FMath::Fmod(T, Each); FVector2D Aim = Foe;
 	if (S < N - 1) { if (S != Stage) { Stage = S; Game.Use.Right = S + 1; Game.StartCast(Side::Right); } if (In > 1.5) Game.LetGo(Side::Right); }
-	else if (S == N - 1) { if (S != Stage) { Stage = S; Game.Use.Right = 0; Game.StartCast(Side::Right); } Aim = Foe + FVector2D(FMath::Cos(T * 2), FMath::Sin(T * 2)) * 7; if (In > 2.1) Game.LetGo(Side::Right); }
+	else if (S == N - 1) { if (S != Stage && In > .1) { Stage = S; Game.Use.Right = 0; Game.StartCast(Side::Right); } Aim = Foe + FVector2D(FMath::Cos(T * 2), FMath::Sin(T * 2)) * 7; if (In > 2.1) Game.LetGo(Side::Right); }
 	else if (S <= N) { if (S != Stage) { Stage = S; Game.StartRun(); } Aim = You + FVector2D(FMath::Cos(T * 1.6), FMath::Sin(T * 1.6)) * 6; }
 	else
 	{
 		FString D; for (int32 I = 0; I < N - 1; I++) D += FString::Printf(TEXT(" %s %d"), ANSI_TO_TCHAR(SkillIds[int(Classes[int(Mine)].S[I + 1].Id)]), FMath::RoundToInt(Dealt[I]));
-		UE_LOG(LogTemp, Display, TEXT("LT played %s:%s | teleports %d | fastest step %.1f tiles a second | game code %.3f ms a frame"), ANSI_TO_TCHAR(ClsIds[int(Mine)]), *D, Jumps, WorstGap, Spent / Frames); ConsoleCommand(TEXT("quit")); return;
+		UE_LOG(LogTemp, Display, TEXT("LT played %s:%s | teleports %d | fastest step %.1f tiles a second | game code %.3f ms a frame"), ANSI_TO_TCHAR(ClsIds[int(Mine)]), *D, Jumps, WorstGap, Spent / Frames);
+		if (Seen) UE_LOG(LogTemp, Display, TEXT("LT speed: %.0f frames a second, graphics card %.2f ms, processor %.2f ms, slowest frame %.0f ms"), Seen / Draw_, Gpu / Seen, Cpu / Seen, Slow * 1000); Seen = 0; Draw_ = Gpu = Cpu = Slow = Real = 0;
+		if (Cast_.Num()) { const Cls K = Cast_[0]; Cast_.RemoveAt(0); From = Now; Left = Shots; Stage = -1; Jumps = 0; WorstGap = 0; LastPos = FVector2D::ZeroVector; for (double& Q : Dealt) Q = 0; StartRoom(K); } else ConsoleCommand(TEXT("quit"));
+		return;
 	}
 	Mouse = Eye.Screen(LtLook::At(Aim.X + Game.Glide.X, Aim.Y + Game.Glide.Y, FVector2D::Distance(Aim, Foe) < .01 ? 1 : 0));
 }

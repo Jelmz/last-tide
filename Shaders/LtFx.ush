@@ -108,7 +108,7 @@ float4 LtMote(float kind, float2 uv, float k, float3 c, float bright, float seed
 		float point_ = step(4.5, kind), y = abs(p.y), x = uv.x, w = (1 - k) * lerp(.55 + .45 * sin(x * 3.14159), pow(max(0, sin(x * 3.14159)), .8), point_); w *= saturate((x - k * 1.15 + .15) * lerp(7, 2, point_)); // it draws in to a point, never to a flat end
 		a = step(y, w) * step(.0001, w); o = lerp(c * 1.15, pale * 1.35, step(y, w * .52));
 	}
-	else if (kind < 6.5) { float R = lerp(.10, .97, 1 - pow(1 - k, 2.5)), w = .020 * (1 - k) + .002; a = max(step(abs(r - R), w), step(abs(r - R * .88), w * .45)); o = pale; }
+	else if (kind < 6.5) { float R = lerp(.10, .97, 1 - pow(1 - k, 2.5)), w = .009 * (1 - k) + .0015; a = max(step(abs(r - R), w), step(abs(r - R * .88), w * .45)); o = pale; }
 	else
 	{
 		float y = uv.y, cut = step(y, .04 + k * .96), line_ = step(.5, frac(y * 5.5 + .1)) * step(.30, y); a = cut * (1 - line_ * step(k, .72)); // uv.y is 0 at the tip of the blade; k is how fresh the mark is
