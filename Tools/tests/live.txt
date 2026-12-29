@@ -1,0 +1,19 @@
+# Can it reach the server the players use? Looks at the leaderboard, opens a private room and leaves again. Never starts a match, so it leaves no trace
+until menu
+wait 1
+click board
+wait 70
+shot board
+click back
+wait .3
+click private
+wait .4
+click make
+until lobby 100
+wait 1
+say live room
+click leave
+until menu
+wait .5
+say left
+quit

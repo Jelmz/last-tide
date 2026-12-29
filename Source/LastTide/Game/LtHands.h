@@ -1,10 +1,14 @@
-// You: the mouse and keys, the camera, and the match itself. Everything else on the island is told what to do from here, once a frame.
+// You: the mouse and keys, the camera, the line to the server, and the match itself. Everything else on the island is told what to do
+// from here, once a frame.
 #pragma once
 #include <memory>
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/PlayerController.h"
+#include "LtLine.h"
+#include "LtMenu.h"
 #include "../Rules/LtClient.h"
+#include "../Rules/LtWire.h"
 #include "LtHands.generated.h"
 
 class ACameraActor;
@@ -14,6 +18,7 @@ class SLtScreen;
 class ULtNoise;
 class UMaterialParameterCollection;
 class UPointLightComponent;
+class UStaticMeshComponent;
 class UTexture2D;
 
 // Where the camera is this very frame, for going between the screen and the ground. Screen places are in a picture 1080 high.
@@ -27,6 +32,7 @@ struct FLtNumber { double T, D; FVector W; FString V; double Size; FLinearColor 
 struct FLtNote { double T; FString M; FLinearColor C; double Y = 330; };
 struct FLtTally { double From = 0, Last = -99, Sum = 0, Best = 0; int32 N = 0; };
 struct FLtPulse { double T = -9, For = .16; FLinearColor C = FLinearColor::White; };
+enum class ELtStage : uint8 { Menu, Lobby, Play };
 
 UCLASS()
 class ALtHands : public APlayerController
@@ -38,53 +44,84 @@ public:
 	virtual void EndPlay(const EEndPlayReason::Type Why) override;
 	virtual void PlayerTick(float Dt) override;
 
+	// ---- Where to go ----
+	void ToMenu(const FString& Note = FString());
 	void StartRoom(lt::Cls Kind);
 	void StartBots(lt::Cls Kind);
-	// ---- Read by the screen ----
+	void Join(const FString& Mode, const FString& Code); // Mode: empty for anyone's match, "create" or "code"
+	void Present(lt::Cls Kind, bool bNew); // a fighter steps up in the menu and shows a move
+	void Quit();
+	void Say(const std::string& Text) { Line.Say(Text); }
+	void Sound(const TCHAR* Name, float Db);
+	void Apply(); // the settings
+	void Levels(); // the ones that change while you drag
+
+	// ---- Read by the screen and the menu ----
 	lt::Client Game;
 	std::unique_ptr<lt::LocalGame> Local;
+	ELtStage Stage = ELtStage::Menu;
+	lt::Room Lobby; lt::Ending Last;
 	FLtEye Eye;
-	double Now = 0, BannerA = 0, Veil = 1, Fps = 0;
-	bool bRoom = true, bMenu = false, bFps = false;
-	int32 Hover = -1, Wins[2] = { 0, 0 };
+	double Now = 0, BannerA = 0, Veil = 1, Fps = 0, NextAt = 0;
+	bool bNet = false, bRoom = false, bFinished = false;
+	int32 Hover = -1, Wins[2] = { 0, 0 }, Goal = 5, Round = 1; // Wins: yours first
 	lt::Cls Mine = lt::Cls::Mill;
 	FString Banner;
 	TArray<FLtNumber> Numbers; TArray<FLtNote> Feed; FLtTally Tally; FLtPulse Pulse[5]; TMap<int32, FVector2D> Soft;
 	FVector2D Mouse = FVector2D::ZeroVector;
 	UPROPERTY() TMap<FString, TObjectPtr<UTexture2D>> Icons;
-	static TArray<FString> MenuItems();
-	static FBox2D MenuSpot(int32 I, double Wide);
+	TUniquePtr<FLtMenu> Menu;
+	bool Paged() const { return Stage != ELtStage::Play || Menu->Over != FLtMenu::EOver::None; } // the mouse belongs to a page, not to the fight
 
 private:
 	void Begin();
+	void Clear();
+	void StageUp(lt::Cls Kind);
+	void Hear();
+	void Finish(const lt::Ending& E);
 	void Keys();
-	void MenuPick(int32 I);
-	bool MenuClick(); // whatever is under the mouse
+	void Play(float Dt, double Raw);
 	void Happened(const lt::Event& E, const lt::Snapshot& S);
 	void Frame(float Dt);
+	void Idle(float Dt);
+	void Flames();
+	void Look(const FVector& At, const FVector& From);
 	void Watching(float Dt); // the camera
 	void Words(float Dt);
+	void Hold(); // who has the keyboard, and whether the cursor may leave
 	FVector2D Ground(const FVector2D& S) const;
 	int32 PickAt(const FVector2D& S) const;
 	double Near(const FVector2D& S, double X, double Y, double H, double R) const;
 	double Close(double X, double Y) const { return FMath::Max(0., 1 - FVector::Dist2D(FVector(X * 100, Y * 100, 0), Focus) / 2000); }
-	void Script(float Dt);
 
-	UPROPERTY() TArray<TObjectPtr<ALtFighter>> Fighters;
+	UPROPERTY() TArray<TObjectPtr<ALtFighter>> Fighters; // in a match, or the one who stands in the menu
 	UPROPERTY() TObjectPtr<ALtFx> Fx;
 	UPROPERTY() TObjectPtr<ULtNoise> Noise;
 	UPROPERTY() TObjectPtr<ACameraActor> Cam;
 	UPROPERTY() TObjectPtr<UPointLightComponent> Hero;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> Sun; // the low one behind whoever stands in the menu
 	UPROPERTY() TArray<TObjectPtr<UPointLightComponent>> Lamps; TArray<float> Lit; // every flame on the island, and how bright it burns when steady
 	UPROPERTY() TObjectPtr<UMaterialParameterCollection> World;
 	TSharedPtr<SLtScreen> Screen;
+	FLtLine Line;
 	FVector Focus = FVector::ZeroVector, Pan = FVector::ZeroVector;
-	double Shake = 0, ShakeT = 0;
-	int32 Watch = 0;
-	bool bDown = false; // Shift was held when the run button went down
+	double Shake = 0, ShakeT = 0, StageT = 0, SunAt = 0, Chime = 0, TookTill = 0, Acc = 0, Wall = 0;
+	int32 Watch = 0, Drawn = 0, Windowed = -1, Held = -1;
+	FString Took;
 	std::array<double, 5> Cds{};
-	// ---- A played-out test: -ltplay=mill -ltout=folder -ltshots=3.2,3.4 ----
-	bool bScript = false, bAimSet = false; FVector2D AimAt = FVector2D::ZeroVector; TArray<double> Shots, Left; TArray<lt::Cls> Cast_; double From = 0, Gpu = 0, Cpu = 0, Draw_ = 0, Real = 0, Slow = 0; int32 Seen = 0, Drawn = 0; FString Out; double Dealt[5] = {}; int32 Jumps = 0; int32 Stage = -1; double WorstGap = 0; FVector2D LastPos = FVector2D::ZeroVector; double Spent = 0; int32 Frames = 0;
+
+	// ---- Played-out tests, in LtTests.cpp ----
+	void TestBegin();
+	void Test(float Dt);
+	void Script(float Dt); // -ltplay=mill -ltout=folder -ltshots=3.2,3.4: every skill at the dummy
+	void Steps(float Dt); // -ltdo=file: goes through the pages and online matches, one line at a time
+	void Fight(float Dt);
+	void Shoot(const FString& Name) const;
+	void Hand(const FVector2D& To); void Finger(const FKey& K, bool bDown); // the mouse and keys of a test
+	bool bScript = false, bReal = false, bPress = false, bGrip = false; FKey Lift; double From = 0, Spent = 0; int32 Frames = 0, Jumps = 0; double Dealt[5] = {}; int32 Turn = -1; FString Out;
+	TArray<double> Shots, Left; TArray<lt::Cls> Queue;
+	double Gpu = 0, Cpu = 0, Pace = 0, Real = 0, Slow = 0, WorstGap = 0; int32 Seen = 0; FVector2D LastPos = FVector2D::ZeroVector;
+	TArray<FString> Do; int32 DoAt = 0; double DoFrom = -1, FightAt = 0; bool bFighting = false; int32 Heard = 0, Steps_ = 0, Fixes = 0, BigFixes = 0; double WorstFix = 0; double Leapt[8] = { -9, -9, -9, -9, -9, -9, -9, -9 };
 };
 
 UCLASS()

@@ -1,0 +1,50 @@
+# A whole match with strangers, from the menu to the results and back to the lobby
+until menu
+wait 2
+shot 01_main
+click play
+until lobby 80
+wait 2.5
+shot 02_lobby
+click cls_sea
+wait .6
+click team
+wait .6
+say lobby
+click ready
+until fighting 60
+fight on
+wait 1
+say start
+wait 4
+shot 03_fight
+wait 6
+shot 04_fight
+say middle
+until over 90
+fight off
+wait 1
+shot 05_round
+until fresh 20
+wait 1
+shot 06_next
+until fighting 20
+fight on
+until over 90
+wait 1
+say second
+until result 60
+fight off
+wait 1.5
+shot 07_result
+say result
+until lobby 30
+wait 1.5
+shot 08_lobby
+esc
+wait .5
+click tomenu
+until menu
+wait 1
+say end
+quit

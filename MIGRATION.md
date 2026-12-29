@@ -57,14 +57,30 @@ Every step is judged on pictures from the same three views as the Godot baseline
 
 1. Rules in C++, proven. **Done.**
    Online timing, prediction and drawing between steps, proven against the real server. **Done.**
-2. Unreal project builds and opens; assets imported; same three views captured.
-3. One fighter and the chapel shore brought to final quality. This sets the bar.
-4. Playable practice room: input, camera, all four fighters, all skills.
-5. Bot match, tide, HUD, sound.
-6. Online play against the live server, together with Godot players.
-7. Menus, settings, leaderboard, saves.
+2. Unreal project builds and opens; assets imported; same three views captured. **Done.**
+3. One fighter and the chapel shore brought to final quality. This sets the bar. *Begun: see "Still weak" below.*
+4. Playable practice room: input, camera, all four fighters, all skills. **Done.**
+5. Bot match, tide, HUD, sound. **Done.** Nobody has judged the sound by ear yet.
+6. Online play. **Built** and proven on a private copy of the server. On the live server only the leaderboard and opening a private room have been tried; no match with Godot players yet.
+7. Menus, settings, leaderboard, saves. **Built.** The missing parts are listed below.
 8. Whole island and all effects to the bar set in step 3.
 9. Performance, packaging, updater, full test pass, final report.
+
+## Not carried over yet
+
+| In the Godot game | In Unreal |
+|---|---|
+| Skill clips when pointing at a skill in the menu | Picture and text only |
+| Interface size setting | Missing |
+| Moving through menus with the keyboard | Mouse only; Esc goes back |
+| Custom mouse pointers | Windows pointer |
+| Launcher and updater | Comes with packaging |
+
+Different on purpose: the first start copies the name, player id and fighter from the Godot game's settings, so the leaderboard place carries over. The Godot file is only read.
+
+## Still weak
+
+Fighters near street lamps burn out to flat orange, and the lamp pools have a hard edge on the plaza. The open sea is flat. Stone looks too much like a photograph. Busy fights are hard to read. 4K speed last measured 78 to 95 frames a second against a target of 120.
 
 ## Known risks
 
@@ -82,3 +98,15 @@ clang++ -std=c++20 -O2 -ffp-contract=off Tools/parity.cpp Source/LastTide/Rules/
 clang++ -std=c++20 -O2 -ffp-contract=off Tools/practice.cpp Source/LastTide/Rules/LtClient.cpp Source/LastTide/Rules/LtRules.cpp -o practice && ./practice
 clang++ -std=c++20 -O2 -ffp-contract=off Tools/online.cpp Source/LastTide/Rules/Lt*.cpp -o online && node Tools/online.js GODOT_REPO ./online
 ```
+
+In the game itself, `-ltdo=FILE` plays a list of steps from `Tools/tests` and saves pictures to `Saved/Film`. Always pass `-ltprefs=` a copy of `Tools/tests/settings.txt`, which points at a private server on this computer, so no test touches the real leaderboard or the player's own settings.
+
+| Steps | What they prove | Needs |
+|---|---|---|
+| `pages.txt` | Every menu page, setting and key change | `Tools/testserver.js` |
+| `match.txt`, `late.txt`, `private.txt` | A full match, joining halfway, room codes, a lost connection | `Tools/testserver.js` |
+| `hands.txt` with `-lthands` | Real mouse and keyboard events | |
+| `sizes.txt` with other `-ResX -ResY` | Layout and exact aiming on wide and square screens | |
+| `live.txt` with no `server=` line in the settings | The live server can be reached. Never starts a match | |
+
+A large correction in the log is expected when a locked teleport is on its way and the enemy teleports first: the server lands you beside where they really are.

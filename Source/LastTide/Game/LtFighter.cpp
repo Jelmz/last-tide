@@ -118,9 +118,10 @@ void ALtFighter::Hit(double Amt, const FVector& From)
 	if (Acting <= .05 && !bSpinning && Amt > 40) Act(NHit, .3f, .1f);
 }
 
+void ALtFighter::Flourish() { if (Acting > 0) return; if (Kind == Cls::Mill) CastSkill(Skill::Slice); else Act(Mover() && Mover()->Clips.Contains(NCast2) ? NCast2 : NCast, .95f, .12f); }
 void ALtFighter::Die()
 {
-	if (bDummy) return;
+	if (bDummy || !bAlive) return;
 	bAlive = false; bSpinning = false; Melt = 0; Body->SetRelativeLocationAndRotation(FVector::ZeroVector, FRotator::ZeroRotator);
 	Act(NDie, 1.1f, .1f); Hurt = 1; TrailOn = 0;
 }
@@ -128,6 +129,7 @@ void ALtFighter::Die()
 void ALtFighter::Show(const ViewUnit& U, float Dt)
 {
 	if (bDummy) { ShowDummy(U, Dt); return; }
+	SetActorHiddenInGame(!bPlaced && !U.Is(Alive)); // somebody who fell before you came is not there
 	if (!bAlive || !U.Is(Alive)) { if (ULtBody* B = Mover()) B->Advance(Dt); Fade(Dt); return; }
 	const FVector2D P(U.X, U.Y); const double Gap = bPlaced ? FVector2D::Distance(P, Last) : 0;
 	if (bPlaced && Gap <= 3 && Dt > 0)

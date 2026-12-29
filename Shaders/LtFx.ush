@@ -92,6 +92,16 @@ float4 LtRing(float2 uv, float3 col) // the edge of a skill about to land
 	float r = length(uv * 2 - 1), f = fwidth(r), ring = 1 - smoothstep(.040, .040 + f, abs(r - .82)); return float4(lerp(col, 1, .12) * 1.25, max(ring, .22 * step(r, .80)));
 }
 
+float4 LtSun(float2 uv, float3 tint, float rise, float t) // the low sun of the menu, with rays in the colour of whoever stands before it
+{
+	float2 p = uv * 2 - 1; float r = length(p), a = atan2(p.y, p.x) + t * .025 + .09, R = .21 * (.82 + .18 * rise), w = fwidth(r) + .0005, s = sin(a * 14), e = min(fwidth(a * 14), .2);
+	float ray = smoothstep(-e, e, s) * smoothstep(R, R + .03, r) * (1 - smoothstep(.30, .30 + .68 * rise, r)) * .62;
+	float ring = smoothstep(R + .022 - w, R + .022 + w, r) * (1 - smoothstep(R + .032 - w, R + .032 + w, r)), disc = 1 - smoothstep(R - w, R + w, r), rim = smoothstep(R - .018 - w, R - .018 + w, r), cut = 0;
+	for (int i = 0; i < 4; i++) { float y = .02 + i * .045, h = .004 + i * .0035; cut = max(cut, 1 - smoothstep(h - w, h + w, abs(p.y - y - .004 * sin(p.x * 30 + i * 2)))); }
+	float3 sun = lerp(float3(1, .711, .263), float3(1, .233, .119), smoothstep(-.12, .16, p.y)); sun = lerp(sun, float3(1, .891, .674), rim);
+	return float4(lerp(lerp(tint, sun, disc), float3(1, .604, .179), ring), max(max(ray, ring * .9), disc * (1 - cut * (1 - rim))) * rise);
+}
+
 // ---- Everything small, all in one sheet ----
 // kind: 0 drop, 1 star, 2 puff of smoke, 3 ring on the ground, 4 streak, 5 streak with pointed ends, 6 wide shock, 7 the wake of a blade. k runs 0 to 1 over its life.
 float4 LtMote(float kind, float2 uv, float k, float3 c, float bright, float seed)

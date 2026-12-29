@@ -34,6 +34,7 @@ public:
 	void Hit(double Amt, const FVector& From);
 	void Jumped();
 	void Die();
+	void Flourish(); // whoever has just been picked in the menu shows a move
 
 	int32 Side = 0;
 	bool bDummy = false, bAlive = true, bSpinning = false;

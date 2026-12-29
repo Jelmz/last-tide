@@ -1,0 +1,27 @@
+# Coming into a match that is already going, playing on from a bot, then the leaderboard. Run the server with late=1 quickWait=3
+until menu
+wait 9
+click play
+until play 30
+wait 1.2
+say took over
+shot 01_took
+fight on
+until dead 90
+wait 1.2
+say down
+shot 02_down
+until over 120
+wait 2
+fight off
+say over
+esc
+wait .4
+click tomenu
+until menu
+click board
+wait 3
+shot 03_board
+click back
+wait .5
+quit

@@ -1,0 +1,87 @@
+# The mouse and keyboard as Windows would send them. Start the game with -lthands
+until menu
+wait 1
+click name
+wait .2
+back 14
+type Real Jo
+wait .2
+enter
+wait .2
+me typed a name
+click practice
+until play
+wait 2.5
+me start
+aim 1 1
+wait .2
+down RightMouseButton
+wait 1.5
+up RightMouseButton
+me right mouse, mill turn
+tap Q
+wait .2
+aim 1 1
+wait .2
+down RightMouseButton
+wait .3
+up RightMouseButton
+wait .6
+me Q and right mouse, teleport
+tap R
+wait .2
+aim 1 1
+down RightMouseButton
+wait 1.2
+up RightMouseButton
+wait .4
+me R and right mouse, slice
+tap Three
+wait .2
+aim 1 1
+wait .1
+down LeftShift
+wait .1
+down LeftMouseButton
+wait .4
+up LeftMouseButton
+up LeftShift
+wait 1.6
+me 3 and shift with left mouse, vault
+away
+wait .1
+down LeftMouseButton
+wait 1
+me left mouse, running
+up LeftMouseButton
+wait .5
+tap M
+wait .2
+me M, sound off
+tap M
+wait .2
+tap Escape
+wait .5
+me Escape
+shot 01_esc
+tap Escape
+wait .5
+me Escape again
+tap Escape
+wait .4
+click tomenu
+until menu
+wait .5
+click settings
+wait .4
+click tab1
+wait .4
+click key_r1
+wait .3
+tap F
+wait .3
+shot 02_bound
+click done
+wait .4
+me done
+quit

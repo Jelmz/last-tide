@@ -137,9 +137,10 @@ if 'masters' in only:
     m.out(m.code('float d = max(1, dot(WP - Cam, View.ViewForward)); float s = 2 * d / (View.ViewToClip[1][1] * 1080); return normalize(N) * min(s * Px, 4.5) + normalize(WP - Cam) * 45 * smoothstep(1200, 3000, d);', WP=m.add('WorldPosition'), Cam=m.add('CameraPositionWS'), N=m.add('VertexNormalWS'), Px=m.num('Pixels', 2.1)), 'WORLD_POSITION_OFFSET'); m.done()
 
 # ---- Skills: unlit, hard-edged. The numbers in slots 0 to 7 are given by the game to each thing it draws
-def spell(name, draw, move=None, clear=False, slots=()):
+def spell(name, draw, move=None, clear=False, slots=(), fog=True):
     m = Mat(name, shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True, blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT if clear else unreal.BlendMode.BLEND_MASKED)
     if clear: m.m.set_editor_property('disable_depth_test', False)
+    if not fog: m.m.set_editor_property('use_translucency_vertex_fog', False)
     q = lambda: dict(UV=m.add('TextureCoordinate'), Seed=m.num('Seed', 0, 4), **{k: m.num(k, 0, 5 + i) for i, k in enumerate(slots)})
     c = m.code('float t = View.GameTime; ' + draw, 'FLOAT4', Col=m.col('Col', lin('3f8cff'), 0), Foe=m.num('Foe', 0, 3), Front=m.add('TwoSidedSign'), N=m.add('VertexNormalWS'), **q())
     m.out(m.code('return C.rgb * K;', C=c, K=m.num('Bright', 1.2)), 'EMISSIVE_COLOR'); m.out(m.code('return C.a;', 'FLOAT1', C=c), 'OPACITY' if clear else 'OPACITY_MASK')
@@ -150,7 +151,7 @@ if 'masters' in only or 'spells' in only:
     spell('X_Flow', 'return LtFlow(UV, Col, Foe, Seed, Speed, Wind, Torn, t, dot(normalize(N), Parameters.CameraVector));', 'return LtFlowMove(UV, N, t, Seed);', slots=('Speed', 'Wind', 'Torn'))
     spell('X_Crest', 'return LtCrest(UV, Col, Foe, Seed, Rolled, t, Front);', 'return LtCrestMove(UV, t, Seed, Rolled, Yaw, Grow);', slots=('Rolled', 'Yaw', 'Grow'))
     spell('X_Vapor', 'return LtVapor(UV, Col, Foe, Seed, K, Come, Front);', 'return LtVaporMove(UV, t, K, Come, Seed);', slots=('K', 'Come'))
-    spell('X_Basin', 'return LtBasin(UV, Col, Foe, Life, t);', clear=True, slots=('Life',)); spell('X_Charged', 'return LtCharged(UV, Col, Foe, Life, t);', clear=True, slots=('Life',)); spell('X_Ring', 'return LtRing(UV, Col);', clear=True)
+    spell('X_Basin', 'return LtBasin(UV, Col, Foe, Life, t);', clear=True, slots=('Life',)); spell('X_Charged', 'return LtCharged(UV, Col, Foe, Life, t);', clear=True, slots=('Life',)); spell('X_Ring', 'return LtRing(UV, Col);', clear=True); spell('X_Sun', 'return LtSun(UV, Col, Rise, t);', clear=True, slots=('Rise',), fog=False)
     m = Mat('X_Motes', shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True, blend_mode=unreal.BlendMode.BLEND_MASKED)
     c = m.code('return LtMote(floor(A.x + .5), UV, A.y, C, B.x, B.y);', 'FLOAT4', UV=m.add('TextureCoordinate'), A=m.add('TextureCoordinate', coordinate_index=1), B=m.add('TextureCoordinate', coordinate_index=2), C=m.add('VertexColor'))
     m.out(m.code('return C.rgb * K;', C=c, K=m.num('Bright', 1.2)), 'EMISSIVE_COLOR'); m.out(m.code('return C.a;', 'FLOAT1', C=c), 'OPACITY_MASK'); m.done()

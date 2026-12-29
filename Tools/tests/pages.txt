@@ -1,0 +1,82 @@
+# Every page that needs no opponent, and a picture of each
+until menu
+spots
+wait 3
+shot 01_main
+over skill3
+wait .6
+shot 02_skill
+click pick_lamp
+wait .4
+shot 03_rising
+wait 1.4
+shot 04_lamp
+click pick_sea
+wait 1.8
+shot 05_sea
+click pick_fossil
+wait 1.8
+over play
+wait .4
+shot 06_fossil
+click pick_mill
+wait .5
+click name
+back 14
+type Salty Jo
+wait .2
+shot 07_name
+enter
+click private
+wait .5
+type b
+click join
+wait .3
+shot 08_private
+esc
+click board
+wait 3
+shot 09_board
+click back
+click settings
+wait .5
+shot 10_graphics
+click quality
+wait 1
+say quality
+click quality_back
+click tab1
+wait .4
+click key_r1
+wait .3
+shot 11_keys
+bind MiddleMouseButton
+wait .3
+click tab2
+wait .3
+hold music .2
+wait .3
+shot 12_sound
+click tab3
+wait .3
+shot 13_game
+click done
+wait .4
+say settings shut
+click practice
+until play
+wait 1.5
+esc
+wait .5
+shot 14_pause
+click as_lamp
+wait 2
+say as lamp
+esc
+wait .3
+click tomenu
+until menu
+wait 1.5
+shot 15_back
+say back
+quit

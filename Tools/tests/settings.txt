@@ -1,0 +1,4 @@
+name=Tester
+id=unreal_test_player_01
+server=http://127.0.0.1:3100
+fighter=0

@@ -1,0 +1,60 @@
+# A code nobody has, a server that is not there, then a room of your own with friends, and the line going dead. Run the server with dropAfter=9
+until menu
+wait 1
+click private
+wait .4
+type zzzz
+click join
+until note 30
+say wrong code
+wait .5
+shot 01_wrong
+click settings
+click tab3
+wait .3
+click server
+back 60
+type http://127.0.0.1:3199
+enter
+click done
+wait .5
+click play
+wait .5
+shot 02_connecting
+until note 100
+say no server
+shot 03_nobody
+click settings
+click tab3
+wait .3
+click server
+back 60
+type http://127.0.0.1:3100
+enter
+click done
+click private
+wait .4
+click make
+until lobby 30
+wait 4
+say room
+shot 04_room
+click bots
+wait .6
+say bots off
+click bots
+wait .6
+click ready
+until fighting 60
+wait 1
+esc
+wait .6
+shot 05_pause
+esc
+fight on
+until menu 60
+wait .5
+fight off
+say cut off
+shot 06_lost
+quit
