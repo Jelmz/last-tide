@@ -97,9 +97,12 @@ float3 LtHeroAs(float3 wp, float3 n, float3 v, float ao, float3 base, float3 sha
 	float w = max(.012, fwidth(d)); float3 c = lerp(D, B, smoothstep(lerp(.50, .36, isFace) - w, lerp(.55, .42, isFace) + w, d)); c = lerp(ink, c, smoothstep(.24, .32, d)); c = lerp(c, light, smoothstep(.80, .90, d)); c = lerp(c, D, smoothstep(.55, .85, wash) * .28 * (1 - isFace));
 	float sp = dot(n, normalize(v + key)); c = lerp(c, lerp(light, LtHex(0xfff2d0), isMetal), smoothstep(lerp(.90, .955, isMetal), lerp(.93, .975, isMetal), sp) * lerp(.6 * isHair, .9, isMetal));
 	float f = 1 - saturate(dot(n, v)); float3 sun = normalize(float3(-.55, -.72, .42));
-	float rim = smoothstep(.52, .64, f) * smoothstep(.10, .34, dot(n, sun)) * smoothstep(.3, .7, ao), cold = smoothstep(.60, .74, f) * smoothstep(.25, .5, dot(n, normalize(float3(.8, .1, .2))));
-	return c + lerp(LtHex(0xff9a4c), B, .25) * rim * lerp(1.5, .5, isFace) + LtHex(0x2ec8d8) * cold * lerp(.34, .10, isFace);
+	float rim = smoothstep(.52, .64, f) * smoothstep(.10, .34, dot(n, sun)) * smoothstep(.3, .7, ao);
+	return c + lerp(LtHex(0xff9a4c), B, .25) * rim * lerp(1.5, .5, isFace);
 }
+// Whose side they are on, told by light alone: a slight glow along the edge of the body, blue for your crew and red for theirs, and a soft haze of it behind them. No mark on the ground.
+float3 LtCrewed(float3 n, float3 v, float3 team) { float f = 1 - saturate(dot(n, v)); return team * (smoothstep(.42, .86, f) * .75 + f * f * .10); }
+float3 LtHaze(float2 uv, float3 team) { float2 p = uv * 2 - 1; float r = saturate(1 - dot(p, p)); return team * r * r * .30; }
 float3 LtHero(float3 wp, float3 n, float3 v, float ao, float3 base, float3 shade, float kind, float4 face, float3 toSun, float3 at, Texture2D Brush, SamplerState S)
 {
 	float f = step(2.5, kind), h = step(1.5, kind) * (1 - f), m = step(.5, kind) * (1 - h) * (1 - f); return LtHeroAs(wp, n, v, ao, base, shade, float3(m, h, f), face, at, Brush, S);

@@ -24,6 +24,10 @@ float4 main(In i) : SV_Target0
 	o = LtSlashed(i.uv.y, i.uv.x, foe, Brush, S, seed);
 #elif KIND == 8
 	o = LtLightning(i.uv, a, foe);
+#elif KIND == 9
+	o = LtMaelstrom(i.uv, foe, seed, t, Brush, S);
+#elif KIND == 10
+	return float4(LtHaze(i.uv, foe > .5 ? LtHex(0xff4632) : LtHex(0x2f86ff)), 0); // adds light, hides nothing
 #endif
 	if (o.a < .004) discard; o.rgb *= 1.2; return float4(o.rgb * o.a, o.a);
 }

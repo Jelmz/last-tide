@@ -5,7 +5,7 @@
 struct LtInks { float3 dark, mid, light, foam; };
 LtInks LtInksOf(float foe, float sea = 0) // sea: the green water of the Sea Channeler, the blue of everyone else
 {
-	LtInks k; k.dark = lerp(LtHex(0x071a4c), LtHex(0x36030f), foe); k.mid = lerp(LtHex(0x1562c4), LtHex(0xd0181a), foe); k.light = lerp(LtHex(0x3cc8f0), LtHex(0xff7030), foe); k.foam = lerp(LtHex(0xe6fffa), LtHex(0xfff0b8), foe); sea *= 1 - foe; k.dark = lerp(k.dark, LtHex(0x04384a), sea); k.mid = lerp(k.mid, LtHex(0x0c8f9c), sea); k.light = lerp(k.light, LtHex(0x2fe0d2), sea); return k;
+	LtInks k; k.dark = lerp(LtHex(0x071a4c), LtHex(0x2c0418), foe); k.mid = lerp(LtHex(0x1562c4), LtHex(0xa80a1c), foe); k.light = lerp(LtHex(0x3cc8f0), LtHex(0xf03c40), foe); k.foam = lerp(LtHex(0xe6fffa), LtHex(0xfff0ea), foe); /* crimson water with white foam: no orange, or it reads as fire */ sea *= 1 - foe; k.dark = lerp(k.dark, LtHex(0x04384a), sea); k.mid = lerp(k.mid, LtHex(0x0c8f9c), sea); k.light = lerp(k.light, LtHex(0x2fe0d2), sea); return k;
 }
 float3 LtFour(float v, LtInks k, float a, float b, float c) { float w = max(.012, fwidth(v)); float3 o = lerp(k.dark, k.mid, smoothstep(a - w, a + w, v)); o = lerp(o, k.light, smoothstep(b - w, b + w, v)); return lerp(o, k.foam, smoothstep(c - w, c + w, v)); }
 
@@ -67,10 +67,23 @@ float4 LtCharged2(float2 uv, float foe, float life, float t, Texture2D Brush, Sa
 	float lim = .95 + (Brush.Sample(S, float2(a * 2 + n * .1, .7)).g - .5) * .07, rim = step(lim - .04, r); float3 c = lerp(LtHex(0x040a1e), k.dark * 1.6, smoothstep(.3, .95, r)); float hot = saturate(max(max(arc, fine), rim)); c = lerp(c, lerp(k.light, k.foam, max(arc, rim * .5)) * 2.4, hot);
 	return float4(c, lerp(.80, 1, hot) * smoothstep(0, .15, life) * step(r, lim));
 }
-// ---- The path of a blade: solid where the edge is now, breaking into dry streaks behind. y is 0 at the tip, k 1 where it is fresh
+// ---- What a blade throws up as it passes: a sheet of water with a breaking edge where the steel is, torn into strings and drops behind. y is 0 at the tip, k 1 where it is fresh
 float4 LtSlashed(float y, float k_, float foe, Texture2D Brush, SamplerState S, float t)
 {
-	LtInks k = LtInksOf(foe); float c = 1 - y, st = Brush.Sample(S, float2(k_ * .45 + t * .9, y * 1.3)).r, big = Brush.Sample(S, float2(k_ * .3 + t * .5, y * .35)).g; float v = c * .80 + st * .30; float3 o = LtFour(v, k, .22, .74, 1.02); o = lerp(o, k.dark, smoothstep(.30, .22, st) * step(c, .82) * .75);
-	float edge = smoothstep(.90, .95, c + (big - .5) * .06); o = lerp(o, k.foam * 2.2, edge * smoothstep(.2, .7, k_)); float alive = k_ * .85 + c * .42 + (st - .5) * .75 - .02; return float4(o * lerp(1, 1.4, k_), step(.52, alive) * step(y, .06 + k_ * 1.1));
+	LtInks k = LtInksOf(foe); float c = 1 - y, a = Brush.Sample(S, float2(k_ * .55 + t * .9, y * 1.1)).r, b = Brush.Sample(S, float2(k_ * 1.1 + t * 1.6, y * 2.3 + .37)).r, big = Brush.Sample(S, float2(k_ * .9 + t * .5, y * .30)).g, spot = Brush.Sample(S, float2(k_ * 2.6 + t * .4, y * .95 + t * .1)).b, st = a * .62 + b * .38;
+	float3 o = LtFour(st * .80 + c * .24, k, .34, .62, .86); o = lerp(o, k.dark, smoothstep(.26, .18, a) * step(y, .8) * .6);
+	float lip = .05 + .10 * big + .05 * b; o = lerp(o, k.foam, step(y, lip)); o = lerp(o, k.light, smoothstep(.020, .008, abs(y - lip - .05 - .03 * a))); o = lerp(o, k.foam, smoothstep(.016, .007, abs(big - .5 + (a - .5) * .10)) * step(y, .6) * .85); // a white lip, and lace on the sheet behind it
+	float sheet = k_ * 1.15 + st * .55 - y * .42 - .62, drops = step(.62 + .22 * (1 - k_), spot) * step(.12, k_) * step(y, .85); // whole near the sword, then only drops
+	return float4(o * lerp(1, 1.35, step(y, lip)), max(step(0, sheet), drops) * step(.015 + (big - .5) * .05, y) * step(y, .97));
+}
+// ---- The water a spinning sword drags round with it: arms of a whirlpool on the ground, open between them so you can see who stands there
+float4 LtMaelstrom(float2 uv, float foe, float seed, float t, Texture2D Brush, SamplerState S)
+{
+	LtInks k = LtInksOf(foe); float2 p = uv * 2 - 1; float r = length(p), a = atan2(p.y, p.x) / 6.28318, wind = a + r * .62;
+	float s = Brush.Sample(S, float2(a * 2 + r * .5 + t * .35, r * 2.3 - wind * 2 + seed)).r, b = Brush.Sample(S, float2(a * 3 + r + t * .6, r * 4.6 - wind * 4 + .3)).r, big = Brush.Sample(S, float2(a * 2 + t * .2, r * .4 + seed)).g;
+	float arm = .5 + .5 * sin((wind * 4 + (big - .5) * .35) * 6.28318), lim = .94 + (big - .5) * .10, body = s * .46 + b * .12 + arm * .50;
+	float3 o = LtFour(body + r * .10, k, .44, .74, 1.02); o = lerp(o, k.foam, step(1.08, arm + (s - .5) * .50) * step(.30, r)); // foam rides the crest of every arm
+	float ring = step(lim - .03 - .07 * b, r); o = lerp(o, lerp(k.light, k.foam, step(.42, b)), ring);
+	return float4(o * lerp(1, 1.3, ring), max(step(.56 - .14 * smoothstep(.3, .9, r), body), ring * step(.30, s)) * step(r, lim) * step(.20 + .10 * s, r));
 }
 float4 LtLightning(float2 uv, float k_, float foe) { LtInks k = LtInksOf(foe); float x = uv.x, y = abs(uv.y * 2 - 1), w = 1 - k_ * .75; float core = step(y, w * .34), body = step(y, w * .80); return float4(lerp(k.light * 1.7, lerp(k.foam, 1, .5) * 5, core), body); }

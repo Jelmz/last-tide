@@ -1,4 +1,6 @@
 #include "LtFighter.h"
+#include "GameFramework/PlayerController.h"
+#include "Camera/PlayerCameraManager.h"
 #include "LtBody.h"
 #include "Animation/AnimSequence.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -61,8 +63,9 @@ void ALtFighter::Setup(Cls InKind, int32 InSide, bool bInDummy)
 	Number(0, C.R); Number(1, C.G); Number(2, C.B);
 	// Lamps light the ground and the walls (channel 0). Bodies are lit by the sun and the sky alone (channel 1), so nobody burns out under a lamp.
 	Body->SetLightingChannels(false, true, false);
+	// A soft haze of the crew's colour behind the body. Nothing is drawn under anybody's feet.
 	Mark = NewObject<UStaticMeshComponent>(this); Mark->SetupAttachment(Foot); Mark->SetUsingAbsoluteLocation(true); Mark->SetUsingAbsoluteRotation(true); Mark->SetUsingAbsoluteScale(true);
-	Mark->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Shapes/fx/fx/StaticMeshes/g_flat.g_flat"))); Mark->SetMaterial(0, LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Look/X_Foot.X_Foot")));
+	Mark->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Shapes/fx/fx/StaticMeshes/g_flat.g_flat"))); Mark->SetMaterial(0, LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Look/X_Haze.X_Haze")));
 	Mark->SetCollisionEnabled(ECollisionEnabled::NoCollision); Mark->SetCastShadow(false); Mark->bAffectDynamicIndirectLighting = false; Mark->SetWorldScale3D(FVector(2.5)); Mark->SetVisibility(false);
 	const float V[8] = { C.R, C.G, C.B, float(Side), FMath::FRand() * 6, 0, 0, 0 }; for (int32 I = 0; I < 8; I++) Mark->SetCustomPrimitiveDataFloat(I, V[I]);
 	Mark->RegisterComponent();
@@ -201,7 +204,15 @@ void ALtFighter::Fade(float Dt)
 	else Gone = FMath::Max(0., Gone - Dt * Rise);
 	Flash = FMath::Max(0., Flash - Dt * 5.5); Charge = FMath::Max(0., Charge - Dt * 3.2); TrailOn = FMath::Max(0., TrailOn - Dt);
 	Number(LtLook::Gone, Gone); Number(LtLook::Flash, Flash); Number(LtLook::Charge, Charge); Number(LtLook::Hurt, bDummy ? 0 : Hurt); Number(LtLook::Foot, GetActorLocation().Z);
-	if (Mark) { const FVector P = GetActorLocation(); const bool bSeen = bAlive && bPlaced && Gone < .6; if (Mark->IsVisible() != bSeen) Mark->SetVisibility(bSeen); if (bSeen) { Mark->SetWorldLocation(FVector(P.X, P.Y, 7)); Mark->SetCustomPrimitiveDataFloat(5, bMine); Mark->SetCustomPrimitiveDataFloat(6, 1 - Gone); Mark->SetCustomPrimitiveDataFloat(7, FMath::Clamp(P.Z / 250, 0., 1.)); } }
+	if (Mark)
+	{
+		const bool bSeen = bAlive && bPlaced && Gone < .6; if (Mark->IsVisible() != bSeen) Mark->SetVisibility(bSeen);
+		if (const APlayerController* Pc = bSeen ? GetWorld()->GetFirstPlayerController() : nullptr; Pc && Pc->PlayerCameraManager)
+		{
+			const FVector P = GetActorLocation() + FVector(0, 0, 120), To = (Pc->PlayerCameraManager->GetCameraLocation() - P).GetSafeNormal(); // always square to the camera, a step behind them
+			Mark->SetWorldLocationAndRotation(P - To * 35, FRotationMatrix::MakeFromZX(To, FVector::CrossProduct(FVector::UpVector, To)).Rotator()); Mark->SetWorldScale3D(FVector(2.7, 3.2, 1)); Mark->SetCustomPrimitiveDataFloat(6, 1 - Gone);
+		}
+	}
 }
 
 void ALtFighter::ShowDummy(const ViewUnit& U, float Dt)

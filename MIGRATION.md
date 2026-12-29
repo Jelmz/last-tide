@@ -43,7 +43,7 @@ What must survive: dusk over a drowned graveyard island, orange sky against viol
 
 What is weak in the Godot version, seen in its own Ultra pictures: flat purple shade, no contact shadow, lamps that light nothing, spiky grass, patterned ground, streaked sea, plain hair and faces.
 
-1. **Fighters.** Own toon material on Substrate: hand-set shadow ramp per material (skin, hair, cloth, metal), face shadow from a painted mask so it never breaks up, ring highlights on hair, layered eyes with depth, thin ink lines whose width and colour follow the surface.
+1. **Fighters.** Own toon material on Substrate: hand-set shadow ramp per material (skin, hair, cloth, metal), face shadow from a painted mask so it never breaks up, ring highlights on hair, layered eyes with depth, thin ink lines whose width and colour follow the surface. Sides are told by light alone: a slight blue glow round your crew and a slight red one round the enemy, with no mark on the ground (`LtCrewed`, `LtHaze`).
 2. **Light.** One low sun, violet sky fill, real light from street lamps and windows, rim light on fighters only. Lumen for bounce, Virtual Shadow Maps for shadows.
 3. **World.** Higher-detail ground with height, wet paving, modelled grass that bends, broken-up stone, painted colour variation, a sea with depth, foam and reflection.
 4. **Air.** Low mist, sun shafts, drifting leaves and embers, layered distance.

@@ -211,11 +211,16 @@ void ALtFx::Frame(const View& V, const Client& C, const TArray<TObjectPtr<ALtFig
 			FThing& N = Keep(Key(KStorm, I), Team); if (!N.bKnown) { Model(N, TEXT("w_storm"), TEXT("X_Water"), Team, 2.2f, 1.5f, .34f); Model(N, TEXT("w_storm2"), TEXT("X_Water"), Team, 3.4f, 1.5f, .34f); Shine(N, Team, 1.3, 6.5, .7); N.Size = FVector(.2); }
 			N.Size = FMath::Lerp(N.Size, FVector(U.Storm > 3 ? 1 : .86 + .08 * FMath::Sin(T * 9)), 1 - FMath::Exp(-Dt * 7)); N.Root->SetWorldLocationAndRotation(At(U.X, U.Y, .05), FRotator(0, T * 149, 0)); N.Root->SetWorldScale3D(N.Size);
 		}
-		if (bLives && U.Is(Spinning)) // a spin drags a little water round with it, low enough to see the fight over
+		if (bLives && U.Is(Spinning)) // a spin drags the water round with it, low and open enough to see the fight through
 		{
-			FThing& N = Keep(Key(KMill, I), Team); if (!N.bKnown) { for (const TCHAR* M : { TEXT("w_mill"), TEXT("w_mill2") }) { UStaticMeshComponent* P = Model(N, M, TEXT("X_Water"), Team, 3, 1.2f, .45f); if (!Team) { P->SetCustomPrimitiveDataFloat(0, .036f); P->SetCustomPrimitiveDataFloat(1, .552f); P->SetCustomPrimitiveDataFloat(2, .871f); } } N.Size = FVector(.3); }
+			FThing& N = Keep(Key(KMill, I), Team);
+			if (!N.bKnown) // a whirlpool on the ground, and two low walls of spray round it
+			{
+				UStaticMeshComponent* Pool = Model(N, TEXT("g_flat"), TEXT("X_Maelstrom"), Team); Pool->SetRelativeLocation(FVector(0, 0, 6)); Pool->SetRelativeScale3D(FVector(7.4));
+				Model(N, TEXT("w_mill"), TEXT("X_Water"), Team, 3, 1.2f, .55f); Model(N, TEXT("w_mill2"), TEXT("X_Water"), Team, 4, 1.2f, .40f); Shine(N, Team, 1.2, 6, .9); N.Size = FVector(.3);
+			}
 			N.Size = FMath::Lerp(N.Size, FVector::OneVector, FMath::Min(1., Dt * 14.)); N.Root->SetWorldLocationAndRotation(At(U.X, U.Y, .06), FRotator(0, T * 630, 0)); N.Root->SetWorldScale3D(N.Size);
-			if (FMath::FRand() < Dt * 26) { const double A = FMath::FRand() * TWO_PI; Puff(ELtPuff::Drops, At(U.X + FMath::Cos(A) * 3, U.Y + FMath::Sin(A) * 3, .6), FLinearColor::White, FVector(FMath::Sin(A), -FMath::Cos(A), .7)); }
+			if (FMath::FRand() < Dt * 40) { const double A = FMath::FRand() * TWO_PI; Puff(ELtPuff::Drops, At(U.X + FMath::Cos(A) * 3, U.Y + FMath::Sin(A) * 3, .6), FLinearColor::White, FVector(FMath::Sin(A), -FMath::Cos(A), .7)); }
 		}
 		if (bLives && U.Is(Wet) && FMath::FRand() < Dt * 14) Puff(ELtPuff::Spray, At(U.X, U.Y, .2));
 		if (bLives && U.Is(Stunned) && FMath::FRand() < Dt * 16) Puff(ELtPuff::Spark, At(U.X, U.Y, 1.4), FLinearColor(1, .7f, .10f));

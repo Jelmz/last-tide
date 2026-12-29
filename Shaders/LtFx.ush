@@ -96,15 +96,6 @@ float4 LtRing(float2 uv, float3 col) // the edge of a skill about to land
 	float r = length(uv * 2 - 1), f = fwidth(r), ring = 1 - smoothstep(.040, .040 + f, abs(r - .82)); return float4(lerp(col, 1, .12) * 1.25, max(ring, .22 * step(r, .80)));
 }
 
-// Under everybody's feet: a soft dark so they stand on the ground, and a thin ring in their colour so you never lose them. Your own is brighter and broken in four.
-float4 LtFoot(float2 uv, float3 col, float own, float seen, float up, float t)
-{
-	float2 p = uv * 2 - 1; float r = length(p), f = fwidth(r) + .001, q = abs(frac(atan2(p.y, p.x) / 1.5708 + .5 + t * .08 * own) - .5);
-	float ring = (1 - smoothstep(.030, .030 + f, abs(r - .60))) * lerp(1, smoothstep(.06, .06 + f * 1.5, q), own), dark = smoothstep(.70, .20, r) * .42;
-	float3 c = lerp(float3(.010, .006, .024), lerp(col * .95, lerp(col, 1, .55) * 1.15, own), ring);
-	return float4(c, max(dark, ring * lerp(.62, .95, own)) * seen * (1 - up * .7));
-}
-
 float4 LtSun(float2 uv, float3 tint, float rise, float t) // the low sun of the menu, with rays in the colour of whoever stands before it
 {
 	float2 p = uv * 2 - 1; float r = length(p), a = atan2(p.y, p.x) + t * .025 + .09, R = .21 * (.82 + .18 * rise), w = fwidth(r) + .0005, s = sin(a * 14), e = min(fwidth(a * 14), .2);
