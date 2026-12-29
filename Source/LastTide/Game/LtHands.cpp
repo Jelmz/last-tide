@@ -105,8 +105,18 @@ void ALtHands::Apply()
 		const int32 High = Desk.Y * 3 / 4; S->SetScreenResolution(F.Window == 2 ? FIntPoint(FMath::Min(Desk.X * 3 / 4, High * 16 / 9), High) : Desk); S->ApplyResolutionSettings(false); S->SaveSettings();
 	}
 }
+// The drawn pointer. It is the system's own cursor with our picture, so it never lags behind the mouse. Sized to the screen, so it looks the same at 1080p and at 4K.
+void ALtHands::Pointers()
+{
+	UGameViewportClient* V = GetWorld()->GetGameViewport(); FVector2D S; if (!V) return; V->GetViewportSize(S); if (S.Y < 1) return;
+	const double Want = S.Y / 1080 * 62; int32 Best = 48; for (int32 Z : { 62, 83, 124 }) if (FMath::Abs(Z - Want) < FMath::Abs(Best - Want)) Best = Z;
+	if (Best == Pointer) return; Pointer = Best;
+	const struct { EMouseCursor::Type K; const TCHAR* N; double Tip; } All[] = { { EMouseCursor::Default, TEXT("arrow"), 34. / 128 }, { EMouseCursor::Hand, TEXT("arrow"), 34. / 128 }, { EMouseCursor::Crosshairs, TEXT("enemy"), 34. / 128 }, { EMouseCursor::GrabHandClosed, TEXT("locked"), 34. / 128 }, { EMouseCursor::TextEditBeam, TEXT("text"), .5 } };
+	for (const auto& Q : All) if (!V->SetHardwareCursor(Q.K, *FString::Printf(TEXT("Cursors/%s_%d"), Q.N, Best), FVector2D(Q.Tip))) UE_LOG(LogTemp, Warning, TEXT("LT no pointer picture %s"), Q.N);
+}
 void ALtHands::Hold()
 {
+	Pointers();
 	const FLtPrefs& F = FLtPrefs::Get(); const int32 Want = F.bLock && Stage == ELtStage::Play ? 1 : 0;
 	if (Want != Held) { Held = Want; FInputModeGameAndUI M; M.SetLockMouseToViewportBehavior(Want ? EMouseLockMode::LockAlways : EMouseLockMode::DoNotLock); M.SetHideCursorDuringCapture(false); SetInputMode(M); }
 	if (!FSlateApplication::IsInitialized() || (bScript && !bReal)) return; const bool bHas = Screen->HasKeyboardFocus(); // letters go to the screen while you write, and to the game when you do not
@@ -282,7 +292,7 @@ void ALtHands::Frame(float Dt)
 {
 	const View& V = Game.Shown; for (int32 I = 0; I < Fighters.Num() && I < int32(V.U.size()); I++) if (Fighters[I]) Fighters[I]->Show(V.U[I], Dt);
 	Watching(Dt); Fx->Frame(V, Game, Fighters, Dt, Eye.P, Focus); Noise->Frame(V, Dt, Eye.P, Focus); Flames(); Warmth();
-	Hover = Game.bOwn && !Paged() ? PickAt(Mouse) : -1; CurrentMouseCursor = Paged() ? (Menu->Pointing() ? EMouseCursor::Hand : EMouseCursor::Default) : Game.Locked >= 0 || Hover >= 0 ? EMouseCursor::Crosshairs : EMouseCursor::Default; Words(Dt);
+	Hover = Game.bOwn && !Paged() ? PickAt(Mouse) : -1; CurrentMouseCursor = Paged() ? (Menu->Pointing() ? EMouseCursor::Hand : EMouseCursor::Default) : Game.Locked >= 0 ? EMouseCursor::GrabHandClosed : Hover >= 0 ? EMouseCursor::Crosshairs : EMouseCursor::Default; Words(Dt); // red over an enemy, with a ring once locked on
 	if (World) { UKismetMaterialLibrary::SetVectorParameterValue(this, World, TEXT("Hero"), FLinearColor(Focus.X, Focus.Y, Game.bOwn ? Focus.Z : -99999, 0)); UKismetMaterialLibrary::SetScalarParameterValue(this, World, TEXT("Tide"), bRoom ? Arena + 1.5 : TideRadius(V.K) + (V.K > Tide::Start ? 0 : 1.5)); }
 }
 // Behind the menu and the lobby: whoever you picked, by the chapel, with the sun low behind them.

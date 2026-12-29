@@ -31,8 +31,7 @@ ULtBody* ALtFighter::Mover() const { return ::Cast<ULtBody>(Body->GetAnimInstanc
 
 void ALtFighter::Number(int32 Slot, float V)
 {
-	if (bDummy) { for (UStaticMeshComponent* S : Straw) S->SetCustomPrimitiveDataFloat(Slot, V); }
-	else Body->SetCustomPrimitiveDataFloat(Slot, V);
+	Body->SetCustomPrimitiveDataFloat(Slot, V);
 }
 
 void ALtFighter::Setup(Cls InKind, int32 InSide, bool bInDummy)
@@ -41,25 +40,13 @@ void ALtFighter::Setup(Cls InKind, int32 InSide, bool bInDummy)
 	const FLinearColor C = LtLook::Side(Side);
 	if (bDummy)
 	{
-		Body->SetVisibility(false); Foot->SetRelativeScale3D(FVector(LtLook::Size));
-		UStaticMesh* Rod = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder")); UStaticMesh* Ball = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
-		UMaterialInterface* Ink = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Look/M_Ink.M_Ink"));
-		auto Part = [&](UStaticMesh* M, double R, double H, const TCHAR* Stuff, FVector At, FRotator Turn = FRotator::ZeroRotator)
-		{
-			UStaticMeshComponent* P = NewObject<UStaticMeshComponent>(this); P->SetupAttachment(Foot); P->SetStaticMesh(M); P->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-			P->SetMaterial(0, LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/Look/Surfaces/F_%s.F_%s"), Stuff, Stuff))); P->SetOverlayMaterial(Ink);
-			P->SetRelativeLocationAndRotation(At * 100, Turn); P->SetRelativeScale3D(FVector(R * 2, R * 2, H)); P->RegisterComponent(); Straw.Add(P);
-		};
-		Part(Rod, .062, 1.75, TEXT("wood"), { 0, 0, .875 }); Part(Rod, .045, 1.35, TEXT("wood"), { 0, -.02, 1.32 }, FRotator(90, 0, 0)); Part(Rod, .33, .07, TEXT("wood"), { 0, 0, .035 });
-		Part(Ball, .27, .78, TEXT("sail"), { 0, .02, 1.08 }); Part(Ball, .19, .40, TEXT("sail"), { 0, .02, 1.66 });
-		for (double X : { -.5, .5 }) Part(Ball, .10, .44, TEXT("sail"), { X, 0, 1.32 }, FRotator(90, 0, 0));
-		for (double Y : { .84, 1.46 }) Part(Rod, .17, .05, TEXT("leather"), { 0, .02, Y });
-		struct { double R; const TCHAR* S; } Rings[] = { { .20, TEXT("team") }, { .135, TEXT("cream") }, { .065, TEXT("team") } };
-		for (auto& Q : Rings) for (double Z : { 1., -1. }) Part(Rod, Q.R, .02, Q.S, { 0, .02 + Z * (.275 + (.2 - Q.R) * .12), 1.10 }, FRotator(0, 0, 90)); // the mark to aim at, front and back
+		// The straw man: one painted body with a mark to aim at, front and back. It has no movements of its own; it rocks on its foot (ShowDummy).
+		Body->SetSkeletalMeshAsset(LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Heroes/dummy/dummy/SkeletalMeshes/dummy.dummy"))); Body->SetRelativeScale3D(FVector(LtLook::Size));
+		if (!Body->GetSkeletalMeshAsset()) UE_LOG(LogTemp, Error, TEXT("LT no body for the dummy"));
 	}
 	else
 	{
-		const FString N = ClsIds[int(Kind)], Base = FString::Printf(TEXT("/Game/Fighters/%s/%s/SkeletalMeshes/%s"), *N, *N, *N);
+		const FString N = ClsIds[int(Kind)], Base = FString::Printf(TEXT("/Game/Heroes/%s/%s/SkeletalMeshes/%s"), *N, *N, *N);
 		auto Load = [&](const FString& Tail) { const FString P = Base + Tail; return P + TEXT(".") + N + Tail; };
 		Body->SetSkeletalMeshAsset(LoadObject<USkeletalMesh>(nullptr, *Load(FString()))); Body->SetRelativeScale3D(FVector(LtLook::Size));
 		Body->SetAnimInstanceClass(ULtBody::StaticClass());
@@ -73,7 +60,7 @@ void ALtFighter::Setup(Cls InKind, int32 InSide, bool bInDummy)
 	}
 	Number(0, C.R); Number(1, C.G); Number(2, C.B);
 	// Lamps light the ground and the walls (channel 0). Bodies are lit by the sun and the sky alone (channel 1), so nobody burns out under a lamp.
-	Body->SetLightingChannels(false, true, false); for (UStaticMeshComponent* S : Straw) S->SetLightingChannels(false, true, false);
+	Body->SetLightingChannels(false, true, false);
 	Mark = NewObject<UStaticMeshComponent>(this); Mark->SetupAttachment(Foot); Mark->SetUsingAbsoluteLocation(true); Mark->SetUsingAbsoluteRotation(true); Mark->SetUsingAbsoluteScale(true);
 	Mark->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Shapes/fx/fx/StaticMeshes/g_flat.g_flat"))); Mark->SetMaterial(0, LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Look/X_Foot.X_Foot")));
 	Mark->SetCollisionEnabled(ECollisionEnabled::NoCollision); Mark->SetCastShadow(false); Mark->bAffectDynamicIndirectLighting = false; Mark->SetWorldScale3D(FVector(2.5)); Mark->SetVisibility(false);

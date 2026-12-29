@@ -49,6 +49,16 @@ What is weak in the Godot version, seen in its own Ultra pictures: flat purple s
 4. **Air.** Low mist, sun shafts, drifting leaves and embers, layered distance.
 5. **Image.** Exposure fixed by hand, soft highlight rolloff, restrained bloom, graded shadows, TSR. No motion blur; depth of field only in the menu.
 
+**Direction chosen by the owner: dark painted fantasy** (`Tools/look/target.jpg`). The last of the sun, deep blue-green night, warm fire, cold light from the crypts, skills as brushwork. It replaces the scanned, near-photographic surfaces of the first Unreal version.
+
+| Part | State |
+|---|---|
+| Island: buildings, ships, lamps, trees, graves, props, ground, pools, plants | Made, in `Import/night` |
+| Four fighters, Leviathan, storm lamp, straw man: new models, one painted sheet each, every old movement tested | Made, in `Import/night/heroes` |
+| Shaders for all of it, and for the skills | Written, `Shaders/LtNight.ush` and `LtSpells.ush`; seen only in the small viewer, not yet in Unreal |
+| Skill pictures, portraits, health bars, map, menus | Made; menus checked with `Tools/screens` |
+| Brought into Unreal, run, measured | **Not yet.** `Tools/unreal/night.py`, then `night_island.py` |
+
 Every step is judged on pictures from the same three views as the Godot baseline: match, scene, portrait.
 
 **Performance target:** 4K output at 120 frames a second on an RTX 4090 at the top setting, with lower settings for friends' computers.
@@ -73,7 +83,6 @@ Every step is judged on pictures from the same three views as the Godot baseline
 | Skill clips when pointing at a skill in the menu | Picture and text only |
 | Interface size setting | Missing |
 | Moving through menus with the keyboard | Mouse only; Esc goes back |
-| Custom mouse pointers | Windows pointer |
 | Launcher and updater | Comes with packaging |
 
 Different on purpose: the first start copies the name, player id and fighter from the Godot game's settings, so the leaderboard place carries over. The Godot file is only read.

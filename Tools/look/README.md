@@ -18,5 +18,16 @@ Example: `python scene.py w=1280 spp=12 at=-3.6,-1.4 out=/full/path/out/a.exr &&
 - `bake.py NAME SIZE` drops faces nobody can see, unwraps, and bakes the painted colour into one texture. `batch.sh` and `batch2.sh` do all of them.
 - `view/` is a small viewer that runs the game's own shader files (`Shaders/LtNight.ush`, `Shaders/LtSpells.ush`) on the processor, so the look can be judged before Unreal is opened. Run `build.sh` after any shader change, then `pack.py out.png [at=x,z zoom= heroes= fx=]`.
 
+## The four fighters
+The bodies, skeletons and every movement come from `Import/fighters/*.glb`. What they wear is made here.
+
+- `body.py` opens a fighter, changes proportions, takes parts off, puts parts on, and writes the file back with the same skeleton and movements.
+- `sculpt.py` hair, armour, weapons and ornaments. `cloth.py` the painted cloth, piping and crests. `faces.js` and `crests.js` draw the faces and the badges (`node faces.js 2048`, `node crests.js`).
+- `wear.py WHO view out.png [yaw zoom height]` shows one fighter in a few seconds. `sheet.sh` puts several views on one page.
+- `finish_hero.py WHO 4096 4` drops hidden faces, unwraps, and paints everything onto one sheet: `hero_WHO.jpg` (lit colour), `_s.jpg` (shade colour), `_m.png` (red metal, green cloth in the crew's colour, blue hair or skin). The results go in `Import/night/heroes/`.
+- `beasts.py` the Leviathan, Lampwright's storm lamp and the straw man, made and finished the same way (`finish_hero.py levi 2048 3`).
+- `check_moves.py WHO` compares every movement with the original: nothing may tear, no movement may be missing, feet stay on the ground.
+- `posed.py out.png "WHO:MOVE:FRAME:YAW,..."` draws the finished files in any frame of any movement. `card.py WHO out.png` paints the portrait.
+
 ## Seeing the screens without Unreal
 `Tools/screens/make.py` compiles the game's own display and menu code against small stand-ins for Unreal's types and draws any page as a picture. It is a check of layout and colour, not a picture of the running game.

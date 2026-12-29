@@ -87,9 +87,9 @@ float LtGobo(float3 wp, float3 toSun, float t, Texture2D Brush, SamplerState S) 
 
 // ---- A fighter, drawn rather than lit: ink-dark shade shapes, a warm key that never moves, a hot rim from the low sun and a cold one from the sea.
 // ao: baked hollows. kind: 0 cloth, 1 metal, 2 hair, 3 face. face: the drawn face and where it is.
-float3 LtHero(float3 wp, float3 n, float3 v, float ao, float3 base, float3 shade, float kind, float4 face, float3 toSun, float3 at, Texture2D Brush, SamplerState S)
+float3 LtHeroAs(float3 wp, float3 n, float3 v, float ao, float3 base, float3 shade, float3 as, float4 face, float3 at, Texture2D Brush, SamplerState S) // as: how much metal, hair, skin
 {
-	float isFace = step(2.5, kind), isHair = step(1.5, kind) * (1 - isFace), isMetal = step(.5, kind) * (1 - isHair) * (1 - isFace); float3 key = normalize(float3(-.30, .55, .78));
+	float isMetal = as.x, isHair = as.y, isFace = as.z; float3 key = normalize(float3(-.30, .55, .78));
 	float3 q = wp - at; float br = Brush.SampleLevel(S, float2(q.x + q.y, q.z * .8 + q.x * .3) * .35, 0).r - .5, wash = Brush.SampleLevel(S, float2(q.x - q.y, q.z) * .22 + .4, 0).g;
 	float d = dot(n, key) * .5 + .5 + (ao - 1) * lerp(.28, .05, isFace) + br * lerp(.09, .02, isFace);
 	float3 ink = shade * .30 + LtHex(0x07060f) * .70, light = min(1.4, base * 1.22 + .02);
@@ -99,4 +99,14 @@ float3 LtHero(float3 wp, float3 n, float3 v, float ao, float3 base, float3 shade
 	float f = 1 - saturate(dot(n, v)); float3 sun = normalize(float3(-.55, -.72, .42));
 	float rim = smoothstep(.52, .64, f) * smoothstep(.10, .34, dot(n, sun)) * smoothstep(.3, .7, ao), cold = smoothstep(.60, .74, f) * smoothstep(.25, .5, dot(n, normalize(float3(.8, .1, .2))));
 	return c + lerp(LtHex(0xff9a4c), B, .25) * rim * lerp(1.5, .5, isFace) + LtHex(0x2ec8d8) * cold * lerp(.34, .10, isFace);
+}
+float3 LtHero(float3 wp, float3 n, float3 v, float ao, float3 base, float3 shade, float kind, float4 face, float3 toSun, float3 at, Texture2D Brush, SamplerState S)
+{
+	float f = step(2.5, kind), h = step(1.5, kind) * (1 - f), m = step(.5, kind) * (1 - h) * (1 - f); return LtHeroAs(wp, n, v, ao, base, shade, float3(m, h, f), face, at, Brush, S);
+}
+// A fighter painted on one sheet: lit colour, shade colour, and a map of metal (r), cloth in the crew's colour (g) and hair (.5) or skin (1) in b.
+float3 LtHeroSheet(float3 wp, float3 n, float3 v, float3 lit, float3 dark, float3 map, float3 team, float3 at, Texture2D Brush, SamplerState S, out float3 base)
+{
+	float skin = smoothstep(.7, .8, map.b), hair = smoothstep(.2, .3, map.b) - skin; float3 deep = team.r > team.b ? LtHex(0x5a0a26) : LtHex(0x10225e);
+	base = lerp(lit, lit * team, map.g); return LtHeroAs(wp, n, v, 1, base, lerp(dark, dark * deep * 4.2, map.g), float3(map.r, hair, skin), 0, at, Brush, S);
 }

@@ -20,21 +20,27 @@ if 'bring' in only:
                 try: p.get_editor_property(where).set_editor_property(k, v)
                 except Exception as e: say('PROPERTY', where, k, e)
         lib.save_asset(path); return p
-    solid, thin = pipeline('PL_Night', True), pipeline('PL_NightThin', False); man = unreal.InterchangeManager.get_interchange_manager_scripted()
+    solid, thin = pipeline('PL_Night', True), pipeline('PL_NightThin', False); body = pipeline('PL_Hero', False)
+    for where, vals in dict(animation_pipeline=dict(import_animations=True, use30_hz_to_bake_bone_animation=False, custom_bone_animation_sample_rate=60), mesh_pipeline=dict(create_physics_asset=False), common_meshes_properties=dict(use_high_precision_tangent_basis=True)).items():
+        for k, v in vals.items(): body.get_editor_property(where).set_editor_property(k, v)
+    lib.save_asset('/Game/Tools/PL_Hero'); man = unreal.InterchangeManager.get_interchange_manager_scripted()
+    for f in sorted(glob.glob(HERE + 'heroes/*.glb')): # the four fighters, with every movement
+        n = os.path.basename(f)[:-4]; q = unreal.ImportAssetParameters(); q.is_automated = True; q.replace_existing = True; q.override_pipelines = [unreal.SoftObjectPath(body.get_path_name())]; man.import_asset('/Game/Heroes/' + n, unreal.InterchangeManager.create_source_data(f), q); say('hero', n, round(time.time() - t0))
     for f in sorted(glob.glob(HERE + '*.glb')):
         n = os.path.basename(f)[:-4]; q = unreal.ImportAssetParameters(); q.is_automated = True; q.replace_existing = True; q.override_pipelines = [unreal.SoftObjectPath((thin if n in ('land', 'growth') else solid).get_path_name())]
         man.import_asset(N_ + n, unreal.InterchangeManager.create_source_data(f), q); say('model', n, round(time.time() - t0))
 if 'textures' in only:
     C = unreal.TextureCompressionSettings
-    for f in sorted(glob.glob(HERE + '*.jpg') + glob.glob(HERE + '*.png')):
+    for f in sorted(glob.glob(HERE + '*.jpg') + glob.glob(HERE + '*.png') + glob.glob(HERE + 'heroes/*.jpg') + glob.glob(HERE + 'heroes/*.png')):
         n = os.path.splitext(os.path.basename(f))[0]; task = unreal.AssetImportTask(); task.filename = f; task.destination_path = N_ + 'tex'; task.destination_name = n; task.automated = True; task.replace_existing = True; task.save = False; tools.import_asset_tasks([task]); a = lib.load_asset(N_ + 'tex/' + n)
         if not a: say('MISSING', f); continue
-        data = n in ('brush', 'map', 'shade'); a.set_editor_property('srgb', not data); a.set_editor_property('compression_settings', C.TC_BC7)
+        data = n in ('brush', 'map', 'shade') or n.endswith('_m'); a.set_editor_property('srgb', not data); a.set_editor_property('compression_settings', C.TC_BC7)
         if n in ('map', 'shade') or n.startswith('face_'): a.set_editor_property('address_x', unreal.TextureAddress.TA_CLAMP); a.set_editor_property('address_y', unreal.TextureAddress.TA_CLAMP)
         lib.save_asset(N_ + 'tex/' + n)
     for f in sorted(glob.glob(HERE + 'icons/*.png')): # the pictures of the skills and the portraits
         n = 'i_' + os.path.basename(f)[:-4]; task = unreal.AssetImportTask(); task.filename = f; task.destination_path = '/Game/Screen'; task.destination_name = n; task.automated = True; task.replace_existing = True; task.save = False; tools.import_asset_tasks([task]); a = lib.load_asset('/Game/Screen/' + n)
         a.set_editor_property('compression_settings', C.TC_EDITOR_ICON); a.set_editor_property('mip_gen_settings', unreal.TextureMipGenSettings.TMGS_SHARPEN0); a.set_editor_property('lod_group', unreal.TextureGroup.TEXTUREGROUP_UI); lib.save_asset('/Game/Screen/' + n)
+    import shutil; os.makedirs('C:/Lasttideunreal/LastTide/Content/Cursors', exist_ok=True); [shutil.copy(f, 'C:/Lasttideunreal/LastTide/Content/Cursors/') for f in glob.glob(HERE + 'cursors/*.png')] # plain pictures: Windows draws these itself
     say('textures', round(time.time() - t0))
 T = lambda n: lib.load_asset(N_ + 'tex/' + n)
 
@@ -114,6 +120,11 @@ if 'masters' in only:
     g = m.code('float3 n = normalize(N) * F, v = Parameters.CameraVector, b = lerp(Lit, Team, Crew), d = lerp(Shade, Team.r > Team.b ? LtHex(0x5a0a26) : LtHex(0x10225e), Crew); float3 c = LtHero(WP * .01, n, v, VC.r, b, d, Kind, Face, normalize(Sun), Root * .01, Brush, S); c = LtStruck(c, WP, Root, Flash, Hurt, Crew); Glow = c * Level + LtSpell(n, v, Team, Charge, Left, Flash) + LtLampLit(n, v, b, Lamp, VC.r); return b * .38;', more=dict(Glow='FLOAT3'),
         N=m.add('VertexNormalWS'), F=m.add('TwoSidedSign'), VC=vc, WP=W(m), Root=m.add('ActorPositionWS'), Lit=m.col('Lit', (.5, .5, .5)), Shade=m.col('Shade', (.1, .1, .2)), Kind=m.num('Kind', 0), Crew=m.num('Crew', 0), Level=m.num('Level', 1), Team=m.col('Team', lin('2f86ff'), 0), Face=(m.pic('Face', T('face_mill'), uv=UV(m)), 'RGBA'), Sun=m.know('ToSun'), Brush=BR(m), Flash=m.num('Flash', 0, 4), Hurt=m.num('Hurt', 0, 6), Charge=m.num('Charge', 0, 5), Left=left, Lamp=m.col('Lamp', (1, 0, 0), 8))
     m.surface(color=g, rough=m.num('Rough', .9), spec=m.num('Specular', .05), glow=(g, 'Glow'), cut=m.code('return step(0, L);', 'FLOAT1', L=left)).done()
+    # The same fighter, painted on one sheet instead of dressed in a dozen flat colours.
+    m = Mat('N_Sheet', two_sided=True, blend_mode=unreal.BlendMode.BLEND_MASKED, used_with_skeletal_mesh=True, used_with_nanite=False); left = m.code('return LtMelted(WP, Root, Foot, Gone);', 'FLOAT1', WP=W(m), Root=m.add('ActorPositionWS'), Foot=m.num('Foot', 0, 7), Gone=m.num('Gone', 0, 3))
+    g = m.code('float3 n = normalize(N) * F, v = Parameters.CameraVector, b; float3 c = LtHeroSheet(WP * .01, n, v, Paint, Dark, Map, Team, Root * .01, Brush, S, b); c = LtStruck(c, WP, Root, Flash, Hurt, Map.g); Glow = c * Level + LtSpell(n, v, Team, Charge, Left, Flash) + LtLampLit(n, v, b, Lamp, 1); return b * .38;', more=dict(Glow='FLOAT3'),
+        N=m.add('VertexNormalWS'), F=m.add('TwoSidedSign'), WP=W(m), Root=m.add('ActorPositionWS'), Paint=m.pic('Paint', T('hero_mill'), uv=UV(m)), Dark=m.pic('Dark', T('hero_mill_s'), uv=UV(m)), Map=m.pic('Map', T('hero_mill_m'), 'LINEAR_COLOR', UV(m)), Level=m.num('Level', 1), Team=m.col('Team', lin('2f86ff'), 0), Brush=BR(m), Flash=m.num('Flash', 0, 4), Hurt=m.num('Hurt', 0, 6), Charge=m.num('Charge', 0, 5), Left=left, Lamp=m.col('Lamp', (1, 0, 0), 8))
+    m.surface(color=g, rough=m.num('Rough', .9), spec=m.num('Specular', .05), glow=(g, 'Glow'), cut=m.code('return step(0, L);', 'FLOAT1', L=left)).done()
     # ---- Skills. The numbers in slots 0 to 7 are given by the game to each thing it draws; a seed below zero is the Sea Channeler's green water.
     def spell(name, draw, move=None, clear=False, slots=()):
         m = Mat(name, two_sided=True, blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT if clear else unreal.BlendMode.BLEND_MASKED, used_with_nanite=False, **UNLIT); q = lambda: dict(UV=UV(m), Seed=m.num('Seed', 0, 4), **{k: m.num(k, 0, 5 + i) for i, k in enumerate(slots)})
@@ -140,7 +151,7 @@ if 'instances' in only:
         kind = 2. if k.startswith('hair') else 1. if k in ('gold', 'iron', 'steel', 'brass') else 0.
         if k.startswith('skin_'): inst('F_' + k, 'N_Hero', dict(Kind=0.), dict(Lit=a, Shade=b)); inst('F_face_' + k[5:], 'N_Hero', dict(Kind=3.), dict(Lit=a, Shade=b), dict(Face=T('face_' + k[5:])))
         else: inst('F_' + k, 'N_Hero', dict(Kind=kind), dict(Lit=a, Shade=b))
-    [inst('F_' + k, 'N_Hero', dict(Crew=1.)) for k in ('team', 'bone_dark')]; say('instances', round(time.time() - t0))
+    [inst('F_' + k, 'N_Hero', dict(Crew=1.)) for k in ('team', 'bone_dark')]; [inst('H_' + c, 'N_Sheet', texs=dict(Paint=T('hero_' + c), Dark=T('hero_%s_s' % c), Map=T('hero_%s_m' % c))) for c in ('mill', 'lamp', 'sea', 'fossil', 'levi', 'trap', 'dummy')]; say('instances', round(time.time() - t0))
 if 'dress' in only:
     S_ = lambda n: lib.load_asset(L + 'Surfaces/' + n) if lib.does_asset_exist(L + 'Surfaces/' + n) else None; whole = dict(ink='N_Ink', leaf='N_Leaf', grass='N_Grass', lily='N_Lily', flags='N_Flags', earth='N_Earth', pools='N_Pool'); lost = set()
     for p in lib.list_assets('/Game/Night', recursive=True):
@@ -156,6 +167,14 @@ if 'dress' in only:
             for i, m in enumerate(a.get_editor_property('static_materials')):
                 k = {'sea': 'N_Sea', 'sky': 'N_Sky'}.get(str(m.get_editor_property('material_slot_name')))
                 if k: a.set_material(i, lib.load_asset(L + k)); lib.save_loaded_asset(a, False)
+    for p in lib.list_assets('/Game/Heroes', recursive=True):
+        a = lib.load_asset(p)
+        if isinstance(a, unreal.SkeletalMesh):
+            cls = p.split('/')[3]; ms = a.get_editor_property('materials')
+            for m in ms: k = str(m.get_editor_property('material_slot_name')); s = S_({'lamp': 'F_glow', 'trap': 'F_glow', 'sea': 'F_glow_sea', 'levi': 'F_glow_sea', 'fossil': 'F_glow_flood'}[cls] if k.startswith('hero_glow') else 'H_' + cls); m.set_editor_property('material_interface', s) if s else lost.add('hero ' + cls + '/' + k)
+            a.set_editor_property('materials', ms); a.set_editor_property('overlay_material', lib.load_asset(L + 'M_Ink')); lib.save_loaded_asset(a, False); say('hero', cls, [str(m.get_editor_property('material_slot_name')) for m in ms])
+            if cls in ('trap', 'dummy'): continue
+            now = unreal.LtTools.simpler(a, .45); lib.save_loaded_asset(a, False); say('hero', cls, 'from far away', now, 'triangles') # what a match shows, where a fighter is some 130 points tall
     for p in lib.list_assets('/Game/Fighters', recursive=True):
         a = lib.load_asset(p)
         if isinstance(a, unreal.SkeletalMesh):

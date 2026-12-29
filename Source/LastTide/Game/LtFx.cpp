@@ -174,7 +174,7 @@ void ALtFx::Frame(const View& V, const Client& C, const TArray<TObjectPtr<ALtFig
 		FThing& N = Keep(Key(KLamp, Q.Id), Q.Team);
 		if (!N.bKnown)
 		{
-			USkeletalMeshComponent* B = NewObject<USkeletalMeshComponent>(this); B->SetupAttachment(N.Root); B->SetSkeletalMeshAsset(Fetch<USkeletalMesh>(Loaded, TEXT("/Game/Fighters/trap/trap/SkeletalMeshes/trap.trap"))); B->SetCollisionEnabled(ECollisionEnabled::NoCollision); B->RegisterComponent(); N.Parts.Add(B);
+			USkeletalMeshComponent* B = NewObject<USkeletalMeshComponent>(this); B->SetupAttachment(N.Root); B->SetSkeletalMeshAsset(Fetch<USkeletalMesh>(Loaded, TEXT("/Game/Heroes/trap/trap/SkeletalMeshes/trap.trap"))); B->SetCollisionEnabled(ECollisionEnabled::NoCollision); B->RegisterComponent(); N.Parts.Add(B);
 			const FLinearColor K = LtLook::Side(Q.Team); B->SetCustomPrimitiveDataFloat(0, K.R); B->SetCustomPrimitiveDataFloat(1, K.G); B->SetCustomPrimitiveDataFloat(2, K.B); Shine(N, Q.Team, 3.4, 7.5, 1.1); Puff(ELtPuff::Dust, At(Q.X, Q.Y, .2));
 		}
 		const double K = Wide((T - N.Born) / .16); N.Was = At(Q.X, Q.Y); N.Size = FVector(1.15 + .2 * FMath::Sin(K * PI)); N.Root->SetWorldLocation(At(Q.X, Q.Y, (1 - K) * 1.2)); N.Root->SetWorldScale3D(N.Size); N.Light->SetIntensity((2.8 + FMath::Sin(T * 31 + Q.Id) * .7) * Candles);
@@ -185,8 +185,8 @@ void ALtFx::Frame(const View& V, const Client& C, const TArray<TObjectPtr<ALtFig
 		FThing& N = Keep(Key(KPet, Q.Id), Q.Team); const FVector P = At(Q.X, Q.Y);
 		if (!N.bKnown)
 		{
-			USkeletalMeshComponent* B = NewObject<USkeletalMeshComponent>(this); B->SetupAttachment(N.Root); B->SetSkeletalMeshAsset(Fetch<USkeletalMesh>(Loaded, TEXT("/Game/Fighters/levi/levi/SkeletalMeshes/levi.levi"))); B->SetLightingChannels(false, true, false); B->SetForcedLOD(2); B->SetCollisionEnabled(ECollisionEnabled::NoCollision); B->SetRelativeScale3D(FVector(1.25)); B->SetAnimInstanceClass(ULtBody::StaticClass()); B->RegisterComponent(); N.Parts.Add(B);
-			if (ULtBody* A = Cast<ULtBody>(B->GetAnimInstance())) { for (const TCHAR* S : { TEXT("idle"), TEXT("bite") }) A->Clips.Add(S, Fetch<UAnimSequence>(Loaded, FString::Printf(TEXT("/Game/Fighters/levi/levi/SkeletalMeshes/levi%s.levi%s"), S, S))); A->bSwings = false; A->Play("idle", 1, 0, true); A->At = FMath::FRand(); }
+			USkeletalMeshComponent* B = NewObject<USkeletalMeshComponent>(this); B->SetupAttachment(N.Root); B->SetSkeletalMeshAsset(Fetch<USkeletalMesh>(Loaded, TEXT("/Game/Heroes/levi/levi/SkeletalMeshes/levi.levi"))); B->SetLightingChannels(false, true, false); B->SetForcedLOD(2); B->SetCollisionEnabled(ECollisionEnabled::NoCollision); B->SetRelativeScale3D(FVector(1.25)); B->SetAnimInstanceClass(ULtBody::StaticClass()); B->RegisterComponent(); N.Parts.Add(B);
+			if (ULtBody* A = Cast<ULtBody>(B->GetAnimInstance())) { for (const TCHAR* S : { TEXT("idle"), TEXT("bite") }) A->Clips.Add(S, Fetch<UAnimSequence>(Loaded, FString::Printf(TEXT("/Game/Heroes/levi/levi/SkeletalMeshes/levi%s.levi%s"), S, S))); A->bSwings = false; A->Play("idle", 1, 0, true); A->At = FMath::FRand(); }
 			const FLinearColor K = LtLook::Side(Q.Team); B->SetCustomPrimitiveDataFloat(0, K.R); B->SetCustomPrimitiveDataFloat(1, K.G); B->SetCustomPrimitiveDataFloat(2, K.B);
 			UStaticMeshComponent* W = Model(N, TEXT("g_flat"), TEXT("X_Basin"), Q.Team, 1); W->SetUsingAbsoluteRotation(true); W->SetRelativeLocation(FVector(0, 0, 9)); Shine(N, Q.Team, 1.4, 5, 3.6); Puff(ELtPuff::Spray, P + FVector(0, 0, 40)); N.Was = P; // it rises out of its own patch of deep water
 		}

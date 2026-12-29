@@ -29,6 +29,8 @@ Out main(In i)
 	glow = LtHex(0x06050e); rough = 1; spec = 0;
 #elif KIND == 9
 	if (!i.front) n = -n; float4 fc = Paint.Sample(S, i.uv); glow = LtHero(i.wp, n, v, i.vc.r, P[3].rgb, P[4].rgb, P[3].w, fc, sun, i.ob.xyz, Brush, S); col = P[3].rgb * .38; spec = .05; rough = .9;
+#elif KIND == 11
+	if (!i.front) n = -n; float3 b; float2 q = float2(i.uv.x / 3, i.uv.y); glow = LtHeroSheet(i.wp, n, v, Paint.Sample(S, q).rgb, Paint.Sample(S, q + float2(1. / 3, 0)).rgb, pow(saturate(Paint.Sample(S, q + float2(2. / 3, 0)).rgb), 1 / 2.2), P[3].rgb, i.ob.xyz, Brush, S, b); col = b * .38; spec = .05; rough = .9;
 #endif
 	o.a = float4(col, rough); o.b = float4(n, spec); o.c = float4(glow, 1); return o;
 }

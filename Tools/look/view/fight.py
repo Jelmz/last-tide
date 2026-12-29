@@ -8,7 +8,9 @@ def hero(cls, clip, frame, sx, sy, yaw, crew, at=None):
         n = str(n); f = q['I'][q['M'] == i]
         if not len(f): continue
         f = f.reshape(-1); key_ = np.round(np.concatenate([q['P'][f] * 4096, q['N'][f] * 64, q['U'][f] * 2048], 1)).astype('i4'); _, u, inv = np.unique(np.ascontiguousarray(key_).view(np.dtype((np.void, 32))).ravel(), return_index=True, return_inverse=True); u = f[u]; m = dict(P=q['P'][u], N=q['N'][u], U=q['U'][u], C=q['C'][u], I=inv.reshape(-1).astype('u4')); key = 'h_%s_%s_%s_%d' % (cls, clip, frame, i)
-        if n in HGLOW: c, k = HGLOW[n]; draw(key, m, inst, 7, pars=[(0, 0, 0, 0), lin(c) + [k], [1, 1, 1, 0]])
+        if n == 'hero_glow': c, k = HGLOW[{'lamp': 'glow', 'sea': 'glow_sea', 'fossil': 'glow_flood', 'mill': 'glow'}[cls]]; draw(key, m, inst, 7, pars=[(0, 0, 0, 0), lin(c) + [k], [1, 1, 1, 0]])
+        elif n.startswith('hero_'): draw(key, m, inst, 11, 'sheet_%s.jpg' % cls, [(0, 0, 0, 0), lin(crew) + [0], (0, 0, 0, 0)], two=True)
+        elif n in HGLOW: c, k = HGLOW[n]; draw(key, m, inst, 7, pars=[(0, 0, 0, 0), lin(c) + [k], [1, 1, 1, 0]])
         else:
             a, b = (crew, CREW[crew]) if n == 'team' else WEAR['skin_' + cls] if n in ('skin', 'face') else WEAR.get(n, WEAR['leather']); kind = 3 if n == 'face' else 2 if n.startswith('hair') else 1 if n in ('gold', 'iron', 'steel') else 0; draw(key, m, inst, 9, '../../last-tide/game/art/faces/%s.png' % cls if 0 else 'face_%s.png' % cls, [(0, 0, 0, 0), lin(a) + [kind], lin(b) + [0]], two=True)
         draw(key + 'k', dict(m, P=q['P'][u] + q['H'][u] * (.017 / 1.36), I=m['I'].reshape(-1, 3)[:, ::-1].reshape(-1)), inst, 8, shadow=False)

@@ -54,7 +54,6 @@ private:
 
 	UPROPERTY() TObjectPtr<USceneComponent> Foot;
 	UPROPERTY() TObjectPtr<USkeletalMeshComponent> Body;
-	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Straw;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Mark;
 	int32 Lod = 0; FVector2D Glow = FVector2D::ZeroVector;
 	ULtBody* Mover() const;

@@ -88,6 +88,7 @@ private:
 	void Look(const FVector& At, const FVector& From);
 	void Watching(float Dt); // the camera
 	void Words(float Dt);
+	void Pointers(); int32 Pointer = 0; // the drawn mouse pointers, and the size they were last made
 	void Hold(); // who has the keyboard, and whether the cursor may leave
 	FVector2D Ground(const FVector2D& S) const;
 	int32 PickAt(const FVector2D& S) const;
