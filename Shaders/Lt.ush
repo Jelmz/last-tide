@@ -67,7 +67,7 @@ float3 LtWindow(float2 uv, float3 wp, float t)
 }
 
 // ---- Ground ----
-struct LtGroundOut { float3 color; float rough; float3 normal; float wet; float grass; float pool; };
+struct LtGroundOut { float3 color; float rough; float3 normal; float wet; float grass; float pool; float3 sheen; };
 void LtScan(Texture2D d, Texture2D n, Texture2D a, SamplerState s, float2 uv, float2 dx, float2 dy, out float r, out float2 nq, out float2 oa)
 {
 	float3 c = d.SampleGrad(s, uv, dx, dy).rgb, m = d.SampleLevel(s, uv, 12).rgb; r = LtLum(c) / max(.02, LtLum(m));
@@ -136,6 +136,16 @@ LtGroundOut LtGround(float3 wcm, float t, float tide, SamplerState S, Texture2D 
 	c *= lerp(1, .56, damp); ro = lerp(ro, .30, damp * .85);
 	float2 rip = float2(sin(p.x * 5 + t * 1.7 + p.y * 2) + sin(p.y * 8 - t * 2.3), cos(p.y * 6 + t * 1.5) + sin(p.x * 7 + t * 2.6)) * .006;
 	c = lerp(c, float3(.018, .016, .040), pud); q = lerp(q, rip, pud); ro = lerp(ro, .04, pud);
+	// What is painted on the water: a pale lip, a dark band under it, then slow bands of evening light lying across the picture.
+	o.sheen = 0;
+	[branch] if (pud > .001)
+	{
+		float across = dot(p, float2(.7071, -.7071)), away_ = dot(p, float2(.7071, .7071)), bend = LtFbm(p * .7 + t * .05) - .5;
+		float b1 = LtFbm(float2(across * .30 + t * .035, away_ * 1.35 + bend * 1.6) + 71), b2 = LtFbm(float2(across * .55 - t * .06, away_ * 3.1 + bend * 2.6) + 23), w1 = .012 + fwidth(b1), w2 = .012 + fwidth(b2);
+		float3 w = lerp(float3(.020, .024, .075), float3(.048, .046, .150), smoothstep(.44 - w1, .44 + w1, b1)); w = lerp(w, float3(.150, .100, .240), smoothstep(.56 - w1, .56 + w1, b1));
+		w = lerp(w, float3(.62, .30, .26), smoothstep(.655 - w2, .655 + w2, b2) * smoothstep(.46, .56, b1)); // the low sun, caught in thin lines
+		w = lerp(w, float3(.012, .012, .045), 1 - smoothstep(.800, .835, wt)); w = lerp(w, float3(.235, .190, .430), 1 - smoothstep(.782, .790, wt)); o.sheen = w;
+	}
 	o.color = c * lerp(lerp(.55, 1, ao), 1, pud); o.rough = ro; o.normal = normalize(float3(q.x, q.y, 1)); o.wet = max(damp, pud); o.pool = pud; o.grass = (1 - mud) * (1 - shore) * (1 - pave);
 	return o;
 }
@@ -215,8 +225,8 @@ float3 LtSky(float3 d, float3 toSun, float t)
 float3 LtPuddle(LtGroundOut o, float3 v, float3 toSun, float t)
 {
 	[branch] if (o.pool <= .001) return 0;
-	float3 r = reflect(-v, o.normal); r.z = max(r.z, .02); float f = .16 + .84 * pow(1 - saturate(v.z), 4);
-	return LtSky(normalize(r), toSun, t) * f * o.pool * 1.6;
+	float3 r = reflect(-v, o.normal); r.z = max(r.z, .02); float f = .05 + .95 * pow(1 - saturate(v.z), 4);
+	return (LtSky(normalize(r), toSun, t) * f * 1.6 + o.sheen) * o.pool;
 }
 // How far out at sea the water gives way to the sky.
 float LtOffing(float3 wcm, float3 camcm) { return smoothstep(180, 1500, length(wcm.xy - camcm.xy) * .01); }

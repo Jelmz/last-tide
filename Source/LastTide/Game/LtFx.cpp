@@ -22,7 +22,7 @@ namespace
 		{ 34, .70f, 65, 3, 10, -19, .10f, .30f, { .72f, .008f, .035f }, { .36f, 0, .02f }, {}, 0, true, false },
 		{ 7, .45f, 80, .8f, 3, -2, .5f, 1.2f, { .62f, .012f, .04f }, { .30f, 0, .02f }, {}, 2, false, false },
 		{ 110, 1, 85, 3, 13, -20, .12f, .42f, { .75f, .008f, .035f }, { .34f, 0, .02f }, {}, 0, true, false },
-		{ 16, .85f, 88, 1.5f, 6, .6f, .6f, 1.6f, { .42f, .36f, .50f }, { .24f, .20f, .36f }, {}, 2, false, false },
+		{ 16, .85f, 88, 1.5f, 6, .6f, .6f, 1.6f, { .147f, .107f, .214f }, { .047f, .033f, .107f }, {}, 2, false, false },
 		{ 22, .45f, 80, 4, 13, -9, .16f, .42f, { 1, 1, 1 }, { 1, 1, 1 }, {}, 1, false, false },
 		{ 26, .80f, 60, .4f, 2.8f, 2.4f, .08f, .22f, { 1, 1, 1 }, { 1, 1, 1 }, {}, 1, false, false },
 		{ 26, .75f, 75, 2, 9, -14, .10f, .36f, { .75f, .95f, 1 }, { .22f, .55f, .75f }, {}, 0, true, false },
@@ -315,7 +315,7 @@ void ALtFx::Event(const lt::Event& E, const Snapshot& S, const Client& C, const 
 	{
 		const FVector M = At(E.X, E.Y, 1.35); FVector Dir = FVector::UpVector; const bool bBy = E.B >= 0 && E.B < int32(S.U.size()), bWater = bBy && C.Roster[E.B].C == Cls::Fossil;
 		if (bBy) Dir = FVector(E.X - S.U[E.B].X, E.Y - S.U[E.B].Y, .9).GetSafeNormal() + FVector(0, 0, .5);
-		if (Fighters.IsValidIndex(E.A) && Fighters[E.A]->bDummy) { Puff(ELtPuff::Chips, M, White, Dir); if (E.Amt > 80) Puff(ELtPuff::Dust, M); } // straw, not blood
+		if (Fighters.IsValidIndex(E.A) && Fighters[E.A]->bDummy) { Puff(ELtPuff::Chips, M, White, Dir); if (E.Amt > 80) for (int32 I = 0; I < 3; I++) One(ELtPuff::Dust, M, White, FQuat::FindBetweenNormals(FVector::UpVector, Dir.GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector)), 0); } // straw, not blood
 		else { if (E.Amt > 25) Puff(ELtPuff::Blood, M, White, Dir); if (E.Amt > 80) Puff(ELtPuff::Mist, M); if (E.Amt > 200) Puff(ELtPuff::Gush, M, White, Dir); }
 		if (bWater) Puff(ELtPuff::Spray, M, White, Dir);
 		break;

@@ -82,7 +82,7 @@ private:
 	bool bDown = false; // Shift was held when the run button went down
 	std::array<double, 5> Cds{};
 	// ---- A played-out test: -ltplay=mill -ltout=folder -ltshots=3.2,3.4 ----
-	bool bScript = false, bAimSet = false; FVector2D AimAt = FVector2D::ZeroVector; TArray<double> Shots, Left; TArray<lt::Cls> Cast_; double From = 0, Gpu = 0, Cpu = 0, Draw_ = 0, Real = 0, Slow = 0; int32 Seen = 0; FString Out; double Dealt[5] = {}; int32 Jumps = 0; int32 Stage = -1; double WorstGap = 0; FVector2D LastPos = FVector2D::ZeroVector; double Spent = 0; int32 Frames = 0;
+	bool bScript = false, bAimSet = false; FVector2D AimAt = FVector2D::ZeroVector; TArray<double> Shots, Left; TArray<lt::Cls> Cast_; double From = 0, Gpu = 0, Cpu = 0, Draw_ = 0, Real = 0, Slow = 0; int32 Seen = 0, Drawn = 0; FString Out; double Dealt[5] = {}; int32 Jumps = 0; int32 Stage = -1; double WorstGap = 0; FVector2D LastPos = FVector2D::ZeroVector; double Spent = 0; int32 Frames = 0;
 };
 
 UCLASS()

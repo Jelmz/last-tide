@@ -38,4 +38,5 @@ private:
 	TWeakObjectPtr<ALtHands> Hands;
 	TSharedPtr<const FCompositeFont> Faces[3];
 	mutable TMap<FString, TSharedPtr<FSlateBrush>> Brushes;
+	mutable TMap<int32, double> Lifts; mutable double LiftAt = 0; // how far each name plate has moved up to clear the ones in front
 };

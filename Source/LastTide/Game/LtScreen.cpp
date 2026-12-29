@@ -86,10 +86,14 @@ void SLtScreen::Plates(FPen& P) const
 {
 	const ALtHands* H = Hands.Get(); const Client& C = H->Game; const View& V = C.Shown;
 	auto Soft = [&](int32 K, double D) { const FVector2D* S = H->Soft.Find(K); return S ? *S : FVector2D(D, D); };
-	for (int32 I = 0; I < int32(V.U.size()); I++)
+	const double Ease = 1 - FMath::Exp(-14 * FMath::Clamp(H->Now - LiftAt, 0., .1)); LiftAt = H->Now; TArray<FVector2D, TInlineAllocator<8>> Put;
+	for (int32 N = 0; N < int32(V.U.size()); N++)
 	{
-		const ViewUnit& U = V.U[I]; if (!U.Is(Alive)) continue;
-		const FVector2D A = H->Eye.Screen(LtLook::At(U.X, U.Y, 2.95 + (U.Is(Vaulting) ? FMath::Sin(U.VaultT * PI) * U.VaultH : 0))); if (A.X < -80 || A.X > P.Wide + 80 || A.Y < -40 || A.Y > 1140) continue;
+		const int32 I = C.Me < 0 || C.Me >= int32(V.U.size()) ? N : N == 0 ? C.Me : N <= C.Me ? N - 1 : N; // yours first, so it never moves
+		const ViewUnit& U = V.U[I]; if (!U.Is(Alive)) { Lifts.Remove(I); continue; }
+		FVector2D A = H->Eye.Screen(LtLook::At(U.X, U.Y, 2.95 + (U.Is(Vaulting) ? FMath::Sin(U.VaultT * PI) * U.VaultH : 0))); if (A.X < -80 || A.X > P.Wide + 80 || A.Y < -40 || A.Y > 1140) continue;
+		double Y = A.Y; for (int32 Pass = 0; Pass < 8; Pass++) { bool bMoved = false; for (const FVector2D& Q : Put) if (FMath::Abs(Q.X - A.X) < 84 && FMath::Abs(Q.Y - Y) < 27.9) { Y = Q.Y - 28; bMoved = true; } if (!bMoved) break; }
+		double& Lift = Lifts.FindOrAdd(I, A.Y - Y); Lift += (A.Y - Y - Lift) * Ease; Put.Add({ A.X, Y }); A.Y -= Lift;
 		const double W = I == C.Me ? 74 : 62; const FVector2D S = Soft(I, U.Hp / U.Max); P.Bar(A.X - W / 2, A.Y, W, 5, S.X, Of(I), S.Y); P.Text(EFace::Bold, { A.X, A.Y - 7 }, Str(C.Roster[I].Name), 16, NameOf(I), 1);
 	}
 	for (const PetRow& Q : V.M)
