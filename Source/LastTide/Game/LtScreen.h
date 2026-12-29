@@ -18,6 +18,7 @@ public:
 	virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(100, 100); }
 	virtual bool SupportsKeyboardFocus() const override { return true; } // only while a name or a code is being written
 	virtual FReply OnKeyChar(const FGeometry& Geo, const FCharacterEvent& E) override;
+	virtual FReply OnKeyDown(const FGeometry& Geo, const FKeyEvent& E) override;
 
 private:
 	void Plates(FLtPen& P) const; void Numbers(FLtPen& P) const; void Top(FLtPen& P) const; void Map(FLtPen& P) const; void Notes(FLtPen& P) const; void Skills(FLtPen& P) const; void Target(FLtPen& P) const;

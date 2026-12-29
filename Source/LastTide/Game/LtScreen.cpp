@@ -16,6 +16,11 @@ namespace
 }
 
 void SLtScreen::Construct(const FArguments&, ALtHands* InHands) { Hands = InHands; FLtPen::Begin(&InHands->Icons); }
+FReply SLtScreen::OnKeyDown(const FGeometry&, const FKeyEvent& E) // only while writing: up, down and Tab leave the box for the next button
+{
+	ALtHands* H = Hands.Get(); const FKey K = E.GetKey(); if (!H || !H->Menu || !H->Menu->Typing()) return FReply::Unhandled(); using N = FLtMenu::ENav;
+	if (K == EKeys::Tab) H->Menu->Nav(E.IsShiftDown() ? N::Prev : N::Next); else if (K == EKeys::Up) H->Menu->Nav(N::Up); else if (K == EKeys::Down) H->Menu->Nav(N::Down); else return FReply::Unhandled(); return FReply::Handled();
+}
 FReply SLtScreen::OnKeyChar(const FGeometry&, const FCharacterEvent& E) { ALtHands* H = Hands.Get(); if (!H || !H->Menu || !H->Menu->Typing()) return FReply::Unhandled(); H->Menu->Type(E.GetCharacter()); return FReply::Handled(); }
 
 int32 SLtScreen::OnPaint(const FPaintArgs&, const FGeometry& Geo, const FSlateRect&, FSlateWindowElementList& Out, int32 Layer, const FWidgetStyle&, bool) const
@@ -25,13 +30,16 @@ int32 SLtScreen::OnPaint(const FPaintArgs&, const FGeometry& Geo, const FSlateRe
 	const bool bPlay = H->Stage == ELtStage::Play; const double V = H->Veil; if (V > 0) P.Rect(0, 0, P.Wide, 1080, Hex(0x120a26, V * V * (3 - 2 * V)));
 	if (bPlay && !H->Game.Shown.U.empty())
 	{
-		P.Fall(0, 150, Hex(0x03050e, .62), Hex(0x03050e, 0)); P.Fall(850, 230, Hex(0x03050e, 0), Hex(0x03050e, .80));
-		Plates(P); Numbers(P); Top(P); Map(P); Notes(P); Skills(P); Target(P);
+		// Every part grows out of its own edge of the screen. The crews and the map share the top, so there they stop where they would meet.
+		const double K = FLtPrefs::Get().UiScale, Kt = FMath::Min(K, (P.Wide / 2 - 20) / 706); const FVector2D Mid(P.Wide / 2, 0), Corner(P.Wide, 0);
+		P.Fall(0, 150 * K, Hex(0x03050e, .62), Hex(0x03050e, 0)); P.Fall(1080 - 230 * K, 230 * K, Hex(0x03050e, 0), Hex(0x03050e, .80));
+		Plates(P); Numbers(P); P.Zoom(Kt, Mid); Top(P); P.Zoom(Kt, Corner); Map(P); Notes(P); P.Zoom(K, { P.Wide / 2, 1080 }); Skills(P); P.Zoom(Kt, Mid); Target(P); P.Zoom(K, { P.Wide / 2, 1080 * .27 });
 		if (H->BannerA > .01) P.Text(ELtFace::Title, { P.Wide / 2, 1080 * .27 }, H->Banner, 52, Fade(Bone, H->BannerA), 1, 14);
 		if (H->bFinished && H->NextAt > 0) P.Text(ELtFace::Body, { P.Wide / 2, 1080 * .27 + 38 }, FString::Printf(TEXT("%d \u2013 %d.  Next round in %d"), H->Wins[0], H->Wins[1], FMath::Max(0, FMath::CeilToInt(H->NextAt - H->Now))), 26, Bone, 1, 8);
+		P.Zoom();
 	}
 	H->Menu->Paint(P);
-	if (FLtPrefs::Get().bFps) P.Text(ELtFace::Bold, { 14, 1066 }, FString::Printf(TEXT("%d frames a second"), FMath::RoundToInt(H->Fps)), 16, Bone);
+	P.Zoom(FLtPrefs::Get().UiScale, { 0, 1080 }); if (FLtPrefs::Get().bFps) P.Text(ELtFace::Bold, { 14, 1066 }, FString::Printf(TEXT("%d frames a second"), FMath::RoundToInt(H->Fps)), 16, Bone);
 	return P.Layer;
 }
 FLinearColor SLtScreen::Of(int32 I) const { const Client& C = Hands->Game; return I == C.Me ? Mine : C.TeamOf(C.Roster[I].Team) ? Hex(0xff4632) : Hex(0x2f86ff); }
@@ -39,7 +47,7 @@ FLinearColor SLtScreen::NameOf(int32 I) const { const Client& C = Hands->Game; r
 
 void SLtScreen::Plates(FLtPen& P) const
 {
-	const ALtHands* H = Hands.Get(); const Client& C = H->Game; const View& V = C.Shown;
+	const ALtHands* H = Hands.Get(); const Client& C = H->Game; const View& V = C.Shown; const double Big = FLtPrefs::Get().UiScale;
 	auto Soft = [&](int32 K, double D) { const FVector2D* S = H->Soft.Find(K); return S ? *S : FVector2D(D, D); };
 	const double Ease = 1 - FMath::Exp(-14 * FMath::Clamp(H->Now - LiftAt, 0., .1)); LiftAt = H->Now; TArray<FVector2D, TInlineAllocator<8>> Put;
 	for (int32 N = 0; N < int32(V.U.size()); N++)
@@ -47,16 +55,17 @@ void SLtScreen::Plates(FLtPen& P) const
 		const int32 I = C.Me < 0 || C.Me >= int32(V.U.size()) ? N : N == 0 ? C.Me : N <= C.Me ? N - 1 : N; // yours first, so it never moves
 		const ViewUnit& U = V.U[I]; if (!U.Is(Alive)) { Lifts.Remove(I); continue; }
 		FVector2D A = H->Eye.Screen(LtLook::At(U.X, U.Y, 2.95 + (U.Is(Vaulting) ? FMath::Sin(U.VaultT * PI) * U.VaultH : 0))); if (A.X < -80 || A.X > P.Wide + 80 || A.Y < -40 || A.Y > 1140) continue;
-		double Y = A.Y; for (int32 Pass = 0; Pass < 8; Pass++) { bool bMoved = false; for (const FVector2D& Q : Put) if (FMath::Abs(Q.X - A.X) < 104 && FMath::Abs(Q.Y - Y) < 30.9) { Y = Q.Y - 31; bMoved = true; } if (!bMoved) break; }
-		double& Lift = Lifts.FindOrAdd(I, A.Y - Y); Lift += (A.Y - Y - Lift) * Ease; Put.Add({ A.X, Y }); A.Y -= Lift;
+		double Y = A.Y; for (int32 Pass = 0; Pass < 8; Pass++) { bool bMoved = false; for (const FVector2D& Q : Put) if (FMath::Abs(Q.X - A.X) < 104 * Big && FMath::Abs(Q.Y - Y) < 30.9 * Big) { Y = Q.Y - 31 * Big; bMoved = true; } if (!bMoved) break; }
+		double& Lift = Lifts.FindOrAdd(I, A.Y - Y); Lift += (A.Y - Y - Lift) * Ease; Put.Add({ A.X, Y }); A.Y -= Lift; P.Zoom(Big, A);
 		const double W = I == C.Me ? 100 : 84; const FVector2D S = Soft(I, U.Hp / U.Max); P.Bar(A.X - W / 2, A.Y - 2, W, I == C.Me ? 10 : 8, S.X, Of(I), S.Y); P.Text(ELtFace::Bold, { A.X, A.Y - 9 }, Str(C.Roster[I].Name), 17, NameOf(I), 1);
 	}
 	for (const PetRow& Q : V.M)
 	{
 		if (Q.Hp > .995 && H->Hover != 8 + Q.Id && C.Locked != 8 + Q.Id) continue;
 		const FVector2D A = H->Eye.Screen(LtLook::At(Q.X, Q.Y, 5.1)); if (A.X < -80 || A.X > P.Wide + 80 || A.Y < -40 || A.Y > 1140) continue;
-		const FVector2D S = Soft(100 + Q.Id, Q.Hp); P.Bar(A.X - 40, A.Y, 80, 7, S.X, Q.Team ? Foe : Ally, S.Y);
+		const FVector2D S = Soft(100 + Q.Id, Q.Hp); P.Zoom(Big, A); P.Bar(A.X - 40, A.Y, 80, 7, S.X, Q.Team ? Foe : Ally, S.Y);
 	}
+	P.Zoom();
 }
 void SLtScreen::Numbers(FLtPen& P) const
 {
@@ -64,8 +73,9 @@ void SLtScreen::Numbers(FLtPen& P) const
 	for (const FLtNumber& N : H->Numbers)
 	{
 		const double K = (H->Now - N.T) / N.D; if (K < 0 || K >= 1) continue;
-		P.Text(ELtFace::Title, H->Eye.Screen(N.W) + FVector2D(N.Off * (1 + K), -46 * (1 - FMath::Pow(1 - K, 2.5))), N.V, FMath::RoundToInt(N.Size * (1.35 - .35 * FMath::Min(1., K * 6))), Fade(N.C, 1 - K * K * K), 1, 11, Hex(0x0a0512, .95));
+		const FVector2D At = H->Eye.Screen(N.W); P.Zoom(FLtPrefs::Get().UiScale, At); P.Text(ELtFace::Title, At + FVector2D(N.Off * (1 + K), -46 * (1 - FMath::Pow(1 - K, 2.5))), N.V, FMath::RoundToInt(N.Size * (1.35 - .35 * FMath::Min(1., K * 6))), Fade(N.C, 1 - K * K * K), 1, 11, Hex(0x0a0512, .95));
 	}
+	P.Zoom();
 }
 void SLtScreen::Top(FLtPen& P) const
 {

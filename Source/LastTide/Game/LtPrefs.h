@@ -17,7 +17,7 @@ struct FLtPrefs
 	lt::Slots Use[4];
 	TMap<FName, FKey> Keys;
 	int32 Window = 1, VSync = 0, MaxFps = 0, Quality = 3;
-	double Bright = 1, Master = 1, Music = 1, Sfx = 1;
+	double Bright = 1, UiScale = 1, Master = 1, Music = 1, Sfx = 1;
 	bool bMute = false, bLock = true, bShake = true, bFps = false;
 
 	void Load();

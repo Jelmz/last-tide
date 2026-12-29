@@ -40,7 +40,7 @@ void FLtPrefs::Load()
 		FString K, V; if (!L.Split(TEXT("="), &K, &V)) continue; const auto Num = [&V](double Lo, double Hi) { return FMath::Clamp(FCString::Atod(*V), Lo, Hi); }; const auto Int = [&V](int32 Lo, int32 Hi) { return FMath::Clamp(FCString::Atoi(*V), Lo, Hi); };
 		if (K == TEXT("name")) Name = V.Left(14); else if (K == TEXT("id")) Id = V; else if (K == TEXT("server")) Server = V; else if (K == TEXT("fighter")) Kind = Cls(Int(0, 3));
 		else if (K == TEXT("window")) Window = Int(0, 2); else if (K == TEXT("vsync")) VSync = Int(0, 1); else if (K == TEXT("max_fps")) MaxFps = Int(0, 1000); else if (K == TEXT("quality")) Quality = Int(0, 3);
-		else if (K == TEXT("bright")) Bright = Num(.6, 1.6); else if (K == TEXT("master")) Master = Num(0, 1); else if (K == TEXT("music")) Music = Num(0, 1); else if (K == TEXT("sfx")) Sfx = Num(0, 1);
+		else if (K == TEXT("bright")) Bright = Num(.6, 1.6); else if (K == TEXT("ui_scale")) UiScale = Num(.7, 1.4); else if (K == TEXT("master")) Master = Num(0, 1); else if (K == TEXT("music")) Music = Num(0, 1); else if (K == TEXT("sfx")) Sfx = Num(0, 1);
 		else if (K == TEXT("mute")) bMute = Int(0, 1) == 1; else if (K == TEXT("lock_cursor")) bLock = Int(0, 1) == 1; else if (K == TEXT("shake")) bShake = Int(0, 1) == 1; else if (K == TEXT("fps")) bFps = Int(0, 1) == 1;
 		else if (K.StartsWith(TEXT("slots_"))) { FString A, B; const int32 C = FMath::Clamp(FCString::Atoi(*K.Mid(6)), 0, 3); if (V.Split(TEXT(","), &A, &B)) Use[C] = { FMath::Clamp(FCString::Atoi(*A), 0, Classes[C].Skills - 1), FMath::Clamp(FCString::Atoi(*B), 0, Classes[C].Skills - 1) }; }
 		else if (K.StartsWith(TEXT("key_"))) { if (FKey* Q = Keys.Find(FName(*K.Mid(4)))) { const FKey N{ FName(*V) }; *Q = V.IsEmpty() ? EKeys::Invalid : N.IsValid() ? N : *Q; } }
@@ -69,7 +69,7 @@ void FLtPrefs::Save() const
 {
 	TArray<FString> L; const auto Put = [&L](const TCHAR* K, const FString& V) { L.Add(FString(K) + TEXT("=") + V); }; const auto Num = [](double V) { return FString::SanitizeFloat(V); };
 	Put(TEXT("name"), Name); Put(TEXT("id"), Id); Put(TEXT("server"), Server); Put(TEXT("fighter"), FString::FromInt(int32(Kind))); Put(TEXT("window"), FString::FromInt(Window)); Put(TEXT("vsync"), FString::FromInt(VSync)); Put(TEXT("max_fps"), FString::FromInt(MaxFps)); Put(TEXT("quality"), FString::FromInt(Quality));
-	Put(TEXT("bright"), Num(Bright)); Put(TEXT("master"), Num(Master)); Put(TEXT("music"), Num(Music)); Put(TEXT("sfx"), Num(Sfx)); Put(TEXT("mute"), FString::FromInt(bMute)); Put(TEXT("lock_cursor"), FString::FromInt(bLock)); Put(TEXT("shake"), FString::FromInt(bShake)); Put(TEXT("fps"), FString::FromInt(bFps));
+	Put(TEXT("bright"), Num(Bright)); Put(TEXT("ui_scale"), Num(UiScale)); Put(TEXT("master"), Num(Master)); Put(TEXT("music"), Num(Music)); Put(TEXT("sfx"), Num(Sfx)); Put(TEXT("mute"), FString::FromInt(bMute)); Put(TEXT("lock_cursor"), FString::FromInt(bLock)); Put(TEXT("shake"), FString::FromInt(bShake)); Put(TEXT("fps"), FString::FromInt(bFps));
 	for (int32 I = 0; I < 4; I++) L.Add(FString::Printf(TEXT("slots_%d=%d,%d"), I, Use[I].Left, Use[I].Right));
 	for (const auto& Q : Keys) L.Add(FString::Printf(TEXT("key_%s=%s"), *Q.Key.ToString(), Q.Value.IsValid() ? *Q.Value.ToString() : TEXT("")));
 	FFileHelper::SaveStringArrayToFile(L, *File(), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);

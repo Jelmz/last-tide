@@ -62,7 +62,7 @@ public:
 	ELtStage Stage = ELtStage::Menu;
 	lt::Room Lobby; lt::Ending Last;
 	FLtEye Eye;
-	double Now = 0, BannerA = 0, Veil = 1, Fps = 0, NextAt = 0;
+	double Now = 0, BannerA = 0, Veil = 1, Fps = 0, NextAt = 0, AgainAt = 0;
 	bool bNet = false, bRoom = false, bFinished = false;
 	int32 Hover = -1, Wins[2] = { 0, 0 }, Goal = 5, Round = 1; // Wins: yours first
 	lt::Cls Mine = lt::Cls::Mill;

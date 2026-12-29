@@ -42,14 +42,14 @@ void FLtPen::Fan(const TArray<FVector2D>& Q, const FLinearColor& C)
 {
 	if (Q.Num() < 3 || C.A * A <= .003) return;
 	TArray<FSlateVertex> V; TArray<SlateIndex> I; V.Reserve(Q.Num()); const FSlateRenderTransform& T = Geo.GetAccumulatedRenderTransform(); const FColor K = Fade(C, A).ToFColor(true);
-	for (const FVector2D& P : Q) V.Add(FSlateVertex::Make<ESlateVertexRounding::Disabled>(T, FVector2f((P + Off) * Scale), FVector2f(.5f, .5f), K));
+	for (const FVector2D& P : Q) V.Add(FSlateVertex::Make<ESlateVertexRounding::Disabled>(T, FVector2f(Real(P)), FVector2f(.5f, .5f), K));
 	for (int32 N = 2; N < Q.Num(); N++) { I.Add(0); I.Add(N - 1); I.Add(N); }
 	FSlateDrawElement::MakeCustomVerts(Out, Layer++, White, V, I, nullptr, 0, 0);
 }
 void FLtPen::Shade(double X, double Y, double W, double H, const FLinearColor& From, const FLinearColor& To)
 {
 	const FSlateRenderTransform& T = Geo.GetAccumulatedRenderTransform(); TArray<FSlateVertex> V; const FColor K[2] = { Fade(From, A).ToFColor(true), Fade(To, A).ToFColor(true) };
-	for (int32 I = 0; I < 4; I++) V.Add(FSlateVertex::Make<ESlateVertexRounding::Disabled>(T, FVector2f(FVector2D(X + (I & 1) * W, Y + (I >> 1) * H) * Scale), FVector2f(.5f, .5f), K[I & 1]));
+	for (int32 I = 0; I < 4; I++) V.Add(FSlateVertex::Make<ESlateVertexRounding::Disabled>(T, FVector2f(Real(FVector2D(X + (I & 1) * W, Y + (I >> 1) * H) - Off)), FVector2f(.5f, .5f), K[I & 1]));
 	FSlateDrawElement::MakeCustomVerts(Out, Layer++, White, V, { 0, 1, 2, 1, 3, 2 }, nullptr, 0, 0);
 }
 void FLtPen::Fall(double Y, double H, const FLinearColor& From, const FLinearColor& To)
@@ -69,7 +69,7 @@ void FLtPen::Strip(double X, double Step, const TArray<double>& Top, const TArra
 	if (Top.Num() < 2) return; const FSlateRenderTransform& T = Geo.GetAccumulatedRenderTransform(); const FColor K = Fade(C, A).ToFColor(true); TArray<FSlateVertex> V; TArray<SlateIndex> I; V.Reserve(Top.Num() * 2); I.Reserve(Top.Num() * 6);
 	for (int32 N = 0; N < Top.Num(); N++)
 	{
-		for (const double Y : { Top[N], Foot[N] }) V.Add(FSlateVertex::Make<ESlateVertexRounding::Disabled>(T, FVector2f((FVector2D(X + N * Step, Y) + Off) * Scale), FVector2f(.5f, .5f), K));
+		for (const double Y : { Top[N], Foot[N] }) V.Add(FSlateVertex::Make<ESlateVertexRounding::Disabled>(T, FVector2f(Real(FVector2D(X + N * Step, Y))), FVector2f(.5f, .5f), K));
 		if (N) { const SlateIndex Q = N * 2; I.Append({ SlateIndex(Q - 2), Q, SlateIndex(Q - 1), Q, SlateIndex(Q + 1), SlateIndex(Q - 1) }); }
 	}
 	FSlateDrawElement::MakeCustomVerts(Out, Layer++, White, V, I, nullptr, 0, 0);
@@ -77,8 +77,8 @@ void FLtPen::Strip(double X, double Step, const TArray<double>& Top, const TArra
 void FLtPen::Path(TArray<FVector2D> P, const FLinearColor& C, double T, bool bClosed)
 {
 	if (P.Num() < 2 || C.A * A <= .003) return; if (bClosed) { const FVector2D P0 = P[0], P1 = P[1]; P.Add(P0); P.Add(P0 + (P1 - P0) * .5); }
-	TArray<FVector2f> Q; Q.Reserve(P.Num()); for (const FVector2D& S : P) Q.Add(FVector2f((S + Off) * Scale));
-	FSlateDrawElement::MakeLines(Out, Layer++, Geo.ToPaintGeometry(), Q, ESlateDrawEffect::None, Fade(C, A), true, float(T * Scale));
+	TArray<FVector2f> Q; Q.Reserve(P.Num()); for (const FVector2D& S : P) Q.Add(FVector2f(Real(S)));
+	FSlateDrawElement::MakeLines(Out, Layer++, Geo.ToPaintGeometry(), Q, ESlateDrawEffect::None, Fade(C, A), true, float(T * Scale * Z));
 }
 void FLtPen::Edge(double X, double Y, double W, double H, const FLinearColor& C, double T) { Rect(X - T / 2, Y - T / 2, W + T, T, C); Rect(X - T / 2, Y + H - T / 2, W + T, T, C); Rect(X - T / 2, Y, T, H, C); Rect(X + W - T / 2, Y, T, H, C); }
 void FLtPen::Lean(double X, double Y, double W, double H, const FLinearColor& C, double K) { if (W < .5 || H < .5) return; const double D = H * K; Fan({ { X + D, Y }, { X + W + D, Y }, { X + W, Y + H }, { X, Y + H } }, C); }
@@ -99,22 +99,22 @@ void FLtPen::Bar(double X, double Y, double W, double H, double K, const FLinear
 }
 void FLtPen::Text(ELtFace F, FVector2D P, const FString& T, double Size, FLinearColor C, int32 Align, double Border, FLinearColor Ring)
 {
-	C.A *= A; if (C.A <= .01 || T.IsEmpty()) return; P += Off; Ring.A *= C.A;
-	const int32 O = Border > 0 ? FMath::Max(1, FMath::RoundToInt(Border / 3.5 * Scale)) : 0; const FSlateFontInfo Font = FontOf(F, Size, FFontOutlineSettings(O, Ring)), Bare = FontOf(F, Size); const TSharedRef<FSlateFontMeasure> M = Ruler();
+	C.A *= A; if (C.A <= .01 || T.IsEmpty()) return; P = Real(P); Ring.A *= C.A; const double Big = Scale * Z;
+	const int32 O = Border > 0 ? FMath::Max(1, FMath::RoundToInt(Border / 3.5 * Big)) : 0; const FSlateFontInfo Font = FontOf(F, Size, FFontOutlineSettings(O, Ring)), Bare = FontOf(F, Size); const TSharedRef<FSlateFontMeasure> M = Ruler();
 	const FVector2D Full(M->Measure(T, Bare, 1)); const double Rise = M->GetMaxCharacterHeight(Bare, 1) + M->GetBaseline(Bare, 1); // from the top of the box down to the line the letters stand on
-	FSlateDrawElement::MakeText(Out, Layer++, Geo.ToPaintGeometry(Full, FSlateLayoutTransform(float(Scale), FVector2D((P.X - Full.X * Align / 2) * Scale, (P.Y - Rise) * Scale))), T, Font, ESlateDrawEffect::None, C);
+	FSlateDrawElement::MakeText(Out, Layer++, Geo.ToPaintGeometry(Full, FSlateLayoutTransform(float(Big), FVector2D(P.X - Full.X * Align / 2 * Big, P.Y - Rise * Big))), T, Font, ESlateDrawEffect::None, C);
 }
 void FLtPen::Icon(const FString& Id, double X, double Y, double Size, const FLinearColor& C)
 {
-	if (const TSharedPtr<FSlateBrush> B = Brush(Id)) FSlateDrawElement::MakeBox(Out, Layer++, Geo.ToPaintGeometry(FVector2D(Size, Size), FSlateLayoutTransform(float(Scale), (FVector2D(X, Y) + Off) * Scale)), B.Get(), ESlateDrawEffect::None, Fade(C, A));
+	if (const TSharedPtr<FSlateBrush> B = Brush(Id)) FSlateDrawElement::MakeBox(Out, Layer++, Geo.ToPaintGeometry(FVector2D(Size, Size), FSlateLayoutTransform(float(Scale * Z), Real(FVector2D(X, Y)))), B.Get(), ESlateDrawEffect::None, Fade(C, A));
 }
 void FLtPen::Picture(const FString& Id, const TArray<FVector2D>& P, FVector2D Middle, double Across, const FLinearColor& C)
 {
 	const TSharedPtr<FSlateBrush> B = Brush(Id); if (!B) return; const FSlateResourceHandle H = FSlateApplication::Get().GetRenderer()->GetResourceHandle(*B); if (!H.IsValid()) return;
 	TArray<FSlateVertex> V; TArray<SlateIndex> I; const FSlateRenderTransform& T = Geo.GetAccumulatedRenderTransform(); const FColor K = Fade(C, A).ToFColor(true);
-	for (const FVector2D& Q : P) V.Add(FSlateVertex::Make<ESlateVertexRounding::Disabled>(T, FVector2f((Q + Off) * Scale), FVector2f((Q - Middle) / Across + FVector2D(.5, .5)), K));
+	for (const FVector2D& Q : P) V.Add(FSlateVertex::Make<ESlateVertexRounding::Disabled>(T, FVector2f(Real(Q)), FVector2f((Q - Middle) / Across + FVector2D(.5, .5)), K));
 	for (int32 N = 2; N < P.Num(); N++) { I.Add(0); I.Add(N - 1); I.Add(N); }
 	FSlateDrawElement::MakeCustomVerts(Out, Layer++, H, V, I, nullptr, 0, 0);
 }
-void FLtPen::Clip(double X, double Y, double W, double H) { Out.PushClip(FSlateClippingZone(Geo.ToPaintGeometry(FVector2D(W, H) * Scale, FSlateLayoutTransform(FVector2D(X, Y) * Scale)))); }
+void FLtPen::Clip(double X, double Y, double W, double H) { Out.PushClip(FSlateClippingZone(Geo.ToPaintGeometry(FVector2D(W, H) * Scale * Z, FSlateLayoutTransform(Real(FVector2D(X, Y) - Off))))); }
 void FLtPen::Unclip() { Out.PopClip(); }

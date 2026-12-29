@@ -51,19 +51,56 @@ void FLtMenu::Tick(double Dt, bool bClick, bool bHeld, double Wheel)
 {
 	Wide = H.Eye.Wide; Clock += Dt; PageAge += Dt; OverAge += Dt; PickAge += Dt; P = nullptr; bClicked = bClick && !Binding(); bDown = bHeld; Now_.Reset(); Next = nullptr; Spots.Reset();
 	if (Wheel != 0) Roll -= Wheel * 90;
-	const FString Was = Field; if (bClicked) Field.Reset(); // a click anywhere else leaves the box you were writing in
-	Lay();
-	if (bClicked && Was == TEXT("name") && Field != Was) FLtPrefs::Get().Save();
+	if (Grab != TEXT("ui_scale")) Ui = FLtPrefs::Get().UiScale; // the page keeps still under the slider that resizes it
+	if (bClicked || FVector2D::Distance(H.Mouse, LastMouse) > 1.5) bKeys = false; LastMouse = H.Mouse; bPress = false; Turn = 0;
+	const FString Was = Field; bool bAway = bClicked; for (const ENav N : Moves) if (!Binding()) { if (!Field.IsEmpty()) { Aim = Field; bKeys = bAway = true; } Go(N); } Moves.Reset();
+	if (bAway) Field.Reset(); // a click anywhere else, or another button, leaves the box you were writing in
+	Stops.Reset(); Turns.Reset(); Lay();
+	if (bKeys && Stops.Num() && !Stops.ContainsByPredicate([this](const FStop& S) { return S.Id == Aim; }))
+	{
+		Aim = Stops[0].Id; static const TCHAR* First[] = { TEXT("play"), TEXT("resume"), TEXT("ready"), TEXT("again"), TEXT("make"), TEXT("tab0"), TEXT("back"), TEXT("tomenu") }; bool bFound = false;
+		for (const TCHAR* F : First) for (const FStop& S : Stops) if (!bFound && S.Id == F) { Aim = F; bFound = true; }
+	}
+	if (bAway && Was == TEXT("name") && Field != Was) FLtPrefs::Get().Save();
 	if (!bDown && !Grab.IsEmpty()) { Grab.Reset(); FLtPrefs::Get().Save(); }
 	Typed.Reset(); Roll = FMath::Clamp(Roll, 0., FMath::Max(0., RollMost));
-	for (const auto& Q : Spots) { double& K = Glow.FindOrAdd(Q.Key); K = FMath::Lerp(K, Q.Value.IsInside(H.Mouse) && Now_ == Q.Key ? 1. : 0., 1 - FMath::Exp(-Dt * 16)); }
+	for (const auto& Q : Spots) { double& K = Glow.FindOrAdd(Q.Key); K = FMath::Lerp(K, Now_ == Q.Key ? 1. : 0., 1 - FMath::Exp(-Dt * 16)); }
 	bClicked = false; if (Next) { TFunction<void()> F = MoveTemp(Next); Next = nullptr; H.Sound(TEXT("select"), -8); F(); }
 }
 void FLtMenu::Paint(FLtPen& Pen) { P = &Pen; Wide = Pen.Wide; Lay(); P = nullptr; }
+void FLtMenu::Zone(double K, FVector2D At) { ZoneK = K; ZoneAt = At; Pt = (H.Mouse - At) / K + At; if (P) P->Zoom(K, At); }
+void FLtMenu::Go(ENav N)
+{
+	const FStop* Me = Stops.FindByPredicate([this](const FStop& S) { return S.Id == Aim; });
+	if (!bKeys) { bKeys = true; if (!Now_.IsEmpty()) Aim = Now_; return; } // the first key only shows where you are
+	if (!Me) return; if (N == ENav::Press) { bPress = true; return; }
+	if (N == ENav::Left || N == ENav::Right) if (Turns.Contains(Aim)) { Turn = N == ENav::Left ? -1 : 1; return; }
+	if (Over == EOver::Board && (N == ENav::Up || N == ENav::Down)) { Roll += N == ENav::Up ? -79 : 79; return; }
+	const FStop* To = nullptr;
+	if (N == ENav::Next || N == ENav::Prev) To = &Stops[(int32(Me - Stops.GetData()) + (N == ENav::Next ? 1 : Stops.Num() - 1)) % Stops.Num()];
+	else
+	{
+		const bool bUp = N == ENav::Up || N == ENav::Down; const double Way = N == ENav::Down || N == ENav::Right ? 1 : -1; double Best = 1e9; bool bBest = false;
+		for (const FStop& S : Stops)
+		{
+			if (&S == Me || (!Me->bList && S.bList && !S.bSeen)) continue; const FVector2D D = S.B.GetCenter() - Me->B.GetCenter(); const double Ahead = (bUp ? D.Y : D.X) * Way; if (Ahead < 6) continue;
+			const double Gap = bUp ? (Way > 0 ? S.B.Min.Y - Me->B.Max.Y : Me->B.Min.Y - S.B.Max.Y) : (Way > 0 ? S.B.Min.X - Me->B.Max.X : Me->B.Min.X - S.B.Max.X); if (Gap < -(bUp ? Me->B.Max.Y - Me->B.Min.Y : Me->B.Max.X - Me->B.Min.X) * .5) continue;
+			const double Beside = bUp ? FMath::Max(S.B.Min.X - Me->B.Max.X, Me->B.Min.X - S.B.Max.X) : FMath::Max(S.B.Min.Y - Me->B.Max.Y, Me->B.Min.Y - S.B.Max.Y), Cost = FMath::Max(0., Gap) + 2.2 * FMath::Max(0., Beside) + .12 * FMath::Abs(bUp ? D.X : D.Y); const bool bGood = Me->bList && S.bList; // a list is walked to its end before you leave it
+			if (To && (bBest && !bGood || bBest == bGood && Cost >= Best)) continue; To = &S; Best = Cost; bBest = bGood;
+		}
+	}
+	if (!To) return; Aim = To->Id; H.Sound(TEXT("select"), -16);
+	if (To->bList) { if (To->B.Max.Y > PaneAt.Max.Y - 8) Roll += (To->B.Max.Y - PaneAt.Max.Y + 12) / PaneK; else if (To->B.Min.Y < PaneAt.Min.Y + 8) Roll -= (PaneAt.Min.Y - To->B.Min.Y + 12) / PaneK; }
+}
 void FLtMenu::Lay()
 {
-	bLive = Over == EOver::None; bPane = false;
-	if (H.Stage == ELtStage::Menu) MainPage(); else if (H.Stage == ELtStage::Lobby) LobbyPage();
+	bLive = Over == EOver::None; bPane = bBare = false; Zone();
+	if (H.Stage == ELtStage::Menu) MainPage(); else if (H.Stage == ELtStage::Lobby) LobbyPage(); Zone(); Pages(); Zone();
+	if (!P || !bKeys || bBare) return; const FBox2D* B = Spots.Find(Aim); if (!B) return; // the keyboard's place: gold corners round the button it is on
+	const double G = 7, L = 13, X[2] = { B->Min.X - G, B->Max.X + G }, Q[2] = { B->Min.Y - G, B->Max.Y + G }; for (int32 I = 0; I < 4; I++) { const double Cx = X[I & 1], Cy = Q[I >> 1], Sx = I & 1 ? -L : L, Sy = I >> 1 ? -L : L; for (int32 K = 0; K < 2; K++) P->Path({ { Cx + Sx, Cy }, { Cx, Cy }, { Cx, Cy + Sy } }, K ? Gold : Ink, K ? 3 : 7); }
+}
+void FLtMenu::Pages()
+{
 	if (Over == EOver::None) return;
 	bLive = true; if (P) { P->A = FMath::Clamp(OverAge / .12, 0., 1.); P->Rect(0, 0, Wide, 1080, Hex(0x04060f, .68)); }
 	switch (Over) { case EOver::Pause: PausePage(); break; case EOver::Private: PrivatePage(); break; case EOver::Board: BoardPage(); break; case EOver::Settings: SettingsPage(); break; case EOver::Result: ResultPage(); break; default: break; }
@@ -73,8 +110,10 @@ void FLtMenu::Lay()
 // ---- Pieces ----
 bool FLtMenu::Hot(const FString& Id, const FBox2D& B)
 {
-	if (!bLive || P) return false; if (bPane && !Pane.Intersect(B)) return false;
-	Spots.Add(Id, bPane ? Pane.Overlap(B) : B); if (!B.IsInside(H.Mouse) || (bPane && !Pane.IsInside(H.Mouse))) return false; Now_ = Id; return bClicked;
+	if (!bLive || P) return false; const bool bSeen = !bPane || Pane.Intersect(B); const auto Seen = [this](const FBox2D& Q) { return FBox2D((Q.Min - ZoneAt) * ZoneK + ZoneAt, (Q.Max - ZoneAt) * ZoneK + ZoneAt); };
+	if (!Id.EndsWith(TEXT("_back"))) Stops.Add({ Id, Seen(B), bPane, bSeen }); if (!bSeen) return false; Spots.Add(Id, Seen(bPane ? Pane.Overlap(B) : B));
+	if (bKeys) { if (Aim != Id) return false; Now_ = Id; return bPress; }
+	if (!B.IsInside(Pt) || (bPane && !Pane.IsInside(Pt))) return false; Now_ = Id; return bClicked;
 }
 void FLtMenu::Line(ELtFace F, double X, const FString& T, double Size, const FLinearColor& C, int32 Align)
 {
@@ -89,7 +128,7 @@ void FLtMenu::Frame(double X, double Yy, double W, double Hi)
 }
 void FLtMenu::Sheet(const TCHAR* Id, double W)
 {
-	const double Hi = Tall.FindOrAdd(FString(Id), 560.); SheetW = W; SheetX = (Wide - W) / 2; SheetTop = Y = FMath::Max(34., (1080 - Hi) / 2); Frame(SheetX - 42, SheetTop - 28, W + 84, Hi + 56); SheetId = Id;
+	const double Hi = Tall.FindOrAdd(FString(Id), 560.); Zone(FMath::Min3(Ui, 1056 / (Hi + 56), (Wide - 24) / (W + 84)), { Wide / 2, 540 }); SheetW = W; SheetX = (Wide - W) / 2; SheetTop = Y = (1080 - Hi) / 2; Frame(SheetX - 42, SheetTop - 28, W + 84, Hi + 56); SheetId = Id;
 }
 void FLtMenu::Done(double Gap) { if (!P) Tall.Add(SheetId, Y - Gap - SheetTop); }
 
@@ -97,7 +136,7 @@ void FLtMenu::Done(double Gap) { if (!P) Tall.Add(SheetId, Y - Gap - SheetTop); 
 bool FLtMenu::Entry(const TCHAR* Id, double X, double Yy, const TCHAR* Text, bool bLead, double Born)
 {
 	const double Hi = bLead ? 88 : 52, Wd = 430; const bool bHit = Hot(Id, FBox2D(FVector2D(X - 20, Yy), FVector2D(X + (bLead ? Wd : FMath::Max(250., FLtPen::Long(ELtFace::Title, Text, 35) + 60)), Yy + Hi)));
-	if (!P) return bHit;
+	if (!P) return bHit; if (bKeys && Aim == Id) bBare = true; // its own ribbon says enough
 	const double K = Lit(Id), E = Out(Came(Born, .35), .3); P->A = E; P->Off = FVector2D(X - 70 * (1 - E), Yy);
 	const double X0 = -160, Long = bLead ? Wd - 26 + 22 * K : Wd * .86 * K;
 	if (Long > 6)
@@ -138,14 +177,14 @@ bool FLtMenu::Input(const FString& Id, double X, double Yy, double W, double Hi,
 int32 FLtMenu::Choice(const FString& Id, double X, double Yy, double W, const TArray<FString>& Of, int32 At)
 {
 	const double Hi = 42; const bool bBack = Hot(Id + TEXT("_back"), FBox2D(FVector2D(X, Yy), FVector2D(X + 46, Yy + Hi))), bNext = Hot(Id, FBox2D(FVector2D(X + 46, Yy), FVector2D(X + W, Yy + Hi)));
-	if (!P) return bBack ? (At + Of.Num() - 1) % Of.Num() : bNext ? (At + 1) % Of.Num() : -1;
+	if (!P) { Turns.Add(Id); const int32 T = Aim == Id ? Turn : 0; return bBack || T < 0 ? (At + Of.Num() - 1) % Of.Num() : bNext || T > 0 ? (At + 1) % Of.Num() : -1; }
 	const double K0 = Lit(Id + TEXT("_back")), K1 = Lit(Id), K = FMath::Max(K0, K1), D = Hi * .08; P->Lean(X - D, Yy, W, Hi, Mix(Hex(0x10131f), Hex(0x3a2418), K), .16); P->Path({ { X + D, Yy }, { X + W + D, Yy }, { X + W - D, Yy + Hi }, { X - D, Yy + Hi } }, Mix(Hex(0x7a5a34), Brass, K), 1.5, true);
 	P->Text(ELtFace::Bold, { X + W / 2, Yy + 27.5 }, Of.IsValidIndex(At) ? Of[At] : FString(), 19, Bone, 1, 0); for (int32 S = 0; S < 2; S++) { const double M = S ? X + W - 22 : X + 22, G = S ? 1 : -1; P->Path({ { M - 4 * G, Yy + 13 }, { M + 4 * G, Yy + 21 }, { M - 4 * G, Yy + 29 } }, Mix(Lilac, Brass, S ? K1 : K0), 3); } return -1;
 }
 bool FLtMenu::Slide(const FString& Id, double X, double Yy, double W, double& Value, double Lo, double Hi)
 {
-	const double L = W - 74; if (Hot(Id, FBox2D(FVector2D(X, Yy), FVector2D(X + L, Yy + 42)))) Grab = Id;
-	if (!P) { if (Grab != Id) return false; const double V = FMath::RoundToDouble(FMath::Lerp(Lo, Hi, FMath::Clamp((H.Mouse.X - X - 8) / (L - 16), 0., 1.)) * 20) / 20; if (V == Value) return false; Value = V; return true; }
+	const double L = W - 74; if (Hot(Id, FBox2D(FVector2D(X, Yy), FVector2D(X + L, Yy + 42))) && !bKeys) Grab = Id;
+	if (!P) { Turns.Add(Id); if (Turn && Aim == Id) { Value = FMath::Clamp(FMath::RoundToDouble((Value + Turn * .05) * 20) / 20, Lo, Hi); FLtPrefs::Get().Save(); return true; } if (Grab != Id) return false; const double V = FMath::RoundToDouble(FMath::Lerp(Lo, Hi, FMath::Clamp((Pt.X - X - 8) / (L - 16), 0., 1.)) * 20) / 20; if (V == Value) return false; Value = V; return true; }
 	const double K = (Value - Lo) / (Hi - Lo), M = X + 8 + (L - 16) * K, G = FMath::Max(Lit(Id), Grab == Id ? 1. : 0.); P->Lean(X, Yy + 17, L, 8, Hex(0x070914)); P->Lean(X, Yy + 17, M - X, 8, Mix(Blood, Hex(0xe04838), G)); P->Stud({ M, Yy + 21 }, 13 + 2 * G, Ink); P->Stud({ M, Yy + 21 }, 9.5 + 2 * G, Mix(Brass, FLinearColor::White, G * .4));
 	P->Text(ELtFace::Bold, { X + W, Yy + 27 }, FString::Printf(TEXT("%d%%"), FMath::RoundToInt(Value * 100)), 18, Bone, 2, 0); return false;
 }
@@ -178,14 +217,15 @@ void FLtMenu::Logo(double X, double Yy)
 void FLtMenu::MainPage()
 {
 	FLtPrefs& F = FLtPrefs::Get(); const double L = 56, X0 = Wide - 56 - 566; const int32 Me = int32(F.Kind); const ClassDef& D = Classes[Me]; if (Drawn != F.Kind) { Drawn = F.Kind; Told = 1; }
+	const double Kl = FMath::Min(Ui, 1.18), Kr = FMath::Min(Ui, (Wide - 600) / 640); // the name grows from the top left, the menu from the bottom left and the fighter from the bottom right
 	if (P)
 	{
-		P->Shade(0, 0, Wide * .38, 1080, Hex(0x04060f, .72), Hex(0x04060f, 0)); P->Shade(Wide * .56, 0, Wide * .44, 1080, Hex(0x04060f, 0), Hex(0x04060f, .93)); Water(); Logo(L, 34);
+		const double Sh = Wide * .44 * FMath::Max(1., Kr); P->Shade(0, 0, Wide * .38 * FMath::Max(1., Kl), 1080, Hex(0x04060f, .72), Hex(0x04060f, 0)); P->Shade(Wide - Sh, 0, Sh, 1080, Hex(0x04060f, 0), Hex(0x04060f, .93)); Water(); Zone(Kl); Logo(L, 34);
 		P->Text(ELtFace::Body, { L, 266 }, TEXT("Four against four. One life each. The sea takes the rest."), 21, Bone, 0, 5);
-		const TArray<FString> N = FLtPen::Wrap(ELtFace::Body, Note, 20, 430); for (int32 I = 0; I < N.Num(); I++) P->Text(ELtFace::Body, { L, 506. - (N.Num() - 1 - I) * 25 }, N[I], 20, Tell, 0, 6, Ink);
+		Zone(Kl, { 0, 960 }); const TArray<FString> N = FLtPen::Wrap(ELtFace::Body, Note, 20, 430); for (int32 I = 0; I < N.Num(); I++) P->Text(ELtFace::Body, { L, 506. - (N.Num() - 1 - I) * 25 }, N[I], 20, Tell, 0, 6, Ink);
 		P->Text(ELtFace::Body, { L, 551 }, TEXT("Your name"), 19, Soft, 0, 4);
 	}
-	const double Nx = L + FLtPen::Long(ELtFace::Body, TEXT("Your name"), 19) + 14; if (Input(TEXT("name"), Nx, 522, 250, 44, F.Name, 14, TEXT("Castaway"), 30, false, false)) { Field.Reset(); F.Save(); }
+	Zone(Kl, { 0, 960 }); const double Nx = L + FLtPen::Long(ELtFace::Body, TEXT("Your name"), 19) + 14; if (Input(TEXT("name"), Nx, 522, 250, 44, F.Name, 14, TEXT("Castaway"), 30, false, false)) { Field.Reset(); F.Save(); }
 	if (Entry(TEXT("play"), L, 572, TEXT("Find a match"), true, .1)) Then([this] { H.Join(TEXT(""), TEXT("")); });
 	if (Entry(TEXT("private"), L, 666, TEXT("Private room"), false, .15)) Then([this] { Open(EOver::Private); });
 	if (Entry(TEXT("practice"), L, 724, TEXT("Practice room"), false, .2)) Then([this] { H.StartRoom(FLtPrefs::Get().Kind); });
@@ -194,7 +234,7 @@ void FLtMenu::MainPage()
 	if (Entry(TEXT("exit"), L, 898, TEXT("Exit game"), false, .35)) Then([this] { H.Quit(); });
 
 	// The fighter you have picked: who they are, what they can do, and the other three.
-	const double In = FMath::Clamp(PickAge / .25, 0., 1.);
+	Zone(Kr, { Wide, 1080 }); const double In = FMath::Clamp(PickAge / .25, 0., 1.);
 	for (int32 I = 0; I < D.Skills; I++)
 	{
 		const FString Id = FString::Printf(TEXT("skill%d"), I); const FBox2D B(FVector2D(X0 + I * 92, 584), FVector2D(X0 + I * 92 + 88, 680)); Hot(Id, B); if (!P && Now_ == Id) Told = I; if (!P) continue;
@@ -318,7 +358,7 @@ void FLtMenu::SettingsPage()
 {
 	FLtPrefs& F = FLtPrefs::Get(); Sheet(TEXT("settings"), 860); Line(ELtFace::Title, SheetX, TEXT("Settings"), 46, Bone); Y += 4; static const TCHAR* Tabs[4] = { TEXT("Graphics"), TEXT("Keys"), TEXT("Sound"), TEXT("Game") };
 	for (int32 I = 0; I < 4; I++) if (Button(FString::Printf(TEXT("tab%d"), I), SheetX + 4 + I * 142, Y, 132, 44, Tabs[I], false, Tab == I)) Then([this, I] { Tab = I; Roll = 0; Bind = NAME_None; }); Y += 58;
-	const double Top = Y, Hi = 520, Cx = SheetX + SheetW - 400, Cw = 380; Pane = FBox2D(FVector2D(SheetX, Top), FVector2D(SheetX + SheetW, Top + Hi)); bPane = true; if (P) P->Clip(SheetX - 8, Top, SheetW + 16, Hi); Y = Top + 4 - Roll;
+	const double Top = Y, Hi = 520, Cx = SheetX + SheetW - 400, Cw = 380; Pane = FBox2D(FVector2D(SheetX, Top), FVector2D(SheetX + SheetW, Top + Hi)); PaneAt = FBox2D((Pane.Min - ZoneAt) * ZoneK + ZoneAt, (Pane.Max - ZoneAt) * ZoneK + ZoneAt); PaneK = ZoneK; bPane = true; if (P) P->Clip(SheetX - 8, Top, SheetW + 16, Hi); Y = Top + 4 - Roll;
 	const auto Label = [&](const FString& T) { if (P) P->Text(ELtFace::Body, { SheetX + 6, Y + 27 }, T, 19, Bone, 0, 0); }; const TArray<FString> On = { TEXT("Off"), TEXT("On") };
 	const auto Pick = [&](const TCHAR* Id, const TCHAR* T, const TArray<FString>& Of, int32& At) { Label(T); const int32 N = Choice(Id, Cx, Y, Cw, Of, At); Y += 50; if (N >= 0) { At = N; Then([this] { FLtPrefs::Get().Save(); H.Apply(); }); } };
 	const auto Flip = [&](const TCHAR* Id, const TCHAR* T, bool& bAt) { Label(T); const int32 N = Choice(Id, Cx, Y, Cw, On, bAt ? 1 : 0); Y += 50; if (N >= 0) { bAt = N == 1; Then([this] { FLtPrefs::Get().Save(); H.Apply(); }); } };
@@ -339,7 +379,7 @@ void FLtMenu::SettingsPage()
 	else if (Tab == 2) { bool bOn = !F.bMute; Flip(TEXT("sound"), TEXT("Sound"), bOn); F.bMute = !bOn; Level(TEXT("master"), TEXT("Master volume"), F.Master, 0, 1); Level(TEXT("music"), TEXT("Menu music"), F.Music, 0, 1); Level(TEXT("sfx"), TEXT("Effects"), F.Sfx, 0, 1); }
 	else
 	{
-		Flip(TEXT("lock"), TEXT("Keep the cursor inside the game"), F.bLock); Flip(TEXT("shake"), TEXT("Screen shake"), F.bShake); Flip(TEXT("fps"), TEXT("Show frame rate"), F.bFps);
+		Flip(TEXT("lock"), TEXT("Keep the cursor inside the game"), F.bLock); Flip(TEXT("shake"), TEXT("Screen shake"), F.bShake); Flip(TEXT("fps"), TEXT("Show frame rate"), F.bFps); Level(TEXT("ui_scale"), TEXT("Interface size"), F.UiScale, .7, 1.4);
 		Label(TEXT("Game server")); if (Input(TEXT("server"), Cx, Y, Cw, 42, F.Server, 120, TEXT("https://last-tide.onrender.com"), 19, false, true)) { Field.Reset(); F.Save(); } Y += 56;
 		Para(SheetX + 6, SheetW - 40, TEXT("Leave the server as it is to play with everyone. To host a match on your own network, run the server there and put its address here, such as http://192.168.1.20:3000. Clear it to go back to the usual one."), 17, Dim);
 	}

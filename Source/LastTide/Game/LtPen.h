@@ -21,6 +21,9 @@ struct FLtPen
 	const FGeometry& Geo; FSlateWindowElementList& Out; int32 Layer; double Scale, Wide; FSlateResourceHandle White;
 	double A = 1; // everything drawn is this solid
 	FVector2D Off = FVector2D::ZeroVector; // and moved by this much
+	double Z = 1; FVector2D Pin = FVector2D::ZeroVector; // then drawn this much larger, growing out of this place
+	void Zoom(double K = 1, FVector2D At = FVector2D::ZeroVector) { Z = K; Pin = At; }
+	FVector2D Real(const FVector2D& P) const { return ((P + Off - Pin) * Z + Pin) * Scale; } // where that is on the real screen
 
 	void Fan(const TArray<FVector2D>& P, const FLinearColor& C);
 	void Rect(double X, double Y, double W, double H, const FLinearColor& C) { Fan({ { X, Y }, { X + W, Y }, { X + W, Y + H }, { X, Y + H } }, C); }

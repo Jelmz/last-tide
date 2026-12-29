@@ -81,11 +81,11 @@ Every step is judged on pictures from the same three views as the Godot baseline
 | In the Godot game | In Unreal |
 |---|---|
 | Skill clips when pointing at a skill in the menu | Picture and text only |
-| Interface size setting | Missing |
-| Moving through menus with the keyboard | Mouse only; Esc goes back |
 | Launcher and updater | Comes with packaging |
 
 Different on purpose: the first start copies the name, player id and fighter from the Godot game's settings, so the leaderboard place carries over. The Godot file is only read.
+
+The menus go further than Godot's here: arrows, Tab, Enter and Space reach and work every button, slider and key binding, and **Interface size** (Settings, Game, 70 to 140%) scales the match display as well as the pages. Parts that would run into each other stop growing first. Written and checked with `Tools/screens`; not yet run in Unreal.
 
 ## Still weak
 
@@ -106,6 +106,7 @@ node Tools/golden.js SIM.js OUT.txt 120
 clang++ -std=c++20 -O2 -ffp-contract=off Tools/parity.cpp Source/LastTide/Rules/LtRules.cpp -o parity && ./parity OUT.txt
 clang++ -std=c++20 -O2 -ffp-contract=off Tools/practice.cpp Source/LastTide/Rules/LtClient.cpp Source/LastTide/Rules/LtRules.cpp -o practice && ./practice
 clang++ -std=c++20 -O2 -ffp-contract=off Tools/online.cpp Source/LastTide/Rules/Lt*.cpp -o online && node Tools/online.js GODOT_REPO ./online
+python3 Tools/screens/make.py OUT GODOT_REPO && cd OUT && ./rig check     # every page at 4 sizes and 4 screen shapes, by mouse and by keyboard
 ```
 
 In the game itself, `-ltdo=FILE` plays a list of steps from `Tools/tests` and saves pictures to `Saved/Film`. Always pass `-ltprefs=` a copy of `Tools/tests/settings.txt`, which points at a private server on this computer, so no test touches the real leaderboard or the player's own settings.
@@ -116,6 +117,7 @@ In the game itself, `-ltdo=FILE` plays a list of steps from `Tools/tests` and sa
 | `match.txt`, `late.txt`, `private.txt` | A full match, joining halfway, room codes, a lost connection | `Tools/testserver.js` |
 | `hands.txt` with `-lthands` | Real mouse and keyboard events | |
 | `sizes.txt` with other `-ResX -ResY` | Layout and exact aiming on wide and square screens | |
+| `keyboard.txt` with `-lthands` | Menus worked by the keyboard alone, and the interface at its largest | |
 | `live.txt` with no `server=` line in the settings | The live server can be reached. Never starts a match | |
 
 A large correction in the log is expected when a locked teleport is on its way and the enemy teleports first: the server lands you beside where they really are.

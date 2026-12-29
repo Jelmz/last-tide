@@ -1,6 +1,7 @@
 """Draws the game's real display and menus to a picture without Unreal: the game's own LtScreen, LtMenu and LtPen, compiled against small stand-ins.
 python3 make.py <build folder> [godot game folder]   then, in that folder:   ./rig fight a.svg && node shot.js a.svg,a.png,background.png
-Pages: fight room menu board settings keys lobby private result pause. After the file: width height fighter(0-3) lock mouse-x mouse-y."""
+Pages: fight room menu board settings keys lobby private result pause. After the file: width height fighter(0-3) lock mouse-x mouse-y. Anywhere: size=1.4 (interface size), nav=ddrp (keys: u d l r, t for Tab, p to press).
+./rig check   goes over every page at every size and screen shape, with the mouse and with the keyboard."""
 import glob, os, re, shutil, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = HERE + '/../..'; B = os.path.abspath(sys.argv[1]); GODOT = sys.argv[2] if len(sys.argv) > 2 else ROOT + '/../last-tide'
 os.makedirs(B + '/src/Game', exist_ok=True); shutil.copytree(HERE + '/inc', B + '/inc', dirs_exist_ok=True); shutil.copytree(ROOT + '/Source/LastTide/Rules', B + '/src/Rules', dirs_exist_ok=True); os.makedirs(B + '/pic', exist_ok=True); G = ROOT + '/Source/LastTide/Game/'

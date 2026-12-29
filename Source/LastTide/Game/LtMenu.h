@@ -16,6 +16,8 @@ public:
 	explicit FLtMenu(ALtHands& InHands) : H(InHands) {}
 	void Tick(double Dt, bool bClick, bool bHeld, double Wheel);
 	void Paint(FLtPen& Pen);
+	enum class ENav : uint8 { Up, Down, Left, Right, Next, Prev, Press };
+	void Nav(ENav N) { Moves.Add(N); } // the keyboard: arrows and Tab go from button to button, Enter and Space press
 
 	void Fresh(); // another page: everything arrives again
 	void Open(EOver O);
@@ -24,7 +26,7 @@ public:
 	bool Typing() const { return !Field.IsEmpty(); }
 	void Type(TCHAR C) { Typed.Add(C); }
 	bool Binding() const { return !Bind.IsNone(); }
-	bool Pointing() const { return !Now_.IsEmpty(); } // at something that can be pressed
+	bool Pointing() const { return !bKeys && !Now_.IsEmpty(); } // at something that can be pressed
 	void Bound(const FKey& K); // the key that was asked for
 	bool Spot(const FString& Id, FVector2D& Out) const; // where a button is, for the tests
 	FString Said() const; // every button there is, for the tests
@@ -34,9 +36,11 @@ public:
 
 private:
 	enum class EBoard : uint8 { Asking, Failed, Early, Empty, Ready };
-	void Lay();
+	void Lay(); void Pages();
 	void MainPage(); void LobbyPage(); void PausePage(); void PrivatePage(); void BoardPage(); void SettingsPage(); void ResultPage();
 	void Water(); void Logo(double X, double Y);
+	void Zone(double K = 1, FVector2D At = FVector2D::ZeroVector); // what follows is this much larger, growing out of this place
+	void Go(ENav N); // to the next button that way
 	void Ask(); // for the leaderboard
 
 	// ---- Pieces ----
@@ -60,6 +64,9 @@ private:
 	double Wide = 1920, Clock = 0, PageAge = 0, OverAge = 0, PickAge = 9, Y = 0;
 	bool bLive = true, bClicked = false, bDown = false;
 	TMap<FString, FBox2D> Spots; TMap<FString, double> Glow, Tall;
+	double ZoneK = 1, Ui = 1; FVector2D ZoneAt = FVector2D::ZeroVector, Pt = FVector2D::ZeroVector; // Pt: the mouse, as the part being laid out sees it
+	struct FStop { FString Id; FBox2D B; bool bList, bSeen; }; TArray<FStop> Stops; TArray<ENav> Moves; TSet<FString> Turns; // everything the keyboard can stop at, in reading order
+	FString Aim; bool bKeys = false, bPress = false, bBare = false; int32 Turn = 0; FVector2D LastMouse = FVector2D::ZeroVector; FBox2D PaneAt; double PaneK = 1;
 	FBox2D Pane; bool bPane = false; // buttons in a list that scrolls only count where they can be seen
 	FString Now_, SheetId, Grab, Field, Code, Bad; TArray<TCHAR> Typed; FName Bind;
 	TFunction<void()> Next;

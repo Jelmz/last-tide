@@ -222,7 +222,12 @@ void ALtHands::Keys()
 	if (Down(TEXT("mute"))) { F.bMute = !F.bMute; Levels(); F.Save(); }
 	if (Down(TEXT("fps"))) { F.bFps = !F.bFps; F.Save(); }
 	if (Up(TEXT("run"))) { Game.LetGo(Side::Left); Game.StopRun(); } if (Up(TEXT("right"))) Game.LetGo(Side::Right); if (Up(TEXT("left_direct"))) Game.LetGo(Side::Direct);
-	if (Paged()) return;
+	if (Paged()) // the arrows, Tab, Enter and Space work the pages; an arrow held down goes on by itself
+	{
+		using N = FLtMenu::ENav; struct FWay { FKey Key; N Value; }; static const FWay Ways[] = { { EKeys::Up, N::Up }, { EKeys::Down, N::Down }, { EKeys::Left, N::Left }, { EKeys::Right, N::Right }, { EKeys::Tab, N::Next }, { EKeys::Enter, N::Press }, { EKeys::SpaceBar, N::Press } }; const double T = GetWorld()->GetRealTimeSeconds();
+		for (const FWay& W : Ways) { const bool bNew = WasInputKeyJustPressed(W.Key); if (!bNew && (W.Value == N::Press || !IsInputKeyDown(W.Key) || T < AgainAt)) continue; AgainAt = T + (bNew ? .38 : .09); Menu->Nav(W.Value == N::Next && (IsInputKeyDown(EKeys::LeftShift) || IsInputKeyDown(EKeys::RightShift)) ? N::Prev : W.Value); }
+		return;
+	}
 	const bool bRun = Down(TEXT("run")), bRight = Down(TEXT("right"));
 	if (!Game.Predicting()) { if (bRun || bRight) Watch++; }
 	else
