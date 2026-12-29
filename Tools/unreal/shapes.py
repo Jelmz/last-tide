@@ -40,6 +40,33 @@ for y in range(H + 1):
     for x in range(W + 1): a, b = x / W * math.tau, y / H * math.pi; P += [math.sin(b) * math.cos(a), math.cos(b), math.sin(b) * math.sin(a)]
 for y in range(H):
     for x in range(W): a = y * (W + 1) + x; I += [a, a + 1, a + W + 1, a + 1, a + W + 2, a + W + 1]
+# What skills are made of. u runs round, v from bottom to top or from tail to nose.
+def funnel(r0, r1, h, bulge, nu=40, nv=24):
+    P, N, U, I = [], [], [], []
+    for v in range(nv + 1):
+        for u in range(nu + 1): k = v / nv; a = u / nu * math.tau; r = r0 + (r1 - r0) * k ** 1.6 + bulge * math.sin(k * math.pi); P += [math.cos(a) * r, k * h, math.sin(a) * r]; N += norm([math.cos(a), .3, math.sin(a)]); U += [u / nu, k]
+    for v in range(nv):
+        for u in range(nu): i = v * (nu + 1) + u; I += [i, i + nu + 1, i + 1, i + 1, i + nu + 1, i + nu + 2]
+    return P, N, U, None, I, 'water'
+def body(ball, nu=28, nv=28):
+    P, N, U, I = [], [], [], []
+    for v in range(nv + 1):
+        for u in range(nu + 1):
+            f = v / nv; a = u / nu * math.tau; z = -2.3 + 3.05 * f; r = .38 * f ** .6 * math.sqrt(max(0, 1 - f ** 7))
+            if ball: z = -math.cos(f * math.pi) * ball; r = math.sin(f * math.pi) * ball
+            P += [math.cos(a) * r, math.sin(a) * r, z]; N += norm([math.cos(a) * r, math.sin(a) * r, z]) if ball else [math.cos(a), math.sin(a), 0]; U += [u / nu, f]
+    for v in range(nv):
+        for u in range(nu): i = v * (nu + 1) + u; I += [i, i + 1, i + nu + 1, i + 1, i + nu + 2, i + nu + 1]
+    return P, N, U, None, I, 'water'
+def grid(nx, ny):
+    P, U, I = [], [], []
+    for y in range(ny + 1):
+        for x in range(nx + 1): P += [x / nx - .5, 0, y / ny - .5]; U += [x / nx, y / ny]
+    for y in range(ny):
+        for x in range(nx): i = y * (nx + 1) + x; I += [i, i + nx + 1, i + 1, i + 1, i + nx + 1, i + nx + 2]
+    return P, [0, 1, 0] * (len(P) // 3), U, None, I, 'water'
+glb('fx', {'w_in': funnel(.3, 1.0, 4.2, -.15), 'w_out': funnel(.65, 1.7, 4.8, -.2), 'w_storm': funnel(4.1, 4.7, 1.9, .3, 72), 'w_storm2': funnel(3.2, 3.6, 1.2, .2, 72), 'w_mill': funnel(2.8, 3.4, .95, .15, 64), 'w_mill2': funnel(2.2, 2.5, .5, .08, 64), 'w_swirl': funnel(.18, .75, .85, 0),
+    'w_geyser': funnel(1.1, 1.9, 6.0, -.5), 'w_figure': funnel(.44, .17, 2.75, .1), 'b_jet': body(0), 'b_ball': body(.58), 'b_orb': body(.8), 'b_bomb': body(.55), 'b_bead': body(.07), 'g_crest': grid(110, 16), 'g_flat': grid(1, 1)})
 glb('dome', dict(dome=(P, [-c for c in P], [0, 0] * (len(P) // 3), None, I, 'sky')))
 
 def tuft(blades, tall, wide, out, segs, soft, seed, broad=0.0):

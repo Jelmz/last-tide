@@ -1,0 +1,131 @@
+// What skills are drawn with: hard, bright shapes of water and light, the same idea as in the Godot game. Up is z, and distances are in tiles until the last line.
+#pragma once
+#include "/Lt/Lt.ush"
+
+float LtMod(float a, float b) { return a - b * floor(a / b); }
+float3 LtBodyOf(float3 col) { float cool = step(col.r, col.b); return lerp(col * lerp(float3(.86, .55, .62), 1, cool), float3(.30, .78, .95), .28 * cool); } // red stays deep, or it turns to pink
+float3 LtPaleOf(float3 col) { return lerp(LtBodyOf(col), 1, lerp(.34, .60, step(col.r, col.b))); }
+static const float3 LtFoeInk = float3(1, .03, .10);
+
+// ---- Ribbons of water winding up a funnel. The gaps between them are real, so you can see who is inside ----
+float3 LtWaterMove(float2 uv, float t, float seed) { return float3(sin(uv.y * 4 + t * 5 + seed), cos(uv.y * 3.3 + t * 4.3 + seed), 0) * .16 * uv.y * uv.y * 100; }
+float4 LtWater(float2 uv, float3 col, float foe, float seed, float swirl, float twist, float density, float t, float front)
+{
+	float a = uv.x * 6.28318, x = uv.x * 5 + uv.y * twist - t * swirl * .8 + seed + .10 * sin(a * 3 + uv.y * 8 + t * 3);
+	float f = frac(x), i = LtMod(floor(x), 5), wid = lerp(.40, .66, min(1, density)) * smoothstep(1, .72, uv.y + .10 * sin(a * 2 + i)) * smoothstep(-.02, .10, uv.y);
+	float u = f / max(.01, wid); float3 body = lerp(col, float3(.30, .78, .95), .22), pale = lerp(body, 1, .62);
+	float3 c = lerp(body, body * .52, step(.62, u)); c = lerp(c, pale, step(.5, frac(i * .5 + .25)) * step(u, .62)); c = lerp(c, 1.05, step(u, .16)); c = lerp(c, 1, step(abs(u - .80), .035));
+	if (foe > .5 && min(f, wid - f) / max(fwidth(x), 1e-4) < 2) c = LtFoeInk;
+	return float4(front > 0 ? c : c * float3(.55, .60, .72), step(f, wid));
+}
+
+// ---- A solid body of rushing water: the Tide lance and the heart of an Undertow ----
+float3 LtFlowMove(float2 uv, float3 n, float t, float seed) { return n * .035 * sin(uv.y * 17 - t * 22 + uv.x * 12.566 + seed) * 100; }
+float4 LtFlow(float2 uv, float3 col, float foe, float seed, float speed, float wind, float torn, float t, float nv)
+{
+	float a = uv.x * 6.28318, v = uv.y, cut = step(torn, v + .16 * sin(a * 3 + t * 17 + seed) + .07 * sin(a * 7 - t * 29));
+	float x = uv.x * 4 + v * wind + t * speed + .12 * sin(a * 2 + v * 9 + t * 4), f = frac(x), i = LtMod(floor(x), 2); float3 body = LtBodyOf(col), pale = LtPaleOf(col);
+	float3 c = lerp(body, body * .55, step(.60, f)); c = lerp(c, pale, step(f, .34) * i); c = lerp(c, 1, step(f, .10));
+	float edge = 1 - abs(nv); c = lerp(c, 1, max(step(.80, edge), step(.90, v + .05 * sin(a * 4 + t * 14)) * step(.01, torn)));
+	if (foe > .5 && edge > .72) c = LtFoeInk;
+	return float4(c, cut);
+}
+
+// ---- One long breaking wave: uv.x along the crest, uv.y from its back foot over the top to the falling lip ----
+float LtCrestTall(float u, float along, float t, float seed) { return (1 - pow(abs(u), 8)) * (.98 + .16 * sin(along * 1.5 + t * 5 + seed) + .08 * sin(along * 3.7 - t * 8)); }
+float3 LtCrestMove(float2 uv, float t, float seed, float rr, float yaw, float grow)
+{
+	float u = uv.x * 2 - 1, a = u * .55, v = uv.y, up = smoothstep(0, .62, v), lip = max(0, (v - .62) / .38), tall = LtCrestTall(u, a * rr, t, seed);
+	float r = max(0, rr - 1.15 * (1 - min(1, v / .62)) + .62 * sin(lip * 1.9)), h = tall * (up * 1.15 - .72 * lip * lip);
+	float3 to = float3(sin(a) * r, cos(a) * r, (h + .04) * grow), was = float3(uv - .5, 0), d = to - was; float s = sin(yaw), c = cos(yaw);
+	return float3(d.x * c - d.y * s, d.x * s + d.y * c, d.z) * 100;
+}
+float4 LtCrest(float2 uv, float3 col, float foe, float seed, float rr, float t, float front)
+{
+	float u = uv.x * 2 - 1, v = uv.y, along = u * .55 * rr, tall = LtCrestTall(u, along, t, seed), rag = .06 * sin(along * 4 + t * 7 + seed) + .05 * sin(along * 9 - t * 11);
+	float cut = step(.12, tall) * step(v, .95 + rag) * step(.08 + rag, v); float3 body = LtBodyOf(col), pale = LtPaleOf(col);
+	float s = frac(along * .9 + .35 * sin(v * 7 + along) + seed), k = frac(v * 3.2 - t * 1.3 + .12 * sin(along * 2.6));
+	float3 c = lerp(body * .58, body, step(.30, v + rag)); c = lerp(c, pale, step(s, .16) * step(.25, v)); c = lerp(c, 1, step(k, .07) * step(v, .55));
+	c = lerp(c, 1, max(step(.70 + rag, v), step(v, .15 + rag)));
+	if (foe > .5 && min(.95 + rag - v, v - .08 - rag) / max(fwidth(v), 1e-4) < 2.4) c = LtFoeInk;
+	return float4(front > 0 ? c : lerp(c, body * .5, .45), cut);
+}
+
+// ---- A teleport: the shape of a fighter in water ----
+// Leaving, it climbs, thins and tears away; arriving, it is drawn together out of the ground.
+float3 LtVaporMove(float2 uv, float t, float k, float come, float seed)
+{
+	float o = lerp(k, 1 - k, come), y = uv.y, an = uv.x * 6.28318, r0 = lerp(.44, .17, pow(y, 1.6)) + .1 * sin(y * 3.14159); float3 was = float3(cos(an) * r0, sin(an) * r0, y * 2.75);
+	float wide = lerp(1 + o * (.15 + 1.3 * y), 1 + o * 1.1 * (1 - y), come), a = -(o * (1.6 + 1.4 * y) + seed); float2 p = was.xy * wide * (1 + .10 * sin(y * 11 - t * 16 + uv.x * 12.566)); float c = cos(a), s = sin(a);
+	return (float3(p.x * c - p.y * s, p.x * s + p.y * c, was.z * lerp(1 + .35 * o, 1 - .75 * o * o, come) + (1 - come) * o * 1.3) - was) * 100;
+}
+float4 LtVapor(float2 uv, float3 col, float foe, float seed, float k, float come, float front)
+{
+	float o = lerp(k, 1 - k, come), y = uv.y, a = uv.x * 6.28318, n = LtNoise(float2(sin(a) * 3.4 + seed * 3, y * 9 - o * 3.5) + cos(a) * 3 + 40) * .72 + lerp(y, 1 - y, come) * .28;
+	float left = n - lerp(sqrt(o), o, come) * 1.1 + .02, x = uv.x * 6 + y * 2.2 + o * 2.5 + .14 * sin(a * 2 + y * 9), f = frac(x), i = LtMod(floor(x), 2);
+	float3 body = lerp(col, float3(.30, .78, .95), .30 * (1 - foe)), pale = lerp(body, 1, lerp(.66, .40, foe));
+	float3 c = lerp(body, body * .58, step(.62, f)); c = lerp(c, pale, i * step(f, .50)); c = lerp(c, 1, step(f, .10)); c = lerp(c, foe > .5 ? float3(1, .10, .16) : 1, step(left, .055));
+	return float4(front > 0 ? c : c * float3(.62, .68, .80), step(0, left));
+}
+
+// ---- On the ground ----
+float4 LtBasin(float2 uv, float3 col, float foe, float life, float t) // deep water, with a lip of foam in its owner's colour
+{
+	float2 p = uv * 2 - 1; float r = length(p), a = atan2(p.y, p.x), lim = .93 + .03 * sin(a * 5 + t * 1.3) + .02 * sin(a * 9 - t * 1.9);
+	float3 c = lerp(float3(.012, .035, .120), float3(.022, .095, .235), step(.52 + .03 * sin(a * 4 + t), r)); c = lerp(c, float3(.040, .180, .340), step(.74 + .02 * sin(a * 6 - t * 1.4), r));
+	float w = frac(r * 3.2 - t * .55), ring = step(w, .07) * step(.42, frac(a * .955 + floor(r * 3.2 - t * .55) * .37)) * step(.18, r), foam = step(lim - .05, r);
+	c = lerp(lerp(c, float3(.42, .80, .90), ring), lerp(col, 1, .45) * 1.15, foam); if (foe > .5 && foam > .5) c = LtFoeInk;
+	return float4(c, lerp(.93, 1, foam) * smoothstep(0, .25, life) * step(r, lim));
+}
+float4 LtCharged(float2 uv, float3 col, float foe, float life, float t) // flat light with lightning jumping across it
+{
+	float2 p = uv * 2 - 1; float r = length(p), a = atan2(p.y, p.x), lim = .95 + .018 * sin(a * 5 + t * 3) + .014 * sin(a * 9 - t * 4), n = floor(t * 14);
+	float2 q = p * 2.8 + float2(LtNoise(p * 6 + n), LtNoise(p * 6 - n + 900)) * 1.2; float arc = step(abs(LtNoise(q + n * 3.7) - .5), .035), rim = step(lim - .055, r), in_ = step(abs(r - .70), .014) * step(.45, frac(a * .4775 + t * .5));
+	float hot = max(max(arc, rim), in_); float3 c = lerp(lerp(col * .55, col * .85, step(r, .62 + .05 * sin(a * 4 - t * 2))), lerp(col, 1, .65) * 1.25, hot); if (foe > .5 && rim > .5) c = LtFoeInk;
+	return float4(c, lerp(.62, 1, hot) * smoothstep(0, .15, life) * step(r, lim));
+}
+float4 LtRing(float2 uv, float3 col) // the edge of a skill about to land
+{
+	float r = length(uv * 2 - 1), f = fwidth(r), ring = 1 - smoothstep(.040, .040 + f, abs(r - .82)); return float4(lerp(col, 1, .12) * 1.25, max(ring, .22 * step(r, .80)));
+}
+
+// ---- Everything small, all in one sheet ----
+// kind: 0 drop, 1 star, 2 puff of smoke, 3 ring on the ground, 4 streak, 5 streak with pointed ends, 6 wide shock, 7 the wake of a blade. k runs 0 to 1 over its life.
+float4 LtMote(float kind, float2 uv, float k, float3 c, float bright, float seed)
+{
+	float2 p = uv * 2 - 1; float r = length(p), a = 0; float3 o = c, pale = lerp(c, 1, .72);
+	if (kind < .5) { a = step(r, .92); o = lerp(c, c * 1.35 + .04, step(length(p - float2(-.25, -.3)), .38)); }
+	else if (kind < 1.5) { float2 q = abs(p); a = step(sqrt(q.x) + sqrt(q.y), .98); o = lerp(c, 1, step(sqrt(q.x) + sqrt(q.y), .62) * .7); }
+	else if (kind < 2.5) { float e = LtNoise(p * 2.6 + seed * 31) * .5 + LtNoise(p * 5.5 + seed * 17) * .22; a = step(r, .55 + e * .62); o = lerp(c * .62, c * 1.12, step(.42, LtNoise(p * 2.1 + seed * 13) * .5 + .5 - p.y * .42)); }
+	else if (kind < 3.5)
+	{
+		float an = atan2(p.y, p.x), e = 1 - pow(1 - k, 3), R = lerp(.12, .86, e), w = .17 * (1 - k) * (1 - k) + .004, ring = step(abs(r - R), w), i = floor(an / 6.28318 * 14), s = frac(an / 6.28318 * 14) - .5, len = .10 + .12 * frac(sin(i * 12.9) * 437.5);
+		float spoke = step(abs(s), .16 * (1 - smoothstep(R, R + len, r))) * step(R, r) * step(r, R + len) * step(k, .8);
+		a = max(ring, spoke); o = lerp(c, pale * 1.2, max(step(abs(r - R), w * .45), spoke)); if (k < .16) { float fl = step(r, .5 * (1 - k * 5)); a = max(a, fl); o = lerp(o, pale * 1.25, fl); }
+	}
+	else if (kind < 5.5)
+	{
+		float point_ = step(4.5, kind), y = abs(p.y), x = uv.x, w = (1 - k) * lerp(.55 + .45 * sin(x * 3.14159), pow(max(0, sin(x * 3.14159)), .8), point_); w *= saturate((x - k * 1.15 + .15) * lerp(7, 2, point_)); // it draws in to a point, never to a flat end
+		a = step(y, w) * step(.0001, w); o = lerp(c * 1.15, pale * 1.35, step(y, w * .52));
+	}
+	else if (kind < 6.5) { float R = lerp(.10, .97, 1 - pow(1 - k, 2.5)), w = .020 * (1 - k) + .002; a = max(step(abs(r - R), w), step(abs(r - R * .88), w * .45)); o = pale; }
+	else
+	{
+		float y = uv.y, cut = step(y, .04 + k * .96), line_ = step(.5, frac(y * 5.5 + .1)) * step(.30, y); a = cut * (1 - line_ * step(k, .72)); // uv.y is 0 at the tip of the blade; k is how fresh the mark is
+		pale = lerp(c, 1, .60); o = lerp(c, pale, step(y, .52)); o = lerp(o, 1, step(y, .17)) * 1.22;
+	}
+	return float4(o * bright, a);
+}
+
+// ---- What happens to a fighter ----
+// Below zero the body is water already; just above it is the bright hem.
+float LtMelted(float3 wcm, float3 rootcm, float foot, float gone) { if (gone <= .001) return 1; float3 p = (wcm - float3(rootcm.xy, foot)) * .01 / 1.36; return LtNoise(float2(p.x * 5 + p.y * 4, p.z * 2.2 + p.y * 3) + 60) * .55 + p.z * .24 - gone * 1.25 + .06; }
+float3 LtStruck(float3 c, float3 wcm, float3 rootcm, float flash, float hurt, float crew)
+{
+	if (hurt > .15 && crew < .5) // blood in flat patches with a darker heart, never on your colours: they have to stay readable
+	{
+		float3 p = (wcm - rootcm) * .01 / 1.36; float bl = hurt * .66 - LtFbm(p.xz * 5.5 + p.y * 7 + 43); if (bl > 0) c = lerp(float3(.50, .006, .02), float3(.24, 0, .012), smoothstep(.04, .10, bl));
+	}
+	return lerp(c, 1, flash * .75);
+}
+float3 LtSpell(float3 n, float3 v, float3 team, float charge, float melted, float flash) { float f = 1 - saturate(dot(n, v)); return team * smoothstep(.45, .5, f) * charge * .9 + lerp(team, 1, .45) * step(melted, .05) * 2.2 + flash * .35; }

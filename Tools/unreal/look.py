@@ -46,7 +46,10 @@ class Mat:
         e = mel.create_material_expression(s.m, getattr(unreal, 'MaterialExpression' + kind), -900, s.y); s.y += 110
         for k, v in props.items(): e.set_editor_property(k, v)
         return e
-    def num(s, name, v): return s.add('ScalarParameter', parameter_name=name, default_value=v)
+    def num(s, name, v, slot=None):
+        e = s.add('ScalarParameter', parameter_name=name, default_value=v)
+        if slot is not None: e.set_editor_property('use_custom_primitive_data', True); e.set_editor_property('primitive_data_index', slot)
+        return e
     def col(s, name, v, slot=None):
         e = s.add('VectorParameter', parameter_name=name, default_value=unreal.LinearColor(*v, 1))
         if slot is not None: e.set_editor_property('use_custom_primitive_data', True); e.set_editor_property('primitive_data_index', slot)
@@ -60,7 +63,7 @@ class Mat:
     def link(s, a, out, b, into):
         if not mel.connect_material_expressions(a, out, b, into): say('NOT JOINED', s.name, a.get_class().get_name(), out, '->', into, [str(x) for x in mel.get_material_expression_input_names(b)])
     def code(s, text, kind='FLOAT3', more={}, **ins):
-        e = s.add('Custom', code=text, output_type=getattr(unreal.CustomMaterialOutputType, 'CMOT_' + kind), include_file_paths=['/Lt/Lt.ush'])
+        e = s.add('Custom', code=text, output_type=getattr(unreal.CustomMaterialOutputType, 'CMOT_' + kind), include_file_paths=['/Lt/LtFx.ush'])
         q = []
         for k in ins: i = unreal.CustomInput(); i.set_editor_property('input_name', k); q.append(i)
         e.set_editor_property('inputs', q); o = []
@@ -81,15 +84,16 @@ NAMES = dict(color='BaseColor', metal='Metallic', spec='Specular', rough='Roughn
 WORLD = world()
 
 def fighter(name, ramp_, hair=False):
-    m = Mat(name, two_sided=True, used_with_skeletal_mesh=True)
+    m = Mat(name, two_sided=True, used_with_skeletal_mesh=True, blend_mode=unreal.BlendMode.BLEND_MASKED)
     uv = m.code('return UV * G;', 'FLOAT2', UV=m.add('TextureCoordinate'), G=m.num('Repeat', 2)); vc = m.add('VertexColor'); vcol = m.code('return float4(C, 1);', 'FLOAT4', C=vc)
     n = m.tex('Weave', T('linen_n'), 'NORMAL', uv); a = m.tex('WeaveARM', T('linen_a'), 'MASKS', uv); face = m.tex('Face', lib.load_asset('/Game/Fighters/faces/face_mill'), 'COLOR', m.add('TextureCoordinate'))
-    c = m.code('return LtWear(VC, UV, Lit, Tip, Tips, Crew, Team, Face, IsFace, ARM, WeaveK, Worn);', VC=vcol, UV=m.add('TextureCoordinate'), Lit=m.col('Lit', (.5, .5, .5)), Tip=m.col('Tip', (1, 1, 1)), Tips=m.num('Tips', 0), Crew=m.num('Crew', 0), Team=m.col('Team', lin('3f8cff'), 0), Face=(face, 'RGBA'), IsFace=m.num('IsFace', 0), ARM=a, WeaveK=m.num('WeaveK', .7), Worn=m.num('Worn', 0))
+    c = m.code('return LtStruck(LtWear(VC, UV, Lit, Tip, Tips, Crew, Team, Face, IsFace, ARM, WeaveK, Worn), WP, Root, Flash, Hurt, Crew);', VC=vcol, UV=m.add('TextureCoordinate'), Lit=m.col('Lit', (.5, .5, .5)), Tip=m.col('Tip', (1, 1, 1)), Tips=m.num('Tips', 0), Crew=m.num('Crew', 0), WP=m.add('WorldPosition'), Root=m.add('ActorPositionWS'), Flash=m.num('Flash', 0, 4), Hurt=m.num('Hurt', 0, 6), Team=m.col('Team', lin('3f8cff'), 0), Face=(face, 'RGBA'), IsFace=m.num('IsFace', 0), ARM=a, WeaveK=m.num('WeaveK', .7), Worn=m.num('Worn', 0))
     # A drawn face is never lit across its small shapes: the nose and cheeks lean towards the front of the head.
     nn = m.code('float3 q = float3(N.xy * Bump, N.z); q = normalize(q); float3 w = mul(q, Parameters.TangentToWorld); w = normalize(lerp(w, float3(w.xy, w.z * .15 + .12), Calm)); return normalize(mul(Parameters.TangentToWorld, w));', N=n, Bump=m.num('Bump', 1), Calm=m.num('Calm', 0))
     see = 'float3 w = normalize(mul(N, Parameters.TangentToWorld)), v = Parameters.CameraVector; '
-    glow = m.code(see + 'float3 e = LtRim(w, v, Sun, Warm, Cool, VC.r) * (C * .8 + .10) * Rim + C * Glow;' + (' float3 b = cross(w, Parameters.TangentToWorld[0]); e += LtGloss(w, v, normalize(b), UV, Sun, C) * Shine * VC.r;' if hair else '') + ' return e;',
-        N=nn, C=c, Sun=m.know('ToSun'), Warm=m.know('RimWarm'), Cool=m.know('RimCool'), VC=vcol, UV=m.add('TextureCoordinate'), Rim=m.num('Rim', 1), Glow=m.num('Glow', 0), Shine=m.num('Shine', .8))
+    left = m.code('return LtMelted(WP, Root, Foot, Gone);', 'FLOAT1', WP=m.add('WorldPosition'), Root=m.add('ActorPositionWS'), Foot=m.num('Foot', 0, 7), Gone=m.num('Gone', 0, 3)); m.out(m.code('return step(0, L);', 'FLOAT1', L=left), 'OPACITY_MASK')
+    glow = m.code(see + 'float3 e = LtRim(w, v, Sun, Warm, Cool, VC.r) * (C * .8 + .10) * Rim + C * Glow + LtSpell(w, v, Team, Charge, Left, Flash);' + (' float3 b = cross(w, Parameters.TangentToWorld[0]); e += LtGloss(w, v, normalize(b), UV, Sun, C) * Shine * VC.r;' if hair else '') + ' return e;',
+        N=nn, C=c, Sun=m.know('ToSun'), Warm=m.know('RimWarm'), Cool=m.know('RimCool'), VC=vcol, UV=m.add('TextureCoordinate'), Rim=m.num('Rim', 1), Glow=m.num('Glow', 0), Shine=m.num('Shine', .8), Team=m.col('Team', lin('3f8cff'), 0), Charge=m.num('Charge', 0, 5), Flash=m.num('Flash', 0, 4), Left=left)
     m.toon(ramp_, color=c, metal=m.num('Metal', 0), spec=m.num('Specular', .25), rough=m.code('return saturate(R * lerp(1, .6 + .55 * A.g, .6));', 'FLOAT1', R=m.num('Rough', .7), A=a), normal=nn, glow=glow); m.done()
 
 def island(name, masked=False):
@@ -129,8 +133,27 @@ if 'masters' in only:
     m = Mat('M_Flame', shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True, used_with_nanite=True, used_with_instanced_static_meshes=True, used_with_skeletal_mesh=True); m.out(m.code('return C * K;', C=m.col('Lit', lin('ffcf80')), K=m.num('Glow', 4)), 'EMISSIVE_COLOR'); m.done()
     # Ink: the back of the body, swollen by the same few pixels at any distance.
     m = Mat('M_Ink', shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True, blend_mode=unreal.BlendMode.BLEND_MASKED, used_with_skeletal_mesh=True, used_with_instanced_static_meshes=True)
-    m.out(m.code('return lerp(C, T * .62 + .004, K * smoothstep(.02, .05, dot(T, 1)));', C=m.col('Ink', (.010, .0045, .016)), T=m.col('Team', (0, 0, 0), 0), K=m.num('Crew', .85)), 'EMISSIVE_COLOR'); m.out(m.code('return S > 0 ? 0 : 1;', 'FLOAT1', S=m.add('TwoSidedSign')), 'OPACITY_MASK')
+    m.out(m.code('return lerp(C, T * .62 + .004, K * smoothstep(.02, .05, dot(T, 1)));', C=m.col('Ink', (.010, .0045, .016)), T=m.col('Team', (0, 0, 0), 0), K=m.num('Crew', .85)), 'EMISSIVE_COLOR'); m.out(m.code('return S > 0 ? 0 : step(0, LtMelted(WP, Root, Foot, Gone));', 'FLOAT1', S=m.add('TwoSidedSign'), WP=m.add('WorldPosition'), Root=m.add('ActorPositionWS'), Foot=m.num('Foot', 0, 7), Gone=m.num('Gone', 0, 3)), 'OPACITY_MASK')
     m.out(m.code('float d = max(1, dot(WP - Cam, View.ViewForward)); float s = 2 * d / (View.ViewToClip[1][1] * 1080); return normalize(N) * min(s * Px, 4.5) + normalize(WP - Cam) * 45 * smoothstep(1200, 3000, d);', WP=m.add('WorldPosition'), Cam=m.add('CameraPositionWS'), N=m.add('VertexNormalWS'), Px=m.num('Pixels', 2.1)), 'WORLD_POSITION_OFFSET'); m.done()
+
+# ---- Skills: unlit, hard-edged. The numbers in slots 0 to 7 are given by the game to each thing it draws
+def spell(name, draw, move=None, clear=False, slots=()):
+    m = Mat(name, shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True, blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT if clear else unreal.BlendMode.BLEND_MASKED)
+    if clear: m.m.set_editor_property('disable_depth_test', False)
+    q = lambda: dict(UV=m.add('TextureCoordinate'), Seed=m.num('Seed', 0, 4), **{k: m.num(k, 0, 5 + i) for i, k in enumerate(slots)})
+    c = m.code('float t = View.GameTime; ' + draw, 'FLOAT4', Col=m.col('Col', lin('3f8cff'), 0), Foe=m.num('Foe', 0, 3), Front=m.add('TwoSidedSign'), N=m.add('VertexNormalWS'), **q())
+    m.out(m.code('return C.rgb * K;', C=c, K=m.num('Bright', 1.2)), 'EMISSIVE_COLOR'); m.out(m.code('return C.a;', 'FLOAT1', C=c), 'OPACITY' if clear else 'OPACITY_MASK')
+    if move: m.out(m.code('float t = View.GameTime; ' + move, N=m.add('VertexNormalWS'), **q()), 'WORLD_POSITION_OFFSET')
+    m.done()
+if 'masters' in only or 'spells' in only:
+    spell('X_Water', 'return LtWater(UV, Col, Foe, Seed, Swirl, Twist, Density, t, Front);', 'return LtWaterMove(UV, t, Seed);', slots=('Swirl', 'Twist', 'Density'))
+    spell('X_Flow', 'return LtFlow(UV, Col, Foe, Seed, Speed, Wind, Torn, t, dot(normalize(N), Parameters.CameraVector));', 'return LtFlowMove(UV, N, t, Seed);', slots=('Speed', 'Wind', 'Torn'))
+    spell('X_Crest', 'return LtCrest(UV, Col, Foe, Seed, Rolled, t, Front);', 'return LtCrestMove(UV, t, Seed, Rolled, Yaw, Grow);', slots=('Rolled', 'Yaw', 'Grow'))
+    spell('X_Vapor', 'return LtVapor(UV, Col, Foe, Seed, K, Come, Front);', 'return LtVaporMove(UV, t, K, Come, Seed);', slots=('K', 'Come'))
+    spell('X_Basin', 'return LtBasin(UV, Col, Foe, Life, t);', clear=True, slots=('Life',)); spell('X_Charged', 'return LtCharged(UV, Col, Foe, Life, t);', clear=True, slots=('Life',)); spell('X_Ring', 'return LtRing(UV, Col);', clear=True)
+    m = Mat('X_Motes', shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True, blend_mode=unreal.BlendMode.BLEND_MASKED)
+    c = m.code('return LtMote(floor(A.x + .5), UV, A.y, C, B.x, B.y);', 'FLOAT4', UV=m.add('TextureCoordinate'), A=m.add('TextureCoordinate', coordinate_index=1), B=m.add('TextureCoordinate', coordinate_index=2), C=m.add('VertexColor'))
+    m.out(m.code('return C.rgb * K;', C=c, K=m.num('Bright', 1.2)), 'EMISSIVE_COLOR'); m.out(m.code('return C.a;', 'FLOAT1', C=c), 'OPACITY_MASK'); m.done()
 
 # ---- One instance for each surface, named as the models name them
 def inst(name, master, nums={}, cols={}, texs={}):

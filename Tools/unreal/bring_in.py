@@ -66,6 +66,19 @@ if 'textures' in only:
     for c in ('fossil', 'lamp', 'mill', 'sea'): pic(GODOT + 'faces/%s.png' % c, '/Game/Fighters/faces', 'face_' + c, clamp=True)
     pic(GODOT + 'splat.png', '/Game/Island', 'splat', False, clamp=True); pic(GODOT + 'fx/sky.jpg', '/Game/Island', 'dusk')
     say('textures', round(time.time() - t))
+if 'play' in only:
+    import shutil
+    for f in sorted(glob.glob(GODOT + 'icons/*.png')):
+        task = unreal.AssetImportTask(); task.filename = f; task.destination_path = '/Game/Screen'; task.destination_name = 'i_' + os.path.basename(f)[:-4]; task.automated = True; task.replace_existing = True; tools.import_asset_tasks([task])
+        a = lib.load_asset('/Game/Screen/i_' + os.path.basename(f)[:-4]); a.set_editor_property('compression_settings', unreal.TextureCompressionSettings.TC_EDITOR_ICON); a.set_editor_property('lod_group', unreal.TextureGroup.TEXTUREGROUP_UI); a.set_editor_property('mip_gen_settings', unreal.TextureMipGenSettings.TMGS_SHARPEN0)
+    for f in sorted(glob.glob(GODOT + 'snd/*.ogg')) + [HERE + 'sound/menu.ogg']:
+        task = unreal.AssetImportTask(); task.filename = f; task.destination_path = '/Game/Sound'; task.destination_name = 's_' + os.path.basename(f)[:-4]; task.automated = True; task.replace_existing = True; tools.import_asset_tasks([task])
+        a = lib.load_asset('/Game/Sound/s_' + os.path.basename(f)[:-4])
+        if not a: say('NO SOUND', f); continue
+        a.set_editor_property('looping', os.path.basename(f)[:-4] in ('ambience', 'whirl', 'menu'))
+    os.makedirs('C:/Lasttideunreal/LastTide/Content/Fonts', exist_ok=True)
+    for f in glob.glob(HERE + 'fonts/*'): shutil.copy(f, 'C:/Lasttideunreal/LastTide/Content/Fonts/')
+    say('screen and sound', len(lib.list_assets('/Game/Screen')), len(lib.list_assets('/Game/Sound')))
 lib.save_directory('/Game', only_if_is_dirty=True, recursive=True)
 count = {}
 for p in lib.list_assets('/Game', recursive=True):
