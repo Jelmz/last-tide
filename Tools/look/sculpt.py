@@ -224,7 +224,7 @@ def dress_lamp(b):
 def dress_sea(b):
     z = b.J[b.id['Pelvis']][2]; m = ['teal', 'pearl', 'gold', 'deep', 'team']
     for r, (dp, zz, n) in enumerate(((.075, .055, 23), (.130, .050, 21))): # two strings of pearls round the hips
-        for i in range(n): a = (i / (n - 1) * 2 - 1) * 1.35; p, d = front(b, z + zz - dp * (1 - (a / 1.35) ** 2) ** .8 * .95, a, m); ball(b, p + d * .010, .0125 if i % 4 else .018, 'pearl' if i % 4 else 'gold', None, ['team', 'pearl', 'deep'])
+        for i in range(n): a = (i / (n - 1) * 2 - 1) * 1.35; p, d = front(b, z + zz - dp * (1 - (a / 1.35) ** 2) ** .8 * .95, a, m, .34); ball(b, p + d * .010, .0125 if i % 4 else .018, 'pearl' if i % 4 else 'gold', None, ['team', 'pearl', 'deep']) # .34: from inside the sleeves, or the last ones hang on a cuff
     p, d = front(b, z + .06, 0, m); bm = bmesh.new(); L = [] # a shell clasp
     for i in range(9): a = (i / 8 - .5) * 2.1; tube(bm, [p + d * .014 + V(0, 0, -.035), p + d * .034 + V(math.sin(a) * .045, 0, -.035 + math.cos(a) * .050), p + d * .020 + V(math.sin(a) * .078, 0, -.035 + math.cos(a) * .088)], [.004, .010, .007], 6)
     b.add(obj(bm), 'gold', joint='Pelvis'); ball(b, p + d * .040 + V(0, 0, -.028), .018, 'glow_sea', 'Pelvis')

@@ -4,6 +4,7 @@
 #include "CoreMinimal.h"
 #include "InputCoreTypes.h"
 #include "LtPen.h"
+#include "LtReel.h"
 #include "../Rules/LtWire.h"
 
 class ALtHands;
@@ -38,7 +39,9 @@ private:
 	enum class EBoard : uint8 { Asking, Failed, Early, Empty, Ready };
 	void Lay(); void Pages();
 	void MainPage(); void LobbyPage(); void PausePage(); void PrivatePage(); void BoardPage(); void SettingsPage(); void ResultPage();
-	void Water(); void Logo(double X, double Y);
+	void Drift(); void Logo(double X, double Y, double W); void Dark(double From, double To, double K);
+	void Best(double X, double W, double A); void Show(double X, double W, double A); void Row(const FLtRow& Q, double X, double Y, double W, double Rh, double A); FString BoardSays(FString& More) const;
+	void Head(const FString& T, double Size); void Rule(double X, double Y, double W, const FLinearColor& C = LtInk::Brass); void Face(lt::Cls C, FVector2D M, double R, const FLinearColor& Rim, double Br = 1);
 	void Zone(double K = 1, FVector2D At = FVector2D::ZeroVector); // what follows is this much larger, growing out of this place
 	void Go(ENav N); // to the next button that way
 	void Ask(); // for the leaderboard
@@ -53,7 +56,7 @@ private:
 	bool Slide(const FString& Id, double X, double Y, double W, double& Value, double Lo, double Hi);
 	void Line(ELtFace F, double X, const FString& T, double Size, const FLinearColor& C, int32 Align = 0); // one line of words, and down to the next
 	void Para(double X, double W, const FString& T, double Size, const FLinearColor& C, int32 Align = 0);
-	void Sheet(const TCHAR* Id, double W); // a panel in the middle that is as tall as what is in it
+	void Sheet(const TCHAR* Id, double W, bool bAside = false); // a panel in the middle, or to the right of whoever stands there, that is as tall as what is in it
 	void Done(double Gap = 0);
 	void Frame(double X, double Y, double W, double Hi);
 	void Then(TFunction<void()> F) { Next = MoveTemp(F); } // once the page has been gone through: it may be about to go away
@@ -70,7 +73,8 @@ private:
 	FBox2D Pane; bool bPane = false; // buttons in a list that scrolls only count where they can be seen
 	FString Now_, SheetId, Grab, Field, Code, Bad; TArray<TCHAR> Typed; FName Bind;
 	TFunction<void()> Next;
-	double SheetX = 0, SheetW = 0, SheetTop = 0, Roll = 0, RollMost = 0; int32 Tab = 0, Told = 1; bool bFromPause = false;
+	double SheetX = 0, SheetW = 0, SheetTop = 0, Roll = 0, RollMost = 0; int32 Tab = 0, Told = 0; bool bFromPause = false;
 	lt::Cls Drawn = lt::Cls::Mill;
-	EBoard Board = EBoard::Asking; TArray<FLtRow> Rows; FLtRow Mine; bool bMine = false, bMineShown = false; TSharedPtr<bool> Asked;
+	FLtReel Reel; double FilmK = 0, FilmT = 0, FilmHold = 0; // how far the film of a skill has come up, how long it has run
+	double BoardAge = 0; bool bAsk = true; EBoard Board = EBoard::Asking; TArray<FLtRow> Rows; FLtRow Mine; bool bMine = false, bMineShown = false; TSharedPtr<bool> Asked;
 };

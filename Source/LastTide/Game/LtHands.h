@@ -7,7 +7,7 @@
 #include "GameFramework/PlayerController.h"
 #include "LtLine.h"
 #include "LtMenu.h"
-#include "../Rules/LtClient.h"
+#include "../Rules/LtReels.h"
 #include "../Rules/LtWire.h"
 #include "LtHands.generated.h"
 
@@ -61,7 +61,7 @@ public:
 	std::unique_ptr<lt::LocalGame> Local;
 	ELtStage Stage = ELtStage::Menu;
 	lt::Room Lobby; lt::Ending Last;
-	FLtEye Eye;
+	FLtEye Eye; double Zoom = 1; // Zoom: how near the match is seen from, for films and tests
 	double Now = 0, BannerA = 0, Veil = 1, Fps = 0, NextAt = 0, AgainAt = 0;
 	bool bNet = false, bRoom = false, bFinished = false;
 	int32 Hover = -1, Wins[2] = { 0, 0 }, Goal = 5, Round = 1; // Wins: yours first
@@ -71,6 +71,7 @@ public:
 	FVector2D Mouse = FVector2D::ZeroVector;
 	UPROPERTY() TMap<FString, TObjectPtr<UTexture2D>> Icons;
 	TUniquePtr<FLtMenu> Menu;
+	bool bFilm = false; // a film of the skills is being made: no display over it
 	bool Paged() const { return Stage != ELtStage::Play || Menu->Over != FLtMenu::EOver::None; } // the mouse belongs to a page, not to the fight
 
 private:
@@ -106,10 +107,14 @@ private:
 	TSharedPtr<SLtScreen> Screen;
 	FLtLine Line;
 	FVector Focus = FVector::ZeroVector, Pan = FVector::ZeroVector;
-	double Shake = 0, ShakeT = 0, StageT = 0, SunAt = 0, Chime = 0, TookTill = 0, Acc = 0, Wall = 0;
+	double Shake = 0, ShakeT = 0, StageT = 0, SunAt = 0, Aside = 0, Chime = 0, TookTill = 0, Acc = 0, Wall = 0;
 	int32 Watch = 0, Drawn = 0, Windowed = -1, Held = -1;
 	FString Took;
 	std::array<double, 5> Cds{};
+
+	// ---- Filming the skills for the main menu, in LtFilm.cpp ----
+	void FilmBegin(const FString& Which); void Filming(); void FilmLens(); void Caught(int32 W, int32 H, const TArray<FColor>& Px); void Cut();
+	lt::Director Act; TArray<lt::Reel> ToFilm; TArray<TArray<FColor>> Strip; int32 Rolled = 0; bool bRolling = false;
 
 	// ---- Played-out tests, in LtTests.cpp ----
 	void TestBegin();

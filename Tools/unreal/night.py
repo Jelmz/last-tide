@@ -37,7 +37,7 @@ if 'textures' in only:
         data = n in ('brush', 'map', 'shade') or n.endswith('_m'); a.set_editor_property('srgb', not data); a.set_editor_property('compression_settings', C.TC_BC7)
         if n in ('map', 'shade') or n.startswith('face_'): a.set_editor_property('address_x', unreal.TextureAddress.TA_CLAMP); a.set_editor_property('address_y', unreal.TextureAddress.TA_CLAMP)
         lib.save_asset(N_ + 'tex/' + n)
-    for f in sorted(glob.glob(HERE + 'icons/*.png')): # the pictures of the skills and the portraits
+    for f in sorted(glob.glob(HERE + 'icons/*.png') + glob.glob(HERE + 'menu/*.png')): # the pictures of the skills, the portraits and the painted pieces of the menu
         n = 'i_' + os.path.basename(f)[:-4]; task = unreal.AssetImportTask(); task.filename = f; task.destination_path = '/Game/Screen'; task.destination_name = n; task.automated = True; task.replace_existing = True; task.save = False; tools.import_asset_tasks([task]); a = lib.load_asset('/Game/Screen/' + n)
         a.set_editor_property('compression_settings', C.TC_EDITOR_ICON); a.set_editor_property('mip_gen_settings', unreal.TextureMipGenSettings.TMGS_SHARPEN0); a.set_editor_property('lod_group', unreal.TextureGroup.TEXTUREGROUP_UI); lib.save_asset('/Game/Screen/' + n)
     import shutil; os.makedirs('C:/Lasttideunreal/LastTide/Content/Cursors', exist_ok=True); [shutil.copy(f, 'C:/Lasttideunreal/LastTide/Content/Cursors/') for f in glob.glob(HERE + 'cursors/*.png')] # plain pictures: Windows draws these itself
@@ -127,14 +127,16 @@ if 'masters' in only:
     m.surface(color=g, rough=m.num('Rough', .9), spec=m.num('Specular', .05), glow=(g, 'Glow'), cut=m.code('return step(0, L);', 'FLOAT1', L=left)).done()
     m = Mat('X_Haze', two_sided=True, blend_mode=unreal.BlendMode.BLEND_ADDITIVE, used_with_nanite=False, **UNLIT); m.out(m.code('return LtHaze(UV, Team) * Seen;', UV=UV(m), Team=m.col('Team', lin('2f86ff'), 0), Seen=m.num('Seen', 0, 6)), 'EMISSIVE_COLOR'); m.done()
     # ---- Skills. The numbers in slots 0 to 7 are given by the game to each thing it draws; a seed below zero is the Sea Channeler's green water.
-    def spell(name, draw, move=None, clear=False, slots=()):
-        m = Mat(name, two_sided=True, blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT if clear else unreal.BlendMode.BLEND_MASKED, used_with_nanite=False, **UNLIT); q = lambda: dict(UV=UV(m), Seed=m.num('Seed', 0, 4), **{k: m.num(k, 0, 5 + i) for i, k in enumerate(slots)})
-        c = m.code('float t = View.GameTime, nv = dot(normalize(N), Parameters.CameraVector); ' + draw, 'FLOAT4', Col=m.col('Col', lin('3f8cff'), 0), Foe=m.num('Foe', 0, 3), Front=m.add('TwoSidedSign'), N=NV(m), Brush=BR(m), **q()); m.out(m.code('return C.rgb * K;', C=c, K=m.num('Bright', 1.2)), 'EMISSIVE_COLOR'); m.out(m.code('return C.a;', 'FLOAT1', C=c), 'OPACITY' if clear else 'OPACITY_MASK')
+    def spell(name, draw, move=None, clear=False, slots=(), bright=1.2):
+        m = Mat(name, two_sided=True, blend_mode=unreal.BlendMode.BLEND_MASKED if not clear else unreal.BlendMode.BLEND_TRANSLUCENT if clear is True else clear, used_with_nanite=False, **UNLIT); q = lambda: dict(UV=UV(m), Seed=m.num('Seed', 0, 4), **{k: m.num(k, 0, 5 + i) for i, k in enumerate(slots)})
+        c = m.code('float t = View.GameTime, nv = dot(normalize(N), Parameters.CameraVector); ' + draw, 'FLOAT4', Col=m.col('Col', lin('3f8cff'), 0), Foe=m.num('Foe', 0, 3), Front=m.add('TwoSidedSign'), N=NV(m), Brush=BR(m), **q()); m.out(m.code('return C.rgb * K;', C=c, K=m.num('Bright', bright)), 'EMISSIVE_COLOR'); m.out(m.code('return C.a;', 'FLOAT1', C=c), 'OPACITY' if clear else 'OPACITY_MASK')
+        if name == 'X_Sun': m.m.set_editor_property('use_translucency_vertex_fog', False)
         if move: m.out(m.code('float t = View.GameTime; ' + move, N=NV(m), **q()), 'WORLD_POSITION_OFFSET')
         m.done()
     spell('X_Water', 'return LtSpunWater(UV, Foe, step(Seed, -.001), abs(Seed), Swirl, Twist, Density, t, Front, nv, Brush, S);', 'return LtWaterMove(UV, t, Seed);', slots=('Swirl', 'Twist', 'Density')); spell('X_Flow', 'return LtRushing(UV, Foe, Seed, Speed, Wind, Torn, t, nv, Brush, S);', 'return LtFlowMove(UV, N, t, Seed);', slots=('Speed', 'Wind', 'Torn'))
     spell('X_Crest', 'return LtBreaking(UV, Foe, Seed, Rolled, t, Front, Brush, S);', 'return LtCrestMove(UV, t, Seed, Rolled, Yaw, Grow);', slots=('Rolled', 'Yaw', 'Grow')); spell('X_Vapor', 'return LtMelting(UV, Foe, Seed, K, Come, Front, Brush, S);', 'return LtVaporMove(UV, t, K, Come, Seed);', slots=('K', 'Come'))
     spell('X_Basin', 'return LtDeepWater(UV, Foe, Life, t, Brush, S);', clear=True, slots=('Life',)); spell('X_Charged', 'return LtCharged2(UV, Foe, Life, t, Brush, S);', clear=True, slots=('Life',)); spell('X_Ring', 'return LtDrawnRune(UV, Foe, t);', clear=True); spell('X_Maelstrom', 'return LtMaelstrom(UV, Foe, Seed, t, Brush, S);')
+    spell('X_Sun', 'return LtDusk(UV, Col, Rise, t, Brush, S);', clear=unreal.BlendMode.BLEND_ALPHA_COMPOSITE, slots=('Rise',), bright=1.) # the low sun behind the menu: its colour is already weighed by how solid it is
     m = Mat('X_Motes', two_sided=True, blend_mode=unreal.BlendMode.BLEND_MASKED, used_with_nanite=False, **UNLIT); c = m.code('float kind = floor(A.x + .5), foe = step(C.b, C.r); if (kind > 6.5) return LtSlashed(UV.y, A.y, foe, Brush, S, View.GameTime * .7); if (abs(kind - 4) < .5) return LtLightning(UV, A.y, foe); return LtMote(kind, UV, A.y, C, B.x, B.y);', 'FLOAT4', UV=UV(m), A=UV(m, 1), B=UV(m, 2), C=m.add('VertexColor'), Brush=BR(m)); m.out(m.code('return C.rgb * K;', C=c, K=m.num('Bright', 1.2)), 'EMISSIVE_COLOR'); m.out(m.code('return C.a;', 'FLOAT1', C=c), 'OPACITY_MASK'); m.done()
 
 def inst(name, master, nums={}, cols={}, texs={}):

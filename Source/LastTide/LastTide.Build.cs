@@ -9,6 +9,6 @@ public class LastTide : ModuleRules
 		CppCompileWarningSettings.UnsafeTypeCastWarningLevel = WarningLevel.Off;
 		bUseUnity = false; // the rules keep small helpers of the same name in separate files
 		PublicIncludePaths.Add(ModuleDirectory);
-		PublicDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "UMG", "Slate", "SlateCore", "Niagara", "WebSockets", "HTTP", "Json", "ProceduralMeshComponent", "ApplicationCore", "RHI", "RenderCore" });
+		PublicDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "UMG", "Slate", "SlateCore", "Niagara", "WebSockets", "HTTP", "Json", "ProceduralMeshComponent", "ApplicationCore", "RHI", "RenderCore", "ImageWrapper" });
 	}
 }

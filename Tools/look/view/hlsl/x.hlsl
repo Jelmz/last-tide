@@ -28,6 +28,8 @@ float4 main(In i) : SV_Target0
 	o = LtMaelstrom(i.uv, foe, seed, t, Brush, S);
 #elif KIND == 10
 	return float4(LtHaze(i.uv, foe > .5 ? LtHex(0xff4632) : LtHex(0x2f86ff)), 0); // adds light, hides nothing
+#elif KIND == 11
+	return LtDusk(i.uv, float3(foe, seed, a), b, t, Brush, S);
 #endif
 	if (o.a < .004) discard; o.rgb *= 1.2; return float4(o.rgb * o.a, o.a);
 }

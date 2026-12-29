@@ -108,12 +108,23 @@ void FLtPen::Icon(const FString& Id, double X, double Y, double Size, const FLin
 {
 	if (const TSharedPtr<FSlateBrush> B = Brush(Id)) FSlateDrawElement::MakeBox(Out, Layer++, Geo.ToPaintGeometry(FVector2D(Size, Size), FSlateLayoutTransform(float(Scale * Z), Real(FVector2D(X, Y)))), B.Get(), ESlateDrawEffect::None, Fade(C, A));
 }
-void FLtPen::Picture(const FString& Id, const TArray<FVector2D>& P, FVector2D Middle, double Across, const FLinearColor& C)
+void FLtPen::Picture(const FString& Id, const TArray<FVector2D>& P, FVector2D Middle, double Across, const FLinearColor& C, double Down)
 {
 	const TSharedPtr<FSlateBrush> B = Brush(Id); if (!B) return; const FSlateResourceHandle H = FSlateApplication::Get().GetRenderer()->GetResourceHandle(*B); if (!H.IsValid()) return;
 	TArray<FSlateVertex> V; TArray<SlateIndex> I; const FSlateRenderTransform& T = Geo.GetAccumulatedRenderTransform(); const FColor K = Fade(C, A).ToFColor(true);
-	for (const FVector2D& Q : P) V.Add(FSlateVertex::Make<ESlateVertexRounding::Disabled>(T, FVector2f(Real(Q)), FVector2f((Q - Middle) / Across + FVector2D(.5, .5)), K));
+	for (const FVector2D& Q : P) V.Add(FSlateVertex::Make<ESlateVertexRounding::Disabled>(T, FVector2f(Real(Q)), FVector2f((Q - Middle) / FVector2D(Across, Down > 0 ? Down : Across) + FVector2D(.5, .5)), K));
 	for (int32 N = 2; N < P.Num(); N++) { I.Add(0); I.Add(N - 1); I.Add(N); }
+	FSlateDrawElement::MakeCustomVerts(Out, Layer++, H, V, I, nullptr, 0, 0);
+}
+void FLtPen::Flow(const FString& Id, FVector2D At, FVector2D Size, double Step, const TArray<double>& Top, const TArray<double>& Foot, const FLinearColor& C)
+{
+	const TSharedPtr<FSlateBrush> B = Brush(Id); if (!B || Top.Num() < 2) return; const FSlateResourceHandle H = FSlateApplication::Get().GetRenderer()->GetResourceHandle(*B); if (!H.IsValid()) return;
+	TArray<FSlateVertex> V; TArray<SlateIndex> I; const FSlateRenderTransform& T = Geo.GetAccumulatedRenderTransform(); const FColor K = Fade(C, A).ToFColor(true);
+	for (int32 N = 0; N < Top.Num(); N++)
+	{
+		for (const double Y : { Top[N], Foot[N] }) { const FVector2D Q(FMath::Min(N * Step, Size.X), FMath::Clamp(Y, 0., Size.Y)); V.Add(FSlateVertex::Make<ESlateVertexRounding::Disabled>(T, FVector2f(Real(At + Q)), FVector2f(Q / Size), K)); }
+		if (N) { const SlateIndex Q = N * 2; I.Append({ SlateIndex(Q - 2), Q, SlateIndex(Q - 1), Q, SlateIndex(Q + 1), SlateIndex(Q - 1) }); }
+	}
 	FSlateDrawElement::MakeCustomVerts(Out, Layer++, H, V, I, nullptr, 0, 0);
 }
 void FLtPen::Clip(double X, double Y, double W, double H) { Out.PushClip(FSlateClippingZone(Geo.ToPaintGeometry(FVector2D(W, H) * Scale * Z, FSlateLayoutTransform(Real(FVector2D(X, Y) - Off))))); }

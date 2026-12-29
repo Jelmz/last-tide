@@ -1,3 +1,5 @@
+#include <filesystem>
+#include <sstream>
 #define private public
 #include "LtHands.h"
 #include "LtScreen.h"
@@ -39,7 +41,7 @@ int main(int argc, char** argv)
 {
 	double Size = 1; std::string Ways; { int n = 0; for (int i = 0; i < argc; i++) { const std::string q = argv[i]; if (q.rfind("size=", 0) == 0) Size = atof(q.c_str() + 5); else if (q.rfind("nav=", 0) == 0) Ways = q.substr(4); else argv[n++] = argv[i]; } argc = n; }
 	std::string what = argv[1]; const bool bCheck = what == "check"; if (bCheck) argc = 2; const double W = argc > 3 ? atof(argv[3]) : 1920, H_ = argc > 4 ? atof(argv[4]) : 1080; SVG = fopen(bCheck ? "/dev/null" : argv[2], "w"); static ALtHands H; H.Menu = std::make_unique<FLtMenu>(H); FLtPrefs::Get().Load(); FLtPrefs::Get().UiScale = Size; FLtPrefs::Get().Kind = Cls::Fossil;
-	static TArray<UTexture2D*> T; auto pic = [&](const char* s) { UTexture2D* t = new UTexture2D{ s }; H.Icons.Add(s, t); }; for (const char* s : SkillIds) pic(s); for (const char* s : ClsIds) { pic((std::string("card_") + s).c_str()); pic((std::string("cls_") + s).c_str()); }
+	static TArray<UTexture2D*> T; auto pic = [&](const char* s) { UTexture2D* t = new UTexture2D{ s }; H.Icons.Add(s, t); }; for (const char* s : SkillIds) pic(s); for (const char* s : { "logo", "logo_wet", "logo_foam", "stroke", "swash", "rule" }) pic(s); for (const char* s : ClsIds) { pic((std::string("card_") + s).c_str()); pic((std::string("cls_") + s).c_str()); }
 	FLtEye& E = H.Eye; E.Wide = W / H_ * 1080; const double FX = 0, FY = 0; FVector Dir(.4545, .4545, .766); E.P = FVector(FX * 100, FY * 100, 0) + Dir * 3780; E.F = (Dir * -1).GetSafeNormal(); E.R = FVector(.7071, -.7071, 0); E.U = FVector(-.5417, -.5417, .6428);
 	Client& G = H.Game; struct S_ { const char* n; Cls c; int t; double sx, sy, hp, was; bool dead; } R[8] = { { "Castaway", Cls::Fossil, 0, -9.4, -1.4, .82, .9 }, { "Marlow", Cls::Sea, 0, -3.4, 4.3, .96, .96 }, { "Brine", Cls::Mill, 0, 4.1, 1.6, .41, .58 }, { "Tamsin", Cls::Lamp, 0, 0, 30, 0, 0, true }, { "Rusk", Cls::Mill, 1, .2, -3., .67, .8 }, { "Wick", Cls::Lamp, 1, 10.2, -2.2, .74, .74 }, { "Hollis", Cls::Sea, 1, 20, 22, 1, 1 }, { "Pike", Cls::Fossil, 1, -22, 18, .22, .22 } };
 	if (argc > 5) { R[0].c = Cls(atoi(argv[5])); FLtPrefs::Get().Kind = R[0].c; }

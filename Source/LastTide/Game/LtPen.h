@@ -41,7 +41,9 @@ struct FLtPen
 	void Bar(double X, double Y, double W, double H, double K, const FLinearColor& C, double Trail = 0);
 	void Text(ELtFace F, FVector2D P, const FString& T, double Size, FLinearColor C, int32 Align = 0, double Border = 5, FLinearColor Ring = FLinearColor(0, 0, 0, .85f));
 	void Icon(const FString& Id, double X, double Y, double Size, const FLinearColor& C);
-	void Picture(const FString& Id, const TArray<FVector2D>& P, FVector2D Middle, double Across, const FLinearColor& C); // cut to any shape
+	void Picture(const FString& Id, const TArray<FVector2D>& P, FVector2D Middle, double Across, const FLinearColor& C, double Down = 0); // cut to any shape
+	void Flow(const FString& Id, FVector2D At, FVector2D Size, double Step, const TArray<double>& Top, const TArray<double>& Foot, const FLinearColor& C); // the part of a picture that lies between two lines running across it
+	void Stroke(const FString& Id, double X, double Y, double W, double H, const FLinearColor& C) { Picture(Id, { { X, Y }, { X + W, Y }, { X + W, Y + H }, { X, Y + H } }, { X + W / 2, Y + H / 2 }, W, C, H); } // a brush stroke, stretched to fit
 	void Clip(double X, double Y, double W, double H); void Unclip();
 
 	static void Begin(const TMap<FString, TObjectPtr<UTexture2D>>* Icons); static void End();

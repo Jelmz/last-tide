@@ -28,6 +28,7 @@ class ALtFighter : public AActor
 public:
 	ALtFighter();
 	void Setup(lt::Cls InKind, int32 InSide, bool bInDummy);
+	lt::Cls Who() const { return Kind; }
 	void Show(const lt::ViewUnit& U, float Dt);
 	void CastSkill(lt::Skill K);
 	void FollowTick(AActor* Leader); // is posed after the leader has said what to do

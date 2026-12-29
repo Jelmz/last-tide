@@ -80,10 +80,12 @@ Every step is judged on pictures from the same three views as the Godot baseline
 
 | In the Godot game | In Unreal |
 |---|---|
-| Skill clips when pointing at a skill in the menu | Picture and text only |
+| Skill clips when pointing at a skill in the menu | Written, not filmed: `-ltfilm=all` makes them and needs the graphics card. Until then the skill's picture stands in their place |
 | Launcher and updater | Comes with packaging |
 
 Different on purpose: the first start copies the name, player id and fighter from the Godot game's settings, so the leaderboard place carries over. The Godot file is only read.
+
+The main menu is new: whoever you pick stands among red lilies on the west shore, between the wrecks and a lit chapel, with a painted sun behind them (`X_Sun`, `LtDusk` in `Shaders/LtNight.ush`). The tide comes and goes inside the letters of the name, the choices sit on strokes of paint, and the five best of the leaderboard are always in sight, with your own place under them. Pointing at a skill puts its film there instead. The whole leaderboard has a podium for the first three. The art is made by `Tools/look/menu_art.py`; the films by `LtFilm.cpp` from the scenes in `Rules/LtReels.h`, which `Tools/reels.cpp` checks: every skill must land in its film.
 
 The menus go further than Godot's here: arrows, Tab, Enter and Space reach and work every button, slider and key binding, and **Interface size** (Settings, Game, 70 to 140%) scales the match display as well as the pages. Parts that would run into each other stop growing first. Written and checked with `Tools/screens`; not yet run in Unreal.
 

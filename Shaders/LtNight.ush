@@ -113,3 +113,19 @@ float3 LtHeroSheet(float3 wp, float3 n, float3 v, float3 lit, float3 dark, float
 	float skin = smoothstep(.7, .8, map.b), hair = smoothstep(.2, .3, map.b) - skin; float3 deep = team.r > team.b ? LtHex(0x5a0a26) : LtHex(0x10225e);
 	base = lerp(lit, lit * team, map.g); return LtHeroAs(wp, n, v, 1, base, lerp(dark, dark * deep * 4.2, map.g), float3(map.r, hair, skin), 0, at, Brush, S);
 }
+
+// ---- The sun of the main menu: the last of it, huge and low behind whoever stands there, painted in broad strokes with cloud drawn across it.
+// tint: the colour of the fighter in front, which its glow takes on a little. rise: 0 to 1 as somebody new steps up. rgb is light already multiplied by alpha.
+float4 LtDusk(float2 uv, float3 tint, float rise, float t, Texture2D Brush, SamplerState S)
+{
+	float2 p = uv * 2 - 1; float R = .36 * lerp(.86, 1, rise), a = atan2(p.y, p.x), r = length(p);
+	float grain = Brush.SampleLevel(S, p * float2(.55, 1.5) + float2(t * .0010, 0), 0).r - .5, soft = Brush.SampleLevel(S, p * .8 + .31, 0).g - .5; float e = r + grain * .012 + soft * .010;
+	float disc = 1 - smoothstep(R - .004, R + .004, e), h = p.y / R * .5 + .5; // h: 0 at the top of the disc, 1 at its foot
+	float3 c = lerp(LtHex(0xffdc92), LtHex(0xff9a48), smoothstep(.05, .50, h + grain * .22)); c = lerp(c, LtHex(0xe8442c), smoothstep(.45, .85, h + grain * .22)); c = lerp(c, LtHex(0x8a1c30), smoothstep(.82, 1.05, h + grain * .2));
+	c = lerp(c, LtHex(0xffe6b0), smoothstep(R - .030, R - .016, e) * (1 - smoothstep(.25, .70, h)) * .55); // its upper edge burns
+	float bank = Brush.SampleLevel(S, float2(p.x * .42 + t * .0016, p.y * 1.9 + .13), 0).r * .62 + Brush.SampleLevel(S, float2(p.x * .16 - t * .0008, p.y * .7 + .4), 0).g * .38; // long cloud, thicker toward the sea
+	float cl = smoothstep(.60 - .20 * smoothstep(.35, 1., h), .64 - .20 * smoothstep(.35, 1., h), bank) * smoothstep(.16, .42, h), lip = smoothstep(.0, .05, bank - (.60 - .20 * smoothstep(.35, 1., h))) * (1 - smoothstep(.05, .10, bank - (.60 - .20 * smoothstep(.35, 1., h))));
+	c = lerp(c, lerp(LtHex(0x5c1830), LtHex(0x2a1436), smoothstep(.5, 1.1, h)), cl * .88); c = lerp(c, LtHex(0xffb868), lip * cl * .75 * (1 - smoothstep(.7, 1., h)));
+	float out_ = max(0, r - R), glow = exp(-out_ * 9) * .50 + exp(-out_ * 3.2) * .26; glow *= (1 - smoothstep(.72, .98, r)) * (1 + grain * .35); float3 halo = lerp(LtHex(0xff8a40), tint, .30) * glow;
+	float low = 1 - smoothstep(.96, 1.18, h); disc *= low; return float4((c * 1.18 * disc + halo * (1 - disc) * rise * lerp(.45, 1, low)), disc); // sinks into the haze above the sea
+}

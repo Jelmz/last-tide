@@ -31,7 +31,9 @@ using namespace lt;
 namespace
 {
 	const FVector CamDir = FVector(.4545, .4545, .766); constexpr double HalfFov = 15;
-	const FVector2D Stand(-75.39, -45.71); // by the chapel, where whoever you pick in the menu stands
+	const FVector2D Stand(-66, 10.2); // among the lilies on the west shore, between the wrecks and a lit chapel: where whoever you pick in the menu stands
+	const FVector StandFrom = LtLook::At(-61.45, 15.95, 1.35), StandTo = LtLook::At(-65.83, 10.05, 1.93); // seen from low down, looking straight into the sunset
+	const double Back[4] = { 0, 0, 1.75, 1.25 }; // tiles further away for those with a tall staff
 	FString Str(const std::string& S) { return FString(UTF8_TO_TCHAR(S.c_str())); }
 	std::string Std(const FString& S) { return std::string(TCHAR_TO_UTF8(*S)); }
 	double Toward(double A, double B, double D) { return A < B ? FMath::Min(B, A + D) : FMath::Max(B, A - D); }
@@ -59,12 +61,16 @@ void ALtHands::BeginPlay()
 	Cam = GetWorld()->SpawnActor<ACameraActor>(); Cam->GetCameraComponent()->bConstrainAspectRatio = false; Cam->GetCameraComponent()->bOverrideAspectRatioAxisConstraint = true; Cam->GetCameraComponent()->SetAspectRatioAxisConstraint(EAspectRatioAxisConstraint::AspectRatio_MaintainXFOV); /* the angle handed over is the one across, whatever the shape of the screen */ SetViewTarget(Cam);
 	Hero = NewObject<UPointLightComponent>(Cam); Hero->SetMobility(EComponentMobility::Movable); Hero->bUseInverseSquaredFalloff = false; Hero->LightFalloffExponent = 2.2f; Hero->SetAttenuationRadius(945); Hero->SetLightColor(FLinearColor(1, .64f, .39f)); Hero->SetIntensity(0); Hero->SetCastShadows(false); Hero->VolumetricScatteringIntensity = 0; Hero->SetLightingChannels(true, true, false); Hero->RegisterComponent();
 	Sun = NewObject<UStaticMeshComponent>(Cam); Sun->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"))); Sun->SetMaterial(0, LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Look/X_Sun.X_Sun"))); Sun->SetCollisionEnabled(ECollisionEnabled::NoCollision); Sun->SetCastShadow(false); Sun->bVisibleInRayTracing = false; Sun->bAffectDynamicIndirectLighting = false; Sun->RegisterComponent();
-	Sun->SetWorldTransform(FTransform(FRotationMatrix::MakeFromXY(FVector::XAxisVector, -FVector::ZAxisVector).ToQuat(), LtLook::At(Stand.X, Stand.Y - 125, 11), FVector(170)));
+	{ // a sheet far out over the sea, square to the menu's camera and just off the middle of its picture
+		const FVector F = (StandTo - StandFrom).GetSafeNormal(), R = FVector::CrossProduct(FVector::UpVector, F).GetSafeNormal(), U = FVector::CrossProduct(F, R); const double T = FMath::Tan(FMath::DegreesToRadians(HalfFov));
+		Sun->SetWorldTransform(FTransform(FRotationMatrix::MakeFromXY(R, -U).ToQuat(), StandFrom + (F - R * .03 * T * 16 / 9 - U * .02 * T) * 26000, FVector(176)));
+	}
 	for (TActorIterator<APointLight> It(GetWorld()); It; ++It) if (UPointLightComponent* L = Cast<UPointLightComponent>(It->GetLightComponent())) { Lamps.Add(L); Lit.Add(L->Intensity); }
 	float Lampish = 1; if (FParse::Value(FCommandLine::Get(), TEXT("-ltlamps="), Lampish)) for (float& Q : Lit) Q *= Lampish; // -ltlamps=3 to try them brighter, -ltlampshade to try them without shadows
 	if (FParse::Param(FCommandLine::Get(), TEXT("ltlampshade"))) for (UPointLightComponent* L : Lamps) L->SetCastShadows(false);
 	Fx = GetWorld()->SpawnActor<ALtFx>(); Noise = NewObject<ULtNoise>(this); Noise->Begin(GetWorld());
 	for (const char* S : SkillIds) { const FString N(S); if (UTexture2D* T = LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/Screen/i_%s.i_%s"), *N, *N))) Icons.Add(N, T); }
+	for (const TCHAR* N : { TEXT("logo"), TEXT("logo_wet"), TEXT("logo_foam"), TEXT("stroke"), TEXT("swash"), TEXT("rule") }) if (UTexture2D* T = LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/Screen/i_%s.i_%s"), N, N))) Icons.Add(N, T);
 	for (const char* S : ClsIds) { const FString N = FString(TEXT("card_")) + S; if (UTexture2D* T = LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/Screen/i_%s.i_%s"), *N, *N))) Icons.Add(N, T); }
 	Game.OnEvent = [this](const lt::Event& E, const Snapshot& S) { Happened(E, S); };
 	Game.Pick = [this]() { int32 I = PickAt(Mouse); if (I < 0 && std::hypot(Game.Glide.X, Game.Glide.Y) > .3) { const FVector2D G = Ground(Mouse) - FVector2D(Game.Glide.X, Game.Glide.Y); I = PickAt(Eye.Screen(LtLook::At(G.X, G.Y))); } return I; }; // while the camera is still coming after a teleport, whoever will be under the mouse when it gets there
@@ -137,7 +143,7 @@ void ALtHands::ToMenu(const FString& Note)
 }
 void ALtHands::StageUp(Cls Kind)
 {
-	static const uint32 Tint[4] = { 0xd8315a, 0x3f6bf0, 0x159c93, 0x8f6cf0 }; Clear(); ALtFighter* A = GetWorld()->SpawnActor<ALtFighter>(); A->Setup(Kind, 0, false); A->FollowTick(this); Fighters.Add(A); StageT = 0; SunAt = Now;
+	static const uint32 Tint[4] = { 0xc8324a, 0x2f7ae0, 0x17a09a, 0x8a4a6e }; Clear(); // how the light round the sun leans ALtFighter* A = GetWorld()->SpawnActor<ALtFighter>(); A->Setup(Kind, 0, false); A->FollowTick(this); Fighters.Add(A); StageT = 0; SunAt = Now;
 	const FLinearColor C(FColor(Tint[int(Kind)] >> 16 & 255, Tint[int(Kind)] >> 8 & 255, Tint[int(Kind)] & 255)); Sun->SetCustomPrimitiveDataVector3(0, FVector(C.R, C.G, C.B)); Sun->SetVisibility(true); Pan = FVector::ZeroVector;
 }
 void ALtHands::Present(Cls Kind, bool bNew) { if (Stage == ELtStage::Play) return; if (bNew || Fighters.IsEmpty()) StageUp(Kind); if (Fighters.Num() && Fighters[0]) Fighters[0]->Flourish(); }
@@ -300,14 +306,20 @@ void ALtHands::Frame(float Dt)
 	Hover = Game.bOwn && !Paged() ? PickAt(Mouse) : -1; CurrentMouseCursor = Paged() ? (Menu->Pointing() ? EMouseCursor::Hand : EMouseCursor::Default) : Game.Locked >= 0 ? EMouseCursor::GrabHandClosed : Hover >= 0 ? EMouseCursor::Crosshairs : EMouseCursor::Default; Words(Dt); // red over an enemy, with a ring once locked on
 	if (World) { UKismetMaterialLibrary::SetVectorParameterValue(this, World, TEXT("Hero"), FLinearColor(Focus.X, Focus.Y, Game.bOwn ? Focus.Z : -99999, 0)); UKismetMaterialLibrary::SetScalarParameterValue(this, World, TEXT("Tide"), bRoom ? Arena + 1.5 : TideRadius(V.K) + (V.K > Tide::Start ? 0 : 1.5)); }
 }
-// Behind the menu and the lobby: whoever you picked, by the chapel, with the sun low behind them.
+// Behind the menu and the lobby: whoever you picked, on the shore, with the sun low behind them. In a lobby they stand to the left of the page.
 void ALtHands::Idle(float Dt)
 {
 	static const View Nothing; StageT += Dt; Focus = LtLook::At(Stand.X, Stand.Y); Sun->SetCustomPrimitiveDataFloat(5, 1 - FMath::Pow(1 - FMath::Clamp((Now - SunAt) / .7, 0., 1.), 3)); Hero->SetIntensity(0);
-	ViewUnit U; U.X = Stand.X; U.Y = Stand.Y; U.Hp = U.Max = 1; U.Flags = Alive; U.Face = HALF_PI - (.35 + FMath::Sin(StageT * .25) * .25); if (Fighters.Num() && Fighters[0]) Fighters[0]->Show(U, Dt);
-	const FVector At = Focus + FVector(0, 0, 145); Look(At, At + FVector(20 + FMath::Sin(StageT * .13) * 25, 640, 35)); Fx->Frame(Nothing, Game, Fighters, Dt, Eye.P, Focus); Noise->Frame(Nothing, Dt, Eye.P, Focus); Flames(); Warmth();
+	ViewUnit U; U.X = Stand.X; U.Y = Stand.Y; U.Hp = U.Max = 1; U.Flags = Alive; U.Face = HALF_PI - (.92 + FMath::Sin(StageT * .25) * .10); if (Fighters.Num() && Fighters[0]) Fighters[0]->Show(U, Dt);
+	Aside = Toward(Aside, Stage == ELtStage::Lobby && Eye.Wide > 1520 ? 1 : 0, Dt * 1.6); const FVector R = FVector::CrossProduct(FVector::UpVector, StandTo - StandFrom).GetSafeNormal(), Sway = R * (FMath::Sin(StageT * .13) * 14) + FVector(0, 0, FMath::Sin(StageT * .19) * 4); // never quite still
+	const double Far = Fighters.Num() && Fighters[0] ? Back[int(Fighters[0]->Who())] * 100 : 0;
+	Look(StandTo + Sway * .3 + FVector(0, 0, Far * .16) + R * (115 * FMath::SmoothStep(0., 1., Aside)), StandFrom + Sway - (StandTo - StandFrom).GetSafeNormal2D() * Far); Fx->Frame(Nothing, Game, Fighters, Dt, Eye.P, Focus); Noise->Frame(Nothing, Dt, Eye.P, Focus); Flames(); Warmth();
 	Hover = -1; CurrentMouseCursor = Menu->Pointing() ? EMouseCursor::Hand : EMouseCursor::Default; Veil = Toward(Veil, 0, Dt * 2.2);
 	if (World) { UKismetMaterialLibrary::SetVectorParameterValue(this, World, TEXT("Hero"), FLinearColor(0, 0, -99999, 0)); UKismetMaterialLibrary::SetScalarParameterValue(this, World, TEXT("Tide"), Arena + 1.5); }
+}
+void ALtHands::FilmLens() // the whole scene of a film, from where the match is seen
+{
+	const Vec M = Reel::Middle(); Focus = LtLook::At(M.X, M.Y); Pan = FVector::ZeroVector; const FVector At = Focus + FVector(0, 0, 90); Look(At, At + CamDir * (Act.R.Wide * 50 * 9 / 16 / FMath::Tan(FMath::DegreesToRadians(HalfFov)))); Hero->SetWorldLocation(Focus + FVector(80, 80, 420));
 }
 void ALtHands::Look(const FVector& At, const FVector& Place)
 {
@@ -316,6 +328,7 @@ void ALtHands::Look(const FVector& At, const FVector& Place)
 }
 void ALtHands::Watching(float Dt)
 {
+	if (bFilm) { FilmLens(); return; }
 	const View& V = Game.Shown; const ViewUnit* T = nullptr;
 	static const bool bFight = FParse::Param(FCommandLine::Get(), TEXT("ltwatch")); // in a test the camera keeps to the thick of the fight
 	if (bFight && !bRoom) { double Least = 1e9; for (int32 I = 0; I < int32(V.U.size()); I++) if (V.U[I].Is(Alive) && I != Game.Me) { double D = I == Watch ? -4 : 0; for (int32 J = 0; J < int32(V.U.size()); J++) if (V.U[J].Is(Alive) && J != Game.Me) D += FMath::Min(40., std::hypot(V.U[J].X - V.U[I].X, V.U[J].Y - V.U[I].Y)); if (D < Least) { Least = D; T = &V.U[I]; } } if (T) Watch = int32(T - V.U.data()); }

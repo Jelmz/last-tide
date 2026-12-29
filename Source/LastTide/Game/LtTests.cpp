@@ -27,11 +27,12 @@ void ALtHands::TestBegin()
 {
 	const TCHAR* L = FCommandLine::Get(); FString Who, S; FParse::Value(L, TEXT("-ltout="), Out);
 	if (FParse::Value(L, TEXT("-ltdo="), S)) { bScript = true; bReal = FParse::Param(L, TEXT("lthands")); if (!FFileHelper::LoadFileToStringArray(Do, *S)) UE_LOG(LogTemp, Error, TEXT("LT no steps in %s"), *S); return; }
+	if (FParse::Value(L, TEXT("-ltfilm="), S, false)) { FilmBegin(S); return; }
 	if (!FParse::Value(L, TEXT("-ltplay="), Who)) return; bScript = true;
 	if (FParse::Value(L, TEXT("-ltshots="), S, false)) { TArray<FString> P; S.ParseIntoArray(P, TEXT(",")); for (const FString& Q : P) Shots.Add(FCString::Atod(*Q)); } Left = Shots;
 	for (int32 I = 0; I < 4; I++) if (Who == ClsIds[I] || Who == TEXT("all")) Queue.Add(Cls(I)); if (Queue.IsEmpty()) Queue.Add(Cls::Mill);
 }
-void ALtHands::Test(float Dt) { if (Do.Num()) Steps(Dt); else Script(Dt); }
+void ALtHands::Test(float Dt) { if (bFilm) Filming(); else if (Do.Num()) Steps(Dt); else Script(Dt); }
 void ALtHands::Shoot(const FString& Name) const { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Film") / Name + TEXT(".png"), true, false); }
 
 // A hidden game has a pointer of its own. A test may only move that one, never the pointer of whoever is using the computer, so it first makes sure they are two.
