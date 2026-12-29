@@ -16,13 +16,14 @@ using LtLook::At;
 namespace
 {
 	constexpr int32 MostQuads = 5000;
+	constexpr double Candles = 7; // what one unit of a skill's light is worth beside the lamps of the island
 	// Count, seconds, spread, slowest, fastest, pull, smallest, largest, three colours, shape, long along its flight. Colours are light, not screen values.
 	struct FRecipe { int32 N; float Life, Spread, V0, V1, Fall, S0, S1; FVector3f A, B, C; uint8 Kind; bool bLong, bThree; float Box = 0, BoxUp = 0; };
 	const FRecipe Recipes[int(ELtPuff::Count)] = {
 		{ 34, .70f, 65, 3, 10, -19, .10f, .30f, { .72f, .008f, .035f }, { .36f, 0, .02f }, {}, 0, true, false },
 		{ 7, .45f, 80, .8f, 3, -2, .5f, 1.2f, { .62f, .012f, .04f }, { .30f, 0, .02f }, {}, 2, false, false },
 		{ 110, 1, 85, 3, 13, -20, .12f, .42f, { .75f, .008f, .035f }, { .34f, 0, .02f }, {}, 0, true, false },
-		{ 16, .85f, 88, 1.5f, 6, .6f, .6f, 1.6f, { .147f, .107f, .214f }, { .047f, .033f, .107f }, {}, 2, false, false },
+		{ 11, .70f, 88, 1.5f, 6, .6f, .45f, 1.15f, { .33f, .255f, .235f }, { .19f, .145f, .165f }, {}, 2, false, false },
 		{ 22, .45f, 80, 4, 13, -9, .16f, .42f, { 1, 1, 1 }, { 1, 1, 1 }, {}, 1, false, false },
 		{ 26, .80f, 60, .4f, 2.8f, 2.4f, .08f, .22f, { 1, 1, 1 }, { 1, 1, 1 }, {}, 1, false, false },
 		{ 26, .75f, 75, 2, 9, -14, .10f, .36f, { .75f, .95f, 1 }, { .22f, .55f, .75f }, {}, 0, true, false },
@@ -60,8 +61,8 @@ UStaticMeshComponent* ALtFx::Model(FThing& T, const TCHAR* Mesh, const TCHAR* St
 }
 void ALtFx::Shine(FThing& T, int32 Team, double Power, double Reach, double Up)
 {
-	UPointLightComponent* L = NewObject<UPointLightComponent>(this); L->SetupAttachment(T.Root); L->SetMobility(EComponentMobility::Movable); L->bUseInverseSquaredFalloff = false; L->LightFalloffExponent = 2.6f;
-	L->SetCastShadows(false); L->SetAttenuationRadius(Reach * 105); L->SetLightColor(FMath::Lerp(LtLook::Side(Team), FLinearColor::White, .15f)); L->SetRelativeLocation(FVector(0, 0, Up * 100)); L->SetIntensity(Power * .75); L->VolumetricScatteringIntensity = .5f;
+	UPointLightComponent* L = NewObject<UPointLightComponent>(this); L->SetupAttachment(T.Root); L->SetMobility(EComponentMobility::Movable); L->IntensityUnits = ELightUnits::Candelas; L->SetSourceRadius(12);
+	L->SetCastShadows(false); L->SetAttenuationRadius(Reach * 105); L->SetLightColor(FMath::Lerp(LtLook::Side(Team), FLinearColor::White, .15f)); L->SetRelativeLocation(FVector(0, 0, Up * 100)); L->SetIntensity(Power * Candles); L->VolumetricScatteringIntensity = 0;
 	L->RegisterComponent(); T.Light = L; T.Power = Power;
 }
 ALtFx::FThing& ALtFx::Keep(uint64 K, int32 Team)
@@ -100,9 +101,9 @@ void ALtFx::Glow(const FVector& P, const FLinearColor& C, double Power, double R
 {
 	if (Flashes.IsEmpty()) for (int32 I = 0; I < 14; I++)
 	{
-		UPointLightComponent* L = NewObject<UPointLightComponent>(this); L->SetupAttachment(Here); L->SetUsingAbsoluteLocation(true); L->bUseInverseSquaredFalloff = false; L->LightFalloffExponent = 2.4f; L->SetCastShadows(false); L->SetVisibility(false); L->RegisterComponent(); FFlash F; F.L = L; Flashes.Add(F);
+		UPointLightComponent* L = NewObject<UPointLightComponent>(this); L->SetupAttachment(Here); L->SetUsingAbsoluteLocation(true); L->IntensityUnits = ELightUnits::Candelas; L->SetSourceRadius(12); L->SetCastShadows(false); L->SetVisibility(false); L->RegisterComponent(); FFlash F; F.L = L; Flashes.Add(F);
 	}
-	FFlash& F = Flashes[NextFlash]; NextFlash = (NextFlash + 1) % Flashes.Num(); F.Age = 0; F.Life = Life; F.Power = Power * .75; F.L->SetWorldLocation(P); F.L->SetLightColor(C); F.L->SetAttenuationRadius(Reach * 105); F.L->SetIntensity(F.Power); F.L->SetVisibility(true);
+	FFlash& F = Flashes[NextFlash]; NextFlash = (NextFlash + 1) % Flashes.Num(); F.Age = 0; F.Life = Life; F.Power = Power * Candles; F.L->SetWorldLocation(P); F.L->SetLightColor(C); F.L->SetAttenuationRadius(Reach * 105); F.L->SetIntensity(F.Power); F.L->SetVisibility(true);
 }
 void ALtFx::Burst(uint8 Kind, const FVector& P, double W, const FLinearColor& C, double Life, float From) { Marks.Add({ P, FVector(W * 50, 0, 0), FVector(0, W * 50, 0), C, 0, float(Life), From, Kind }); }
 void ALtFx::Streak(const FVector& A, const FVector& B, double W, const FLinearColor& C, double Life, uint8 Kind)
@@ -112,8 +113,18 @@ void ALtFx::Streak(const FVector& A, const FVector& B, double W, const FLinearCo
 }
 void ALtFx::Bolt(const FVector& A, const FVector& B, const FLinearColor& C)
 {
-	const int32 N = FMath::Max(3, int32(FVector::Dist(A, B) / 90)); FVector Prev = A; const FVector Side = FVector::CrossProduct(B - A, FVector::UpVector).GetSafeNormal();
-	for (int32 I = 1; I <= N; I++) { FVector P = FMath::Lerp(A, B, double(I) / N); if (I < N) P += Side * Bell() * 40 + FVector(0, 0, Bell() * 30); Streak(Prev, P, .42, C, .17, 4); Prev = P; }
+	// One strong stroke with two thinner ones wandering beside it, each throwing short forks that die out.
+	auto Run = [&](auto& Self, const FVector& P, const FVector& Q, double W, float Fork) -> void
+	{
+		const double Len = FVector::Dist(P, Q); if (Len < 5) return; const FVector D = (Q - P) / Len, Side = FVector::CrossProduct(D, FVector::UpVector).GetSafeNormal(); const int32 N = FMath::Max(3, int32(Len / 50)); FVector Prev = P;
+		for (int32 I = 1; I <= N; I++)
+		{
+			FVector X = FMath::Lerp(P, Q, double(I) / N); if (I < N) X += Side * Bell() * 24 + FVector(0, 0, Bell() * 16);
+			Streak(Prev, X, W * (1 - .5 * I / N), C, .17, 4); if (Fork > 0 && FMath::FRand() < Fork) Self(Self, X, X + D * Rnd(60, 160) + Side * Rnd(-130, 130) + FVector(0, 0, Rnd(-70, 30)), W * .5, 0);
+			Prev = X;
+		}
+	};
+	Run(Run, A, B, .30, .45f); Run(Run, A, B + FVector(Bell() * 20, Bell() * 20, -50), .16, .3f); Run(Run, A, B + FVector(Bell() * 20, Bell() * 20, 50), .14, .2f);
 }
 void ALtFx::Vapor(const FVector& P, int32 Team, bool bCome)
 {
@@ -131,7 +142,7 @@ void ALtFx::Frame(const View& V, const Client& C, const TArray<TObjectPtr<ALtFig
 		FThing& N = Keep(Key(KShot, Q.Id), Q.Team); const FVector P = At(Q.X, Q.Y), Dir(FMath::Cos(Q.A), FMath::Sin(Q.A), 0); const double Yaw = FMath::RadiansToDegrees(Q.A) - 90;
 		if (!N.bKnown) switch (Q.K)
 		{
-		case Skill::Spout: Model(N, TEXT("w_in"), TEXT("X_Water"), Q.Team, 4, 5, .8f); Model(N, TEXT("w_out"), TEXT("X_Water"), Q.Team, 2.6f, 5, .38f); Shine(N, Q.Team, 2.6, 6.5, 1.5); break;
+		case Skill::Spout: Model(N, TEXT("w_in"), TEXT("X_Water"), Q.Team, 4, 5, .95f); Model(N, TEXT("w_out"), TEXT("X_Water"), Q.Team, 2.6f, 5, .62f); for (UPrimitiveComponent* W : N.Parts) W->SetCustomPrimitiveDataFloat(4, -Rnd(1, 9)); Shine(N, Q.Team, 2.6, 6.5, 1.5); break; // a seed below zero is the Sea Channeler's green water
 		case Skill::Tusk: Model(N, TEXT("b_jet"), TEXT("X_Flow"), Q.Team, 5, 2.6f, .34f); N.bWet = true; Shine(N, Q.Team, 2.2, 5, .2); break;
 		case Skill::Ammo: Model(N, TEXT("b_ball"), TEXT("X_Flow"), Q.Team, 1.6f, 3, 0); Model(N, TEXT("b_orb"), TEXT("X_Water"), Q.Team, 5, 4, .55f); N.bWet = true; Shine(N, Q.Team, 2.4, 6, .4); break;
 		default: { UStaticMeshComponent* M = Model(N, TEXT("g_crest"), TEXT("X_Crest"), Q.Team, 1, 0, 1); M->BoundsScale = 200; M->UpdateBounds(); N.bFlat = true; Shine(N, Q.Team, 1.6, 7, .8); }
@@ -166,7 +177,7 @@ void ALtFx::Frame(const View& V, const Client& C, const TArray<TObjectPtr<ALtFig
 			USkeletalMeshComponent* B = NewObject<USkeletalMeshComponent>(this); B->SetupAttachment(N.Root); B->SetSkeletalMeshAsset(Fetch<USkeletalMesh>(Loaded, TEXT("/Game/Fighters/trap/trap/SkeletalMeshes/trap.trap"))); B->SetCollisionEnabled(ECollisionEnabled::NoCollision); B->RegisterComponent(); N.Parts.Add(B);
 			const FLinearColor K = LtLook::Side(Q.Team); B->SetCustomPrimitiveDataFloat(0, K.R); B->SetCustomPrimitiveDataFloat(1, K.G); B->SetCustomPrimitiveDataFloat(2, K.B); Shine(N, Q.Team, 3.4, 7.5, 1.1); Puff(ELtPuff::Dust, At(Q.X, Q.Y, .2));
 		}
-		const double K = Wide((T - N.Born) / .16); N.Was = At(Q.X, Q.Y); N.Size = FVector(1.15 + .2 * FMath::Sin(K * PI)); N.Root->SetWorldLocation(At(Q.X, Q.Y, (1 - K) * 1.2)); N.Root->SetWorldScale3D(N.Size); N.Light->SetIntensity((2.8 + FMath::Sin(T * 31 + Q.Id) * .7) * .75);
+		const double K = Wide((T - N.Born) / .16); N.Was = At(Q.X, Q.Y); N.Size = FVector(1.15 + .2 * FMath::Sin(K * PI)); N.Root->SetWorldLocation(At(Q.X, Q.Y, (1 - K) * 1.2)); N.Root->SetWorldScale3D(N.Size); N.Light->SetIntensity((2.8 + FMath::Sin(T * 31 + Q.Id) * .7) * Candles);
 	}
 	for (const FieldRow& Q : V.F) Field(Q);
 	for (const PetRow& Q : V.M)
@@ -174,7 +185,7 @@ void ALtFx::Frame(const View& V, const Client& C, const TArray<TObjectPtr<ALtFig
 		FThing& N = Keep(Key(KPet, Q.Id), Q.Team); const FVector P = At(Q.X, Q.Y);
 		if (!N.bKnown)
 		{
-			USkeletalMeshComponent* B = NewObject<USkeletalMeshComponent>(this); B->SetupAttachment(N.Root); B->SetSkeletalMeshAsset(Fetch<USkeletalMesh>(Loaded, TEXT("/Game/Fighters/levi/levi/SkeletalMeshes/levi.levi"))); B->SetCollisionEnabled(ECollisionEnabled::NoCollision); B->SetRelativeScale3D(FVector(1.25)); B->SetAnimInstanceClass(ULtBody::StaticClass()); B->RegisterComponent(); N.Parts.Add(B);
+			USkeletalMeshComponent* B = NewObject<USkeletalMeshComponent>(this); B->SetupAttachment(N.Root); B->SetSkeletalMeshAsset(Fetch<USkeletalMesh>(Loaded, TEXT("/Game/Fighters/levi/levi/SkeletalMeshes/levi.levi"))); B->SetLightingChannels(false, true, false); B->SetForcedLOD(2); B->SetCollisionEnabled(ECollisionEnabled::NoCollision); B->SetRelativeScale3D(FVector(1.25)); B->SetAnimInstanceClass(ULtBody::StaticClass()); B->RegisterComponent(); N.Parts.Add(B);
 			if (ULtBody* A = Cast<ULtBody>(B->GetAnimInstance())) { for (const TCHAR* S : { TEXT("idle"), TEXT("bite") }) A->Clips.Add(S, Fetch<UAnimSequence>(Loaded, FString::Printf(TEXT("/Game/Fighters/levi/levi/SkeletalMeshes/levi%s.levi%s"), S, S))); A->bSwings = false; A->Play("idle", 1, 0, true); A->At = FMath::FRand(); }
 			const FLinearColor K = LtLook::Side(Q.Team); B->SetCustomPrimitiveDataFloat(0, K.R); B->SetCustomPrimitiveDataFloat(1, K.G); B->SetCustomPrimitiveDataFloat(2, K.B);
 			UStaticMeshComponent* W = Model(N, TEXT("g_flat"), TEXT("X_Basin"), Q.Team, 1); W->SetUsingAbsoluteRotation(true); W->SetRelativeLocation(FVector(0, 0, 9)); Shine(N, Q.Team, 1.4, 5, 3.6); Puff(ELtPuff::Spray, P + FVector(0, 0, 40)); N.Was = P; // it rises out of its own patch of deep water
@@ -183,7 +194,7 @@ void ALtFx::Frame(const View& V, const Client& C, const TArray<TObjectPtr<ALtFig
 		if (Gap > 600 && N.Up >= 1) { N.Up = .3; Puff(ELtPuff::Spray, P + FVector(0, 0, 50)); Puff(ELtPuff::Dust, P); }
 		if (Gap > 2 && Gap < 400) N.Root->SetWorldRotation(FQuat::Slerp(N.Root->GetComponentQuat(), FRotator(0, D.Rotation().Yaw - 90, 0).Quaternion(), FMath::Min(1., Dt * 9.)));
 		N.Was = P; N.Root->SetWorldLocation(P); N.Parts[0]->SetRelativeLocation(FVector(0, 0, (-1 - (1 - N.Up) * (1 - N.Up) * 4 + .07 * FMath::Sin(T * 1.7)) * 100)); N.Parts[1]->SetRelativeScale3D(FVector(5.2 * FMath::Clamp(.2 + N.Up, .2, 1.)));
-		N.Parts[0]->SetCustomPrimitiveDataFloat(6, 1 - Q.Hp); N.Parts[0]->SetCustomPrimitiveDataFloat(7, 0); if (Gap > 1 && FMath::FRand() < Dt * 12) Puff(ELtPuff::Spray, P + FVector(Bell() * 80, Bell() * 80, 10));
+		N.Parts[0]->SetCustomPrimitiveDataFloat(6, (1 - Q.Hp) * .8); N.Parts[0]->SetCustomPrimitiveDataFloat(7, 0); if (Gap > 1 && FMath::FRand() < Dt * 12) Puff(ELtPuff::Spray, P + FVector(Bell() * 80, Bell() * 80, 10));
 		if (ULtBody* A = Cast<ULtBody>(Cast<USkeletalMeshComponent>(N.Parts[0])->GetAnimInstance())) { if (A->Playing == "bite" && A->At >= A->Long() - .001) A->Play("idle", 1, .15f, true); A->Advance(Dt); }
 	}
 	for (int32 I = 0; I < int32(V.U.size()); I++)
@@ -217,7 +228,7 @@ void ALtFx::Frame(const View& V, const Client& C, const TArray<TObjectPtr<ALtFig
 		const double K = (Time - N.Dying) / N.DieFor; if (K >= 1) { Drop(N); It.RemoveCurrent(); continue; }
 		if (It.Key() >> 40 == KExtra) { N.Parts[0]->SetCustomPrimitiveDataFloat(5, K); continue; }
 		const double E = FMath::Max(.01, 1 - K * K); if (N.bFlat) N.Parts[0]->SetCustomPrimitiveDataFloat(7, E); else N.Root->SetWorldScale3D(N.Size * E);
-		if (N.Light) N.Light->SetIntensity(N.Power * .75 * (1 - K));
+		if (N.Light) N.Light->SetIntensity(N.Power * Candles * (1 - K));
 	}
 	for (FFlash& F : Flashes) if (F.Age < F.Life) { F.Age += Dt; const double K = Wide(F.Age / F.Life); F.L->SetIntensity(F.Power * (1 - K) * (1 - K)); if (K >= 1) F.L->SetVisibility(false); }
 	Sheet(Fighters, Dt);
@@ -237,12 +248,12 @@ void ALtFx::Field(const FieldRow& Q)
 	const double K = Wide(Q.T / Q.D), After = FMath::Max(0., Q.T - Q.D);
 	if (bPuddle)
 	{
-		const double E = FMath::Clamp(After / .14, .12, 1.); N.Size = FVector(E, E, 1); N.Root->SetWorldScale3D(N.Size); N.Parts[0]->SetRelativeScale3D(FVector(R * 2.08)); N.Parts[0]->SetCustomPrimitiveDataFloat(5, .55 - After); N.Parts[1]->SetVisibility(After < .3); N.Light->SetIntensity((4.5 + FMath::Sin(T * 37) + .6 * FMath::Sin(T * 61)) * Wide(1 - After / .55) * .75);
+		const double E = FMath::Clamp(After / .14, .12, 1.); N.Size = FVector(E, E, 1); N.Root->SetWorldScale3D(N.Size); N.Parts[0]->SetRelativeScale3D(FVector(R * 2.08)); N.Parts[0]->SetCustomPrimitiveDataFloat(5, .55 - After); N.Parts[1]->SetVisibility(After < .3); N.Light->SetIntensity((4.5 + FMath::Sin(T * 37) + .6 * FMath::Sin(T * 61)) * Wide(1 - After / .55) * Candles);
 	}
 	else if (bGeyser)
 	{
 		N.Parts[0]->SetRelativeScale3D(FVector(R * 2.08 * (.35 + .65 * K))); N.Parts[0]->SetCustomPrimitiveDataFloat(5, .8 - After); N.Parts[1]->SetVisibility(After < .2); N.Parts[2]->SetVisibility(After > 0); N.Parts[2]->SetRelativeScale3D(FVector(1, 1, FMath::Clamp(FMath::Sin(FMath::Min(1., After / .8) * PI) * 1.15, .01, 1.)));
-		N.Light->SetIntensity((2 + 3 * K * Wide(1 - After / .8)) * .75); if (After == 0 && FMath::FRand() < .35) Puff(ELtPuff::Drops, At(Q.X + Bell() * .9, Q.Y + Bell() * .9, .1));
+		N.Light->SetIntensity((2 + 3 * K * Wide(1 - After / .8)) * Candles); if (After == 0 && FMath::FRand() < .35) Puff(ELtPuff::Drops, At(Q.X + Bell() * .9, Q.Y + Bell() * .9, .1));
 	}
 	else
 	{
@@ -341,7 +352,7 @@ void ALtFx::Event(const lt::Event& E, const Snapshot& S, const Client& C, const 
 	}
 	case Ev::Land:
 	{
-		const FLinearColor K = LtLook::Side(TeamOf(E.A)); Burst(6, At(E.X, E.Y, .14), 34, K, .5); Burst(Ring, At(E.X, E.Y, .12), E.Amt * 2.6, FMath::Lerp(K, White, .25f), .42); Glow(At(E.X, E.Y, 1), K, 5, 8, .3); Puff(ELtPuff::Dust, At(E.X, E.Y, .2)); Puff(ELtPuff::Chips, At(E.X, E.Y, .2));
+		const FLinearColor K = LtLook::Side(TeamOf(E.A)); Burst(6, At(E.X, E.Y, .14), 34, K, .42); Burst(Ring, At(E.X, E.Y, .12), E.Amt * 2.6, FMath::Lerp(K, White, .25f), .42); Glow(At(E.X, E.Y, 1), K, 5, 8, .3); Puff(ELtPuff::Dust, At(E.X, E.Y, .2)); Puff(ELtPuff::Chips, At(E.X, E.Y, .2));
 		for (int32 I = 0; I < 6; I++) { const double A = I * TWO_PI / 6; Puff(ELtPuff::Drops, At(E.X + FMath::Cos(A) * 1.4, E.Y + FMath::Sin(A) * 1.4, .2), White, FVector(FMath::Cos(A), FMath::Sin(A), .8)); } break;
 	}
 	case Ev::Zap: { const FLinearColor K = LtLook::Side(C.TeamOf(E.A)); Bolt(At(E.X, E.Y, 1.7), At(E.X2, E.Y2, 1.2), K); Glow(At(E.X2, E.Y2, 1.4), K, 3, 5, .16); Puff(ELtPuff::Spark, At(E.X2, E.Y2, 1.2), K); break; }

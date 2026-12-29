@@ -72,7 +72,20 @@ void ALtFighter::Setup(Cls InKind, int32 InSide, bool bInDummy)
 		else UE_LOG(LogTemp, Error, TEXT("LT no body for %s"), *N);
 	}
 	Number(0, C.R); Number(1, C.G); Number(2, C.B);
+	// Lamps light the ground and the walls (channel 0). Bodies are lit by the sun and the sky alone (channel 1), so nobody burns out under a lamp.
+	Body->SetLightingChannels(false, true, false); for (UStaticMeshComponent* S : Straw) S->SetLightingChannels(false, true, false);
+	Mark = NewObject<UStaticMeshComponent>(this); Mark->SetupAttachment(Foot); Mark->SetUsingAbsoluteLocation(true); Mark->SetUsingAbsoluteRotation(true); Mark->SetUsingAbsoluteScale(true);
+	Mark->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Shapes/fx/fx/StaticMeshes/g_flat.g_flat"))); Mark->SetMaterial(0, LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Look/X_Foot.X_Foot")));
+	Mark->SetCollisionEnabled(ECollisionEnabled::NoCollision); Mark->SetCastShadow(false); Mark->bAffectDynamicIndirectLighting = false; Mark->SetWorldScale3D(FVector(2.5)); Mark->SetVisibility(false);
+	const float V[8] = { C.R, C.G, C.B, float(Side), FMath::FRand() * 6, 0, 0, 0 }; for (int32 I = 0; I < 8; I++) Mark->SetCustomPrimitiveDataFloat(I, V[I]);
+	Mark->RegisterComponent();
 }
+void ALtFighter::Warm(const FVector2D& Dir, double K)
+{
+	Glow = FMath::Lerp(Glow, Dir * K, .2); // passes from one lamp to the next without a jump
+	const double L = Glow.Size(); const FVector2D D = L > .001 ? Glow / L : FVector2D(1, 0); Number(LtLook::Lamp, D.X); Number(LtLook::Lamp + 1, D.Y); Number(LtLook::Lamp + 2, L);
+}
+void ALtFighter::Detail(int32 L) { if (L != Lod && !bDummy) { Lod = L; Body->SetForcedLOD(L); } }
 
 void ALtFighter::Act(FName Clip, float Secs, float Blend)
 {
@@ -201,12 +214,13 @@ void ALtFighter::Fade(float Dt)
 	else Gone = FMath::Max(0., Gone - Dt * Rise);
 	Flash = FMath::Max(0., Flash - Dt * 5.5); Charge = FMath::Max(0., Charge - Dt * 3.2); TrailOn = FMath::Max(0., TrailOn - Dt);
 	Number(LtLook::Gone, Gone); Number(LtLook::Flash, Flash); Number(LtLook::Charge, Charge); Number(LtLook::Hurt, bDummy ? 0 : Hurt); Number(LtLook::Foot, GetActorLocation().Z);
+	if (Mark) { const FVector P = GetActorLocation(); const bool bSeen = bAlive && bPlaced && Gone < .6; if (Mark->IsVisible() != bSeen) Mark->SetVisibility(bSeen); if (bSeen) { Mark->SetWorldLocation(FVector(P.X, P.Y, 7)); Mark->SetCustomPrimitiveDataFloat(5, bMine); Mark->SetCustomPrimitiveDataFloat(6, 1 - Gone); Mark->SetCustomPrimitiveDataFloat(7, FMath::Clamp(P.Z / 250, 0., 1.)); } }
 }
 
 void ALtFighter::ShowDummy(const ViewUnit& U, float Dt)
 {
 	for (float Left = Dt; Left > 0; Left -= 1 / 120.f) { const double H = FMath::Min(Left, 1 / 120.f); SwayV += (Sway * -130 - SwayV * 6) * H; Sway += SwayV * H; }
-	Sway = Sway.GetClampedToMaxSize(.5);
+	Sway = Sway.GetClampedToMaxSize(.5); bPlaced = true;
 	const FVector Axis = FVector::CrossProduct(FVector::UpVector, FVector(Sway, 0)).GetSafeNormal(); // rocks away from the blow
 	SetActorLocationAndRotation(LtLook::At(U.X, U.Y), FQuat(Axis, Sway.Size()) * FRotator(0, FMath::RadiansToDegrees(U.Face) - 90, 0).Quaternion());
 	Fade(Dt);

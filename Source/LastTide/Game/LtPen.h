@@ -12,7 +12,8 @@ namespace LtInk
 {
 	inline FLinearColor Hex(uint32 C, double A = 1) { FLinearColor L(FColor(C >> 16 & 255, C >> 8 & 255, C & 255)); L.A = float(A); return L; }
 	inline FLinearColor Fade(FLinearColor C, double A) { C.A *= float(A); return C; }
-	inline const FLinearColor Bone = Hex(0xfff3df), Dim = Hex(0xb3abd0), Panel = Hex(0x0f0b22, .93), Line = Hex(0x4b4180), Ally = Hex(0x58a6ff), Foe = Hex(0xff5560), Brass = Hex(0xffc264), Blood = Hex(0xc42a4c), Picked = Hex(0x5a2f7a), Ink = Hex(0x0d0820);
+	inline const FLinearColor Bone = Hex(0xfff3df), Dim = Hex(0xb9ae98), Panel = Hex(0x070914, .93), Line = Hex(0x5e4a30), Ally = Hex(0x4fa8ff), Foe = Hex(0xff5a42), Brass = Hex(0xd6a85c), Gold = Hex(0xffd27a), Blood = Hex(0xb01c30), Picked = Hex(0x4a2416), Ink = Hex(0x05060d);
+	inline const FLinearColor Mine = Hex(0xf2b23c), AllyName = Hex(0xbfe2ff), FoeName = Hex(0xffb3a4), MyName = Hex(0xffe39a);
 }
 
 struct FLtPen
@@ -30,6 +31,9 @@ struct FLtPen
 	void Stud(FVector2D M, double R, const FLinearColor& C) { Fan({ { M.X - R, M.Y }, { M.X, M.Y - R }, { M.X + R, M.Y }, { M.X, M.Y + R } }, C); }
 	void Path(TArray<FVector2D> P, const FLinearColor& C, double T, bool bClosed = false);
 	void Shade(double X, double Y, double W, double H, const FLinearColor& From, const FLinearColor& To);
+	void Fall(double Y, double H, const FLinearColor& From, const FLinearColor& To); // right across the screen, from the top down
+	void Gem(FVector2D M, double R, const FLinearColor& C); // a small cut stone in a gold setting
+	void Ringed(const TArray<FVector2D>& P, const FLinearColor& C, double T, double Glow = 0); // a gold line on an ink one, alight if asked
 	void Strip(double X, double Step, const TArray<double>& Top, const TArray<double>& Foot, const FLinearColor& C); // between two lines that run along together
 	void Bar(double X, double Y, double W, double H, double K, const FLinearColor& C, double Trail = 0);
 	void Text(ELtFace F, FVector2D P, const FString& T, double Size, FLinearColor C, int32 Align = 0, double Border = 5, FLinearColor Ring = FLinearColor(0, 0, 0, .85f));

@@ -57,7 +57,7 @@ void ALtHands::BeginPlay()
 	for (const auto& Q : Looks) Set(Q.Key, Q.Value);
 	World = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/Look/World.World"));
 	Cam = GetWorld()->SpawnActor<ACameraActor>(); Cam->GetCameraComponent()->bConstrainAspectRatio = false; Cam->GetCameraComponent()->bOverrideAspectRatioAxisConstraint = true; Cam->GetCameraComponent()->SetAspectRatioAxisConstraint(EAspectRatioAxisConstraint::AspectRatio_MaintainXFOV); /* the angle handed over is the one across, whatever the shape of the screen */ SetViewTarget(Cam);
-	Hero = NewObject<UPointLightComponent>(Cam); Hero->SetMobility(EComponentMobility::Movable); Hero->bUseInverseSquaredFalloff = false; Hero->LightFalloffExponent = 2.2f; Hero->SetAttenuationRadius(945); Hero->SetLightColor(FLinearColor(1, .64f, .39f)); Hero->SetIntensity(.4f); Hero->SetCastShadows(false); Hero->VolumetricScatteringIntensity = 0; Hero->RegisterComponent();
+	Hero = NewObject<UPointLightComponent>(Cam); Hero->SetMobility(EComponentMobility::Movable); Hero->bUseInverseSquaredFalloff = false; Hero->LightFalloffExponent = 2.2f; Hero->SetAttenuationRadius(945); Hero->SetLightColor(FLinearColor(1, .64f, .39f)); Hero->SetIntensity(0); Hero->SetCastShadows(false); Hero->VolumetricScatteringIntensity = 0; Hero->SetLightingChannels(true, true, false); Hero->RegisterComponent();
 	Sun = NewObject<UStaticMeshComponent>(Cam); Sun->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"))); Sun->SetMaterial(0, LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Look/X_Sun.X_Sun"))); Sun->SetCollisionEnabled(ECollisionEnabled::NoCollision); Sun->SetCastShadow(false); Sun->bVisibleInRayTracing = false; Sun->bAffectDynamicIndirectLighting = false; Sun->RegisterComponent();
 	Sun->SetWorldTransform(FTransform(FRotationMatrix::MakeFromXY(FVector::XAxisVector, -FVector::ZAxisVector).ToQuat(), LtLook::At(Stand.X, Stand.Y - 125, 11), FVector(170)));
 	for (TActorIterator<APointLight> It(GetWorld()); It; ++It) if (UPointLightComponent* L = Cast<UPointLightComponent>(It->GetLightComponent())) { Lamps.Add(L); Lit.Add(L->Intensity); }
@@ -145,7 +145,7 @@ void ALtHands::Begin()
 {
 	for (int32 I = 0; I < Lamps.Num(); I++) if (Lamps[I]) Lamps[I]->SetIntensity(Lit[I]);
 	Stage = ELtStage::Play; Clear(); Sun->SetVisibility(false); Mine = Game.Me >= 0 ? Game.Roster[Game.Me].C : FLtPrefs::Get().Kind; Game.Use = FLtPrefs::Get().Use[int(Mine)]; Menu->Note.Reset(); if (Menu->Over == FLtMenu::EOver::Result) Menu->Shut();
-	for (int32 I = 0; I < int32(Game.Roster.size()); I++) { ALtFighter* F = GetWorld()->SpawnActor<ALtFighter>(); F->Setup(Game.Roster[I].C, Game.TeamOf(Game.Roster[I].Team), bRoom && I == 1); F->FollowTick(this); Fighters.Add(F); }
+	for (int32 I = 0; I < int32(Game.Roster.size()); I++) { ALtFighter* F = GetWorld()->SpawnActor<ALtFighter>(); F->Setup(Game.Roster[I].C, Game.TeamOf(Game.Roster[I].Team), bRoom && I == 1); F->FollowTick(this); F->bMine = I == Game.Me; Fighters.Add(F); }
 }
 
 // ---- Online ----
@@ -266,10 +266,22 @@ void ALtHands::Flames()
 	static const bool bSteady = FParse::Param(FCommandLine::Get(), TEXT("ltsteady")); if (bSteady) return;
 	for (int32 I = 0; I < Lamps.Num(); I++) if (Lamps[I] && FVector::DistSquared2D(Lamps[I]->GetComponentLocation(), Focus) < FMath::Square(4500.)) Lamps[I]->SetIntensity(Lit[I] * (Stage == ELtStage::Play || FVector::DistSquared2D(Lamps[I]->GetComponentLocation(), Focus) > FMath::Square(1600.) ? 1 : .15) * (.86 + .1 * FMath::Sin(Now * 7 + I * 2.1) + .08 * FMath::Sin(Now * 17 + I))); // flames are never still
 }
+void ALtHands::Warmth() // the lamps do not light bodies themselves: each body is told which way its nearest flames are, and wears an amber edge on that side
+{
+	for (ALtFighter* F : Fighters) if (F)
+	{
+		const FVector P = F->GetActorLocation(); FVector2D To = FVector2D::ZeroVector; double K = 0;
+		for (int32 I = 0; I < Lamps.Num(); I++) if (const UPointLightComponent* L = Lamps[I]; L && L->LightColor.R >= L->LightColor.B)
+		{
+			const FVector2D D(L->GetComponentLocation() - P); const double S = D.Size(), R = L->AttenuationRadius * .8; if (S >= R) continue; const double W = FMath::Square(1 - S / R) * Lit[I]; To += D / FMath::Max(1., S) * W; K += W;
+		}
+		F->Warm(To.GetSafeNormal(), FMath::Clamp(K / 5, 0., 1.)); F->Detail(Stage != ELtStage::Play || Zoom < .8 ? 1 : 2);
+	}
+}
 void ALtHands::Frame(float Dt)
 {
 	const View& V = Game.Shown; for (int32 I = 0; I < Fighters.Num() && I < int32(V.U.size()); I++) if (Fighters[I]) Fighters[I]->Show(V.U[I], Dt);
-	Watching(Dt); Fx->Frame(V, Game, Fighters, Dt, Eye.P, Focus); Noise->Frame(V, Dt, Eye.P, Focus); Flames();
+	Watching(Dt); Fx->Frame(V, Game, Fighters, Dt, Eye.P, Focus); Noise->Frame(V, Dt, Eye.P, Focus); Flames(); Warmth();
 	Hover = Game.bOwn && !Paged() ? PickAt(Mouse) : -1; CurrentMouseCursor = Paged() ? (Menu->Pointing() ? EMouseCursor::Hand : EMouseCursor::Default) : Game.Locked >= 0 || Hover >= 0 ? EMouseCursor::Crosshairs : EMouseCursor::Default; Words(Dt);
 	if (World) { UKismetMaterialLibrary::SetVectorParameterValue(this, World, TEXT("Hero"), FLinearColor(Focus.X, Focus.Y, Game.bOwn ? Focus.Z : -99999, 0)); UKismetMaterialLibrary::SetScalarParameterValue(this, World, TEXT("Tide"), bRoom ? Arena + 1.5 : TideRadius(V.K) + (V.K > Tide::Start ? 0 : 1.5)); }
 }
@@ -278,7 +290,7 @@ void ALtHands::Idle(float Dt)
 {
 	static const View Nothing; StageT += Dt; Focus = LtLook::At(Stand.X, Stand.Y); Sun->SetCustomPrimitiveDataFloat(5, 1 - FMath::Pow(1 - FMath::Clamp((Now - SunAt) / .7, 0., 1.), 3)); Hero->SetIntensity(0);
 	ViewUnit U; U.X = Stand.X; U.Y = Stand.Y; U.Hp = U.Max = 1; U.Flags = Alive; U.Face = HALF_PI - (.35 + FMath::Sin(StageT * .25) * .25); if (Fighters.Num() && Fighters[0]) Fighters[0]->Show(U, Dt);
-	const FVector At = Focus + FVector(0, 0, 145); Look(At, At + FVector(20 + FMath::Sin(StageT * .13) * 25, 640, 35)); Fx->Frame(Nothing, Game, Fighters, Dt, Eye.P, Focus); Noise->Frame(Nothing, Dt, Eye.P, Focus); Flames();
+	const FVector At = Focus + FVector(0, 0, 145); Look(At, At + FVector(20 + FMath::Sin(StageT * .13) * 25, 640, 35)); Fx->Frame(Nothing, Game, Fighters, Dt, Eye.P, Focus); Noise->Frame(Nothing, Dt, Eye.P, Focus); Flames(); Warmth();
 	Hover = -1; CurrentMouseCursor = Menu->Pointing() ? EMouseCursor::Hand : EMouseCursor::Default; Veil = Toward(Veil, 0, Dt * 2.2);
 	if (World) { UKismetMaterialLibrary::SetVectorParameterValue(this, World, TEXT("Hero"), FLinearColor(0, 0, -99999, 0)); UKismetMaterialLibrary::SetScalarParameterValue(this, World, TEXT("Tide"), Arena + 1.5); }
 }
@@ -301,7 +313,7 @@ void ALtHands::Watching(float Dt)
 		else { const FVector Off = Focus - P, C = Pan + Off * 9; Pan = (Pan - C * 9 * Dt) * FMath::Exp(-9 * Dt); Focus = P + (Off + C * Dt) * FMath::Exp(-9 * Dt); } // sets off and settles gently, whoever it goes to next
 	}
 	Shake = FLtPrefs::Get().bShake ? FMath::Max(0., Shake - Dt * 3.2) : 0; ShakeT += Dt; const FVector J = FVector(FMath::Sin(ShakeT * 41), FMath::Sin(ShakeT * 33 + 1.3), 0) * Shake * Shake * 14, At = Focus + FVector(0, 0, 90) + J;
-	Look(At, At + CamDir * (1800 / (FMath::Tan(FMath::DegreesToRadians(HalfFov)) * FMath::Clamp(Eye.Wide / 1080, 1.2, 2.)))); Hero->SetWorldLocation(Focus + FVector(80, 80, 420)); Hero->SetIntensity(.4f);
+	Look(At, At + CamDir * Zoom * (1800 / (FMath::Tan(FMath::DegreesToRadians(HalfFov)) * FMath::Clamp(Eye.Wide / 1080, 1.2, 2.)))); Hero->SetWorldLocation(Focus + FVector(80, 80, 420));
 }
 void ALtHands::Happened(const lt::Event& E, const Snapshot& S)
 {
@@ -315,14 +327,14 @@ void ALtHands::Happened(const lt::Event& E, const Snapshot& S)
 		if (ALtFighter* Q = F(E.A)) Q->Hit(E.Amt, Focus);
 		if (E.A == Me) Shake = FMath::Max(Shake, FMath::Clamp(E.Amt / 400, 0., .8)); // quick light hits do not pile up
 		if (bRoom && E.A != Me) { if (!Tally.N || Now - Tally.Last > 3) { Tally = {}; Tally.From = Now; } Tally.Last = Now; Tally.Sum += E.Amt; Tally.Best = FMath::Max(Tally.Best, E.Amt); Tally.N++; if (Turn >= 0 && Turn < 5) Dealt[Turn] += E.Amt; }
-		if (E.B == Me || E.A == Me) Numbers.Add({ Now, .8, W, FString::FromInt(FMath::RoundToInt(E.Amt)), 20 + FMath::Min(20., E.Amt / 11), E.A == Me ? Col(0xff5b62) : Col(0xfff0c8), FMath::FRandRange(-14., 14.) }); break;
+		if (E.B == Me || E.A == Me) Numbers.Add({ Now, .8, W, FString::FromInt(FMath::RoundToInt(E.Amt)), 24 + FMath::Min(30., E.Amt / 9), E.A == Me ? Col(0xff6a52) : E.Amt >= 150 ? Col(0xffd070) : Col(0x8fe8ff), FMath::FRandRange(-14., 14.) }); break;
 	case Ev::PetHit: if (E.A == Me) Numbers.Add({ Now, .6, W, FString::FromInt(FMath::RoundToInt(E.Amt)), 18, Col(0x9fe0f0), FMath::FRandRange(-10., 10.) }); break;
 	case Ev::Stun: if (E.A >= 0 && E.A < int32(S.U.size())) Numbers.Add({ Now, .9, LtLook::At(S.U[E.A].X, S.U[E.A].Y, 2.4), TEXT("Stunned"), 22, Col(0x9feaff), 0 }); break;
-	case Ev::Block: Numbers.Add({ Now, .6, W, TEXT("Blocked"), 20, Col(0xd9d2ff), 0 }); break;
+	case Ev::Block: Numbers.Add({ Now, .6, W, TEXT("Blocked"), 20, Col(0xe6dcc4), 0 }); break;
 	case Ev::Kill:
 	{
 		if (ALtFighter* Q = F(E.A)) Q->Die(); Shake = FMath::Min(1., Shake + .5 * Close(E.X, E.Y)); if (E.A < 0) break; const bool bBy = E.B >= 0; const bool bFoe = bBy && Game.TeamOf(Game.Roster[E.B].Team);
-		Feed.Add({ Now, bBy ? Str(Game.Roster[E.B].Name) + TEXT(" butchered ") + Str(Game.Roster[E.A].Name) : TEXT("The tide took ") + Str(Game.Roster[E.A].Name), !bBy ? Col(0xb3abd0) : E.B == Me ? Bone : bFoe ? Col(0xff5560) : Col(0x58a6ff) }); if (Feed.Num() > 5) Feed.RemoveAt(0); break;
+		Feed.Add({ Now, bBy ? Str(Game.Roster[E.B].Name) + TEXT(" butchered ") + Str(Game.Roster[E.A].Name) : TEXT("The tide took ") + Str(Game.Roster[E.A].Name), !bBy ? Col(0xb9ae98) : E.B == Me ? Bone : bFoe ? Col(0xffb3a4) : Col(0xbfe2ff) }); if (Feed.Num() > 5) Feed.RemoveAt(0); break;
 	}
 	case Ev::Land: Shake = FMath::Max(Shake, .6 * Close(E.X, E.Y)); break;
 	case Ev::Burst: if (E.K != Skill::Puddle) Shake = FMath::Min(1., Shake + .4 * Close(E.X, E.Y)); break;

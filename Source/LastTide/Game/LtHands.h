@@ -100,7 +100,7 @@ private:
 	UPROPERTY() TObjectPtr<ACameraActor> Cam;
 	UPROPERTY() TObjectPtr<UPointLightComponent> Hero;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Sun; // the low one behind whoever stands in the menu
-	UPROPERTY() TArray<TObjectPtr<UPointLightComponent>> Lamps; TArray<float> Lit; // every flame on the island, and how bright it burns when steady
+	UPROPERTY() TArray<TObjectPtr<UPointLightComponent>> Lamps; void Warmth(); TArray<float> Lit; // every flame on the island, and how bright it burns when steady
 	UPROPERTY() TObjectPtr<UMaterialParameterCollection> World;
 	TSharedPtr<SLtScreen> Screen;
 	FLtLine Line;

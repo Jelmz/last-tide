@@ -31,6 +31,7 @@ def upload(key, p):
     return meshes[key]
 def draw(key, p, inst, kind, paint=None, pars=(), two=False, shadow=True):
     if not len(inst): return
+    if kind in (4, 5, 6): p = dict(p, C=np.repeat(p['U'][:, :1], 4, 1)) # how far up the blade, or how bright the leaf
     inst = np.asarray(inst, 'f4').reshape(-1, 16); draws.append(dict(mesh=upload(key, p), inst=push(inst), k=len(inst), kind=kind, paint=paint, pars=[list(map(float, q)) for q in pars], two=two, shadow=shadow))
 near = lambda x, z, r=34: math.hypot(x - FX, z - FZ) < r * max(1, ZOOM)
 def mat16(t, s=1.0, rnd=.5): return [t[0] * s, t[1] * s, t[2] * s, 0, t[3] * s, t[4] * s, t[5] * s, 0, t[6] * s, t[7] * s, t[8] * s, 0, t[9], t[10], t[11], rnd]
@@ -54,13 +55,14 @@ for key, ts in data['models'].items():
         for n, ps in mo.items(): dress(f, n, ps, inst, f + '.jpg')
     elif kind == 'street':
         for n, ps in (model('street_lamp') or {}).items(): dress('street_lamp', n, ps, inst, 'street_lamp.jpg')
-        for q in inst: x, z = q[12] + q[0] * 1.07, q[14] + q[2] * 1.07; lights += [[x, z, 2.75, 72, 'ff8c38', 12], [x, z, 2.05, 65, 'ff8c38', 12]]
+        for q in inst: x, z = q[12] + q[0] * 1.07, q[14] + q[2] * 1.07; lights += [[x, z, 2.35, 130, 'ff8c38', 12]]
     else:
         g = 'graves' if part.startswith('grave') else f; mo = model(g)
         if mo is None: missing.add(g); continue
         for n, ps in mo.items():
             if n.lower() in (part.lower(), part.lower() + '_ink') or len([x for x in mo if not x.endswith('_ink')]) == 1: dress(g, n, ps, inst, g + '.jpg')
 land = model('land'); one = [yaw16(0, 0, 0, 0)]; draw('flags', land['flags'][0], one, 1); draw('earth', land['earth'][0], one, 2); draw('pools', land['pools'][0], one, 3, shadow=False)
+if near(0, 0, 0) or math.hypot(FX, FZ) + 34 * max(1, ZOOM) > float(A.get('tide', 106)): draw('sea', glb('shapes/sea.glb')['sea'][0], one, 10, pars=[(float(A.get('tide', 106)), 0, 0, 0)], shadow=False)
 for n, ps in (model('plaza') or {}).items(): dress('plaza', n, ps, one, 'plaza.jpg')
 gr = json.load(open(G + 'growth.json')); gm = model('growth')
 for what, kind, name in (('tufts', 4, 'tuft'), ('lilies', 6, 'lily')):

@@ -52,6 +52,18 @@ void FLtPen::Shade(double X, double Y, double W, double H, const FLinearColor& F
 	for (int32 I = 0; I < 4; I++) V.Add(FSlateVertex::Make<ESlateVertexRounding::Disabled>(T, FVector2f(FVector2D(X + (I & 1) * W, Y + (I >> 1) * H) * Scale), FVector2f(.5f, .5f), K[I & 1]));
 	FSlateDrawElement::MakeCustomVerts(Out, Layer++, White, V, { 0, 1, 2, 1, 3, 2 }, nullptr, 0, 0);
 }
+void FLtPen::Fall(double Y, double H, const FLinearColor& From, const FLinearColor& To)
+{
+	const FSlateRenderTransform& T = Geo.GetAccumulatedRenderTransform(); TArray<FSlateVertex> V; const FColor K[2] = { Fade(From, A).ToFColor(true), Fade(To, A).ToFColor(true) };
+	for (int32 I = 0; I < 4; I++) V.Add(FSlateVertex::Make<ESlateVertexRounding::Disabled>(T, FVector2f(FVector2D((I & 1) * Wide, Y + (I >> 1) * H) * Scale), FVector2f(.5f, .5f), K[I >> 1]));
+	FSlateDrawElement::MakeCustomVerts(Out, Layer++, White, V, { 0, 1, 2, 1, 3, 2 }, nullptr, 0, 0);
+}
+void FLtPen::Gem(FVector2D M, double R, const FLinearColor& C) { Stud(M, R + 3, Ink); Stud(M, R + 1, Brass); Stud(M, R - 1, C); }
+void FLtPen::Ringed(const TArray<FVector2D>& P, const FLinearColor& C, double T, double Glow)
+{
+	for (int32 I = 3; Glow > .01 && I > 0; I--) Path(P, Fade(C, .13 * Glow), T + I * 5, true);
+	Path(P, Ink, T + 6, true); Path(P, C, T, true);
+}
 void FLtPen::Strip(double X, double Step, const TArray<double>& Top, const TArray<double>& Foot, const FLinearColor& C)
 {
 	if (Top.Num() < 2) return; const FSlateRenderTransform& T = Geo.GetAccumulatedRenderTransform(); const FColor K = Fade(C, A).ToFColor(true); TArray<FSlateVertex> V; TArray<SlateIndex> I; V.Reserve(Top.Num() * 2); I.Reserve(Top.Num() * 6);
@@ -80,8 +92,10 @@ void FLtPen::Arc(FVector2D M, double R, const FLinearColor& C, double T, double 
 }
 void FLtPen::Bar(double X, double Y, double W, double H, double K, const FLinearColor& C, double Trail)
 {
-	K = FMath::Clamp(K, 0., 1.); Lean(X - 2, Y - 2, W + 4, H + 4, Hex(0x120c26, .9)); if (Trail > K + .004) Lean(X, Y, W * FMath::Min(1., Trail), H, Hex(0xffe6c4)); if (K <= .005) return;
-	Lean(X, Y, W * K, H, FLinearColor(C.R * .55, C.G * .55, C.B * .55)); Lean(X + H * .16, Y, W * K, H * .5, FMath::Lerp(C, FLinearColor::White, .10f));
+	// Three flat tones, light over dark, like everything else that is painted. A blow just taken stays behind it in pale gold.
+	constexpr double Sk = .32; const double D = H * Sk; K = FMath::Clamp(K, 0., 1.); auto Band = [&](double Top, double Foot, const FLinearColor& Q, double U) { Lean(X + (H - H * Foot) * Sk, Y + H * Top, W * U, H * (Foot - Top), Q, Sk); };
+	Lean(X - 3, Y - 2.5, W + 6, H + 5, Ink, Sk); Path({ { X + D - 1, Y - 1 }, { X + W + D + 1, Y - 1 }, { X + W + 1, Y + H + 1 }, { X - 1, Y + H + 1 } }, Fade(Brass, .7), 1, true); Band(0, 1, Hex(0x140a14), 1); if (Trail > K + .004) Band(0, 1, Hex(0xfff1d0), FMath::Min(1., Trail)); if (K <= .005) return;
+	Band(0, .38, FMath::Lerp(C, FLinearColor::White, .32f), K); Band(.38, .70, C, K); Band(.70, 1, FLinearColor(C.R * .34, C.G * .30, C.B * .42), K);
 }
 void FLtPen::Text(ELtFace F, FVector2D P, const FString& T, double Size, FLinearColor C, int32 Align, double Border, FLinearColor Ring)
 {

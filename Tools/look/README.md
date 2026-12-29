@@ -17,3 +17,6 @@ Example: `python scene.py w=1280 spp=12 at=-3.6,-1.4 out=/full/path/out/a.exr &&
 - `town.py` houses, towers and chapels. `props.py` repaints the scanned props. `land.py` lays paving, earth, pools and plants from the island map.
 - `bake.py NAME SIZE` drops faces nobody can see, unwraps, and bakes the painted colour into one texture. `batch.sh` and `batch2.sh` do all of them.
 - `view/` is a small viewer that runs the game's own shader files (`Shaders/LtNight.ush`, `Shaders/LtSpells.ush`) on the processor, so the look can be judged before Unreal is opened. Run `build.sh` after any shader change, then `pack.py out.png [at=x,z zoom= heroes= fx=]`.
+
+## Seeing the screens without Unreal
+`Tools/screens/make.py` compiles the game's own display and menu code against small stand-ins for Unreal's types and draws any page as a picture. It is a check of layout and colour, not a picture of the running game.

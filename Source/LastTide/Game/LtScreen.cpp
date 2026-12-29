@@ -25,6 +25,7 @@ int32 SLtScreen::OnPaint(const FPaintArgs&, const FGeometry& Geo, const FSlateRe
 	const bool bPlay = H->Stage == ELtStage::Play; const double V = H->Veil; if (V > 0) P.Rect(0, 0, P.Wide, 1080, Hex(0x120a26, V * V * (3 - 2 * V)));
 	if (bPlay && !H->Game.Shown.U.empty())
 	{
+		P.Fall(0, 150, Hex(0x03050e, .62), Hex(0x03050e, 0)); P.Fall(850, 230, Hex(0x03050e, 0), Hex(0x03050e, .80));
 		Plates(P); Numbers(P); Top(P); Map(P); Notes(P); Skills(P); Target(P);
 		if (H->BannerA > .01) P.Text(ELtFace::Title, { P.Wide / 2, 1080 * .27 }, H->Banner, 52, Fade(Bone, H->BannerA), 1, 14);
 		if (H->bFinished && H->NextAt > 0) P.Text(ELtFace::Body, { P.Wide / 2, 1080 * .27 + 38 }, FString::Printf(TEXT("%d \u2013 %d.  Next round in %d"), H->Wins[0], H->Wins[1], FMath::Max(0, FMath::CeilToInt(H->NextAt - H->Now))), 26, Bone, 1, 8);
@@ -33,8 +34,8 @@ int32 SLtScreen::OnPaint(const FPaintArgs&, const FGeometry& Geo, const FSlateRe
 	if (FLtPrefs::Get().bFps) P.Text(ELtFace::Bold, { 14, 1066 }, FString::Printf(TEXT("%d frames a second"), FMath::RoundToInt(H->Fps)), 16, Bone);
 	return P.Layer;
 }
-FLinearColor SLtScreen::Of(int32 I) const { const Client& C = Hands->Game; return I == C.Me ? Bone : C.TeamOf(C.Roster[I].Team) ? Foe : Ally; }
-FLinearColor SLtScreen::NameOf(int32 I) const { const Client& C = Hands->Game; return I == C.Me ? Bone : C.TeamOf(C.Roster[I].Team) ? Hex(0xffa0a4) : Hex(0xa8d2ff); }
+FLinearColor SLtScreen::Of(int32 I) const { const Client& C = Hands->Game; return I == C.Me ? Mine : C.TeamOf(C.Roster[I].Team) ? Hex(0xff4632) : Hex(0x2f86ff); }
+FLinearColor SLtScreen::NameOf(int32 I) const { const Client& C = Hands->Game; return I == C.Me ? MyName : C.TeamOf(C.Roster[I].Team) ? FoeName : AllyName; }
 
 void SLtScreen::Plates(FLtPen& P) const
 {
@@ -46,15 +47,15 @@ void SLtScreen::Plates(FLtPen& P) const
 		const int32 I = C.Me < 0 || C.Me >= int32(V.U.size()) ? N : N == 0 ? C.Me : N <= C.Me ? N - 1 : N; // yours first, so it never moves
 		const ViewUnit& U = V.U[I]; if (!U.Is(Alive)) { Lifts.Remove(I); continue; }
 		FVector2D A = H->Eye.Screen(LtLook::At(U.X, U.Y, 2.95 + (U.Is(Vaulting) ? FMath::Sin(U.VaultT * PI) * U.VaultH : 0))); if (A.X < -80 || A.X > P.Wide + 80 || A.Y < -40 || A.Y > 1140) continue;
-		double Y = A.Y; for (int32 Pass = 0; Pass < 8; Pass++) { bool bMoved = false; for (const FVector2D& Q : Put) if (FMath::Abs(Q.X - A.X) < 84 && FMath::Abs(Q.Y - Y) < 27.9) { Y = Q.Y - 28; bMoved = true; } if (!bMoved) break; }
+		double Y = A.Y; for (int32 Pass = 0; Pass < 8; Pass++) { bool bMoved = false; for (const FVector2D& Q : Put) if (FMath::Abs(Q.X - A.X) < 104 && FMath::Abs(Q.Y - Y) < 30.9) { Y = Q.Y - 31; bMoved = true; } if (!bMoved) break; }
 		double& Lift = Lifts.FindOrAdd(I, A.Y - Y); Lift += (A.Y - Y - Lift) * Ease; Put.Add({ A.X, Y }); A.Y -= Lift;
-		const double W = I == C.Me ? 74 : 62; const FVector2D S = Soft(I, U.Hp / U.Max); P.Bar(A.X - W / 2, A.Y, W, 5, S.X, Of(I), S.Y); P.Text(ELtFace::Bold, { A.X, A.Y - 7 }, Str(C.Roster[I].Name), 16, NameOf(I), 1);
+		const double W = I == C.Me ? 100 : 84; const FVector2D S = Soft(I, U.Hp / U.Max); P.Bar(A.X - W / 2, A.Y - 2, W, I == C.Me ? 10 : 8, S.X, Of(I), S.Y); P.Text(ELtFace::Bold, { A.X, A.Y - 9 }, Str(C.Roster[I].Name), 17, NameOf(I), 1);
 	}
 	for (const PetRow& Q : V.M)
 	{
 		if (Q.Hp > .995 && H->Hover != 8 + Q.Id && C.Locked != 8 + Q.Id) continue;
 		const FVector2D A = H->Eye.Screen(LtLook::At(Q.X, Q.Y, 5.1)); if (A.X < -80 || A.X > P.Wide + 80 || A.Y < -40 || A.Y > 1140) continue;
-		const FVector2D S = Soft(100 + Q.Id, Q.Hp); P.Bar(A.X - 35, A.Y, 70, 4, S.X, Q.Team ? Foe : Ally, S.Y);
+		const FVector2D S = Soft(100 + Q.Id, Q.Hp); P.Bar(A.X - 40, A.Y, 80, 7, S.X, Q.Team ? Foe : Ally, S.Y);
 	}
 }
 void SLtScreen::Numbers(FLtPen& P) const
@@ -63,33 +64,37 @@ void SLtScreen::Numbers(FLtPen& P) const
 	for (const FLtNumber& N : H->Numbers)
 	{
 		const double K = (H->Now - N.T) / N.D; if (K < 0 || K >= 1) continue;
-		P.Text(ELtFace::Title, H->Eye.Screen(N.W) + FVector2D(N.Off * (1 + K), -46 * (1 - FMath::Pow(1 - K, 2.5))), N.V, FMath::RoundToInt(N.Size * (1.35 - .35 * FMath::Min(1., K * 6))), Fade(N.C, 1 - K * K * K), 1, 7);
+		P.Text(ELtFace::Title, H->Eye.Screen(N.W) + FVector2D(N.Off * (1 + K), -46 * (1 - FMath::Pow(1 - K, 2.5))), N.V, FMath::RoundToInt(N.Size * (1.35 - .35 * FMath::Min(1., K * 6))), Fade(N.C, 1 - K * K * K), 1, 11, Hex(0x0a0512, .95));
 	}
 }
 void SLtScreen::Top(FLtPen& P) const
 {
 	const ALtHands* H = Hands.Get(); const Client& G = H->Game; const double C = P.Wide / 2;
+	auto Shield = [&](double W) // the hanging shield the time is on
+	{
+		const double I = W - 22; P.Fan({ { C - W, -6 }, { C + W, -6 }, { C + I, 74 }, { C, 92 }, { C - I, 74 } }, Panel); P.Path({ { C - W, -6 }, { C - I, 74 }, { C, 92 }, { C + I, 74 }, { C + W, -6 } }, Ink, 6);
+		P.Path({ { C - W + 4, -6 }, { C - I + 4, 71 }, { C, 87 }, { C + I - 4, 71 }, { C + W - 4, -6 } }, Hex(0xc99a54), 2.6); P.Path({ { C - W + 15, -6 }, { C - I + 11, 64 }, { C, 78.5 }, { C + I - 11, 64 }, { C + W - 15, -6 } }, Hex(0x7a5a34), 1.2); P.Gem({ C, 90 }, 8, Gold);
+	};
 	if (H->bRoom)
 	{
-		P.Fan({ { C - 190, 0 }, { C + 190, 0 }, { C + 166, 72 }, { C - 166, 72 } }, Panel); P.Rect(C - 166, 71, 332, 3, Brass); const FLtTally& T = H->Tally;
-		if (!T.N) { P.Text(ELtFace::Title, { C, 34 }, TEXT("Hit the dummy"), 32, Bone, 1, 0); P.Text(ELtFace::Body, { C, 58 }, TEXT("It never dies. Esc to change fighter or leave"), 16, Dim, 1, 0); }
+		Shield(200); const FLtTally& T = H->Tally;
+		if (!T.N) { P.Text(ELtFace::Title, { C, 36 }, TEXT("Hit the dummy"), 34, Bone, 1, 0); P.Text(ELtFace::Body, { C, 59 }, TEXT("It never dies. Esc to change fighter or leave"), 16, Dim, 1, 0); }
 		else
 		{
-			P.Text(ELtFace::Title, { C, 34 }, FString::Printf(TEXT("%d a second"), FMath::RoundToInt(T.Sum / FMath::Max(1., T.Last - T.From))), 34, Bone, 1, 0);
-			P.Text(ELtFace::Body, { C, 58 }, FString::Printf(TEXT("%d damage in %d hit%s. Hardest %d"), FMath::RoundToInt(T.Sum), T.N, T.N == 1 ? TEXT("") : TEXT("s"), FMath::RoundToInt(T.Best)), 16, Dim, 1, 0);
+			P.Text(ELtFace::Title, { C, 36 }, FString::Printf(TEXT("%d a second"), FMath::RoundToInt(T.Sum / FMath::Max(1., T.Last - T.From))), 36, Bone, 1, 0);
+			P.Text(ELtFace::Body, { C, 59 }, FString::Printf(TEXT("%d damage in %d hit%s. Hardest %d"), FMath::RoundToInt(T.Sum), T.N, T.N == 1 ? TEXT("") : TEXT("s"), FMath::RoundToInt(T.Best)), 16, Dim, 1, 0);
 		}
 		return;
 	}
-	for (int32 T = 0; T < 2; T++) for (int32 I = 0; I < H->Goal; I++) { const FVector2D M(C + (T ? 100. + I * 18 : -100. - I * 18), 52); P.Disc(M, 6.5, FLinearColor(0, 0, 0, .85)); P.Disc(M, 4.5, I < H->Wins[T] ? (T ? Foe : Ally) : Hex(0x3b3368)); }
-	const double K = G.Shown.K, V = K < Tide::Start ? FMath::Clamp(Tide::Start - K, 0., Tide::Start) : FMath::Max(0., Tide::End - K);
-	P.Fan({ { C - 90, 0 }, { C + 90, 0 }, { C + 66, 68 }, { C - 66, 68 } }, Panel); P.Rect(C - 66, 67, 132, 3, Brass);
-	P.Text(ELtFace::Title, { C, 36 }, FString::Printf(TEXT("%d:%02d"), int32(V) / 60, int32(V) % 60), 34, Bone, 1, 0); P.Text(ELtFace::Body, { C, 57 }, K < Tide::Start ? TEXT("until the tide") : K < Tide::End ? TEXT("tide rising") : TEXT("high tide"), 15, Dim, 1, 0);
+	Shield(120); const double K = G.Shown.K, V = K < Tide::Start ? FMath::Clamp(Tide::Start - K, 0., Tide::Start) : FMath::Max(0., Tide::End - K);
+	P.Text(ELtFace::Title, { C, 47 }, FString::Printf(TEXT("%d:%02d"), int32(V) / 60, int32(V) % 60), 50, Hex(0xffe9c4), 1, 3); P.Text(ELtFace::Body, { C, 67 }, K < Tide::Start ? TEXT("until the tide") : K < Tide::End ? TEXT("tide rising") : TEXT("high tide"), 16, Dim, 1, 0);
+	for (int32 T = 0; T < 2; T++) for (int32 I = 0; I < H->Goal; I++) { const double X = 27 + I * 21; P.Gem({ C + (T ? X : -X), 108 - X * .18 }, 7, I < H->Wins[T] ? (T ? Hex(0xff4f3a) : Hex(0x3f97ff)) : Hex(0x080a16)); }
 	int32 N[2] = { 0, 0 };
 	for (int32 I = 0; I < int32(G.Shown.U.size()); I++)
 	{
-		const int32 T = G.TeamOf(G.Roster[I].Team); const double X = T ? C + 96 + N[1] * 92 : C - 96 - (N[0] + 1) * 92; N[T]++; const ViewUnit& U = G.Shown.U[I]; const bool bLives = U.Is(Alive);
-		P.Rect(X, 0, 88, 40, Panel); P.Rect(X, 38, 88, 2, bLives ? Of(I) : Line); P.Text(ELtFace::Bold, { X + 44, 18 }, Str(G.Roster[I].Name).Left(10), 15, bLives ? Of(I) : Hex(0x7d759f), 1, 0);
-		if (bLives) { const FVector2D* S = H->Soft.Find(I); P.Bar(X + 6, 28, 76, 5, S ? S->X : 1, Of(I), S ? S->Y : 1); } else P.Text(ELtFace::Body, { X + 44, 34 }, TEXT("dead"), 13, Foe, 1, 0);
+		const int32 T = G.TeamOf(G.Roster[I].Team); const double X = T ? C + 128 + N[1] * 74 : C - 128 - 64 - N[0] * 74, Y = 8; N[T]++; const ViewUnit& U = G.Shown.U[I]; const bool bLives = U.Is(Alive); const double Br = bLives ? 1 : .10;
+		const TArray<FVector2D> R = { { X + 10, Y }, { X + 64, Y }, { X + 54, Y + 54 }, { X, Y + 54 } }; P.Picture(FString(TEXT("card_")) + ClsIds[int(G.Roster[I].C)], R, { X + 32, Y + 30 }, 72, FLinearColor(Br, Br, Br)); P.Ringed(R, bLives ? (I == G.Me ? Gold : Brass) : Line, I == G.Me ? 2.2 : 1.6);
+		if (bLives) { const FVector2D* S = H->Soft.Find(I); P.Bar(X + 2, Y + 61, 56, 6, S ? S->X : 1, Of(I), S ? S->Y : 1); } P.Text(ELtFace::Bold, { X + 30, Y + (bLives ? 85 : 72) }, bLives ? Str(G.Roster[I].Name).Left(9) : FString(TEXT("dead")), 14, bLives ? NameOf(I) : Hex(0x8d8474), 1, 4);
 	}
 }
 void SLtScreen::Notes(FLtPen& P) const
@@ -100,23 +105,30 @@ void SLtScreen::Notes(FLtPen& P) const
 void SLtScreen::Skills(FLtPen& P) const
 {
 	const ALtHands* H = Hands.Get(); const Client& G = H->Game; if (G.Me < 0) return;
-	const ViewUnit& U = G.Shown.U[G.Me]; const ClassDef& D = Classes[int(G.Roster[G.Me].C)]; const bool bOwn = G.bOwn; const double S = 74, Gap = 12, W = D.Skills * S + (D.Skills - 1) * Gap, X0 = (P.Wide - W) / 2, Y = 1080 - S - 34;
-	const FVector2D* Q = H->Soft.Find(G.Me); P.Bar(X0, Y - 50, W, 17, Q ? Q->X : 1, Hex(0xe2385a), Q ? Q->Y : 1); P.Text(ELtFace::Bold, { P.Wide / 2, Y - 36 }, bOwn ? FString::FromInt(int32(U.Hp)) : FString(TEXT("You are down. Click to follow another crewmate")), 15, FLinearColor::White, 1, 4);
-	static const TCHAR* Names[5] = { TEXT("r0"), TEXT("r1"), TEXT("r2"), TEXT("r3"), TEXT("r4") };
+	const ViewUnit& U = G.Shown.U[G.Me]; const ClassDef& D = Classes[int(G.Roster[G.Me].C)]; const bool bOwn = G.bOwn; const double S = 104, Gap = 20, W = D.Skills * S + (D.Skills - 1) * Gap, X0 = (P.Wide - W) / 2, Y = 919, C = P.Wide / 2;
+	{ // your own health, between two cut stones
+		const FVector2D* Q = H->Soft.Find(G.Me); const double Hp = Q ? Q->X : 1, Was = Q ? Q->Y : 1, Hw = 280, T = 852, F = T + 30; const FLinearColor Low = Hp < .25 ? FLinearColor(1, .05, .03, .35 + .3 * FMath::Sin(H->Now * 7)) : FLinearColor(0, 0, 0, 0); const TArray<FVector2D> R = { { C - Hw + 14, T }, { C + Hw - 14, T }, { C + Hw, T + 15 }, { C + Hw - 14, F }, { C - Hw + 14, F }, { C - Hw, T + 15 } };
+		if (Low.A > 0) for (int32 I = 3; I > 0; I--) P.Path(R, Fade(Low, .4), 6 + I * 6, true); P.Fan(R, Hex(0x1c0a16)); auto Band = [&](double A, double B, double K, const FLinearColor& Z) { const double X1 = C - Hw + 2 * Hw * FMath::Clamp(K, 0., 1.); if (X1 < C - Hw + 1) return; P.Clip(C - Hw, T + A, X1 - C + Hw, B - A); P.Fan(R, Z); P.Unclip(); };
+		if (Was > Hp + .002) Band(0, 30, Was, Hex(0xffe6c4)); Band(0, 12, Hp, Hex(0xff5a5a)); Band(12, 21, Hp, Hex(0xc21d38)); Band(21, 30, Hp, Hex(0x7a0c26)); P.Ringed(R, Brass, 2); P.Gem({ C - Hw - 2, T + 15 }, 10, Hex(0xe2385a)); P.Gem({ C + Hw + 2, T + 15 }, 10, Hex(0xe2385a));
+		P.Text(ELtFace::Bold, { C, T + 21.5 }, bOwn ? FString::Printf(TEXT("%d / %d"), int32(U.Hp), int32(U.Max)) : FString(TEXT("You are down. Click to follow another crewmate")), 19, FLinearColor::White, 1, 4);
+	}
+	static const TCHAR* Names[5] = { TEXT("r0"), TEXT("r1"), TEXT("r2"), TEXT("r3"), TEXT("r4") }; static const FVector2D Cut[10] = { { .50, .02 }, { .74, .10 }, { .97, .27 }, { .97, .74 }, { .74, .90 }, { .50, .98 }, { .26, .90 }, { .03, .74 }, { .03, .27 }, { .26, .10 } };
+	auto Chip = [&](double X, double Yy, const FString& T, double Fs, const FLinearColor& Z, const FLinearColor& Rim) { const double Wd = FMath::Max(20., FLtPen::Long(ELtFace::Bold, T, Fs) + 6) / 2; const TArray<FVector2D> R = { { X - Wd, Yy - 12 }, { X + Wd, Yy - 12 }, { X + Wd + 9, Yy }, { X + Wd, Yy + 12 }, { X - Wd, Yy + 12 }, { X - Wd - 9, Yy } }; P.Fan(R, Hex(0x0a0b18)); P.Ringed(R, Rim, 1.6); P.Text(ELtFace::Bold, { X, Yy + Fs * .33 }, T, Fs, Z, 1, 0); };
 	for (int32 I = 0; I < D.Skills; I++)
 	{
-		const SkillDef& K = D.S[I]; const double X = X0 + I * (S + Gap); const bool L = G.Use.Left == I, R = G.Use.Right == I; const FString Id(SkillIds[int(K.Id)]);
-		P.Rect(X, Y, S, S, Hex(0x171132)); P.Icon(Id, X + 2, Y + 2, S - 4, bOwn ? FLinearColor::White : FLinearColor(.1, .1, .1));
-		const double Cd = U.Cd[I]; if (K.Cd > 0 && Cd > 0) { P.Rect(X, Y, S, S * FMath::Min(1., Cd / K.Cd), FLinearColor(0, 0, 0, .72)); P.Text(ELtFace::Title, { X + S / 2, Y + S / 2 + 12 }, FString::FromInt(FMath::CeilToInt(Cd)), 34, Bone, 1); }
-		const FLtPulse& B = H->Pulse[I]; const double J = 1 - (H->Now - B.T) / B.For; if (J > 0 && J <= 1) P.Rect(X, Y, S, S, Fade(B.C, .5 * J * J));
-		const FLinearColor Edge = R ? Brass : L ? Hex(0x9fdcff) : Line; P.Edge(X, Y, S, S, Edge, R || L ? 3 : 1.5);
+		const SkillDef& K = D.S[I]; const double X = X0 + I * (S + Gap); const bool L = G.Use.Left == I, R = G.Use.Right == I; const FString Id(SkillIds[int(K.Id)]); TArray<FVector2D> Q; for (const FVector2D& V : Cut) Q.Add(FVector2D(X, Y) + V * S);
+		const double Br = bOwn ? 1 : .12; P.Picture(Id, Q, { X + S / 2, Y + S / 2 }, S, FLinearColor(Br, Br, Br));
+		const double Cd = U.Cd[I]; if (K.Cd > 0 && Cd > 0) { P.Clip(X, Y, S, S * FMath::Min(1., Cd / K.Cd)); P.Fan(Q, FLinearColor(0, 0, .01, .76)); P.Unclip(); P.Text(ELtFace::Title, { X + S / 2, Y + S / 2 + 14 }, FString::FromInt(FMath::CeilToInt(Cd)), 44, Bone, 1, 8); }
+		const FLtPulse& B = H->Pulse[I]; const double J = 1 - (H->Now - B.T) / B.For; if (J > 0 && J <= 1) P.Fan(Q, Fade(B.C, .5 * J * J));
+		const FLinearColor Edge = R ? Gold : L ? Hex(0xa8e4ff) : Brass; P.Ringed(Q, Edge, R || L ? 3.4 : 2.2, R || L ? 1 : 0); P.Gem({ X + S / 2, Y + 1 }, 5, Edge);
 		FString Mark; FLinearColor Hot = Bone;
-		if (K.Id == Skill::Storm) { if (U.Storm > 0) Mark = FString::Printf(TEXT("%ds"), int32(U.Storm)); if (bOwn && U.Storm < 5) { Hot = Hex(0xff5b62); P.Edge(X - 2, Y - 2, S + 4, S + 4, FLinearColor(1, .05, .03, .55 + .45 * FMath::Sin(H->Now * 8)), 3); } }
+		if (K.Id == Skill::Storm) { if (U.Storm > 0) Mark = FString::Printf(TEXT("%ds"), int32(U.Storm)); if (bOwn && U.Storm < 5) { Hot = Hex(0xff6a52); P.Path(Q, FLinearColor(1, .05, .03, .55 + .45 * FMath::Sin(H->Now * 8)), 5, true); } }
 		else if (K.Id == Skill::Lamp) { int32 N = 0; for (const LampRow& A : G.Shown.L) N += A.By == G.Me; Mark = FString::Printf(TEXT("%d/5"), N); }
 		else if (K.Id == Skill::Levi) for (const PetRow& A : G.Shown.M) if (A.By == G.Me) Mark = FString::Printf(TEXT("%d%%"), FMath::RoundToInt(A.Hp * 100));
-		if (!Mark.IsEmpty()) P.Text(ELtFace::Bold, { X + S - 6, Y + S - 8 }, Mark, 17, Hot, 2);
-		if (R || L) P.Text(ELtFace::Bold, { X + S / 2, Y - 9 }, L && R ? TEXT("Both") : R ? TEXT("Right") : TEXT("Left"), 15, Edge, 1);
-		{ const FString Cap = FLtPrefs::Called(FLtPrefs::Get().Keys.FindRef(Names[I])); double Fs = 16; while (Fs > 9 && FLtPen::Long(ELtFace::Bold, Cap, Fs) > S - 10) Fs--; P.Text(ELtFace::Bold, { X + 6, Y + 19 }, Cap, Fs, Hex(0xffe09a)); } P.Text(ELtFace::Body, { X + S / 2, Y + S + 18 }, Str(K.Name), 15, bOwn ? Bone : Dim, 1);
+		if (!Mark.IsEmpty()) P.Text(ELtFace::Bold, { X + S - 9, Y + S * .72 }, Mark, 19, Hot, 2, 6);
+		{ const FString Cap = FLtPrefs::Called(FLtPrefs::Get().Keys.FindRef(Names[I])); double Fs = 17; while (Fs > 9 && FLtPen::Long(ELtFace::Bold, Cap, Fs) > S - 14) Fs--; Chip(X + S / 2, Y - 3, Cap, Fs, Hex(0xffe3a6), Edge); }
+		if (R || L) Chip(X + S / 2, Y + S - 2, L && R ? TEXT("Both") : R ? TEXT("Right") : TEXT("Left"), 14, Edge, Edge);
+		P.Text(ELtFace::Bold, { X + S / 2, Y + S + 30 }, Str(K.Name), 17, !bOwn ? Dim : R ? Hex(0xffd68a) : L ? Hex(0xb4e6ff) : Hex(0xe6dcc4), 1);
 	}
 }
 void SLtScreen::Target(FLtPen& P) const
@@ -125,23 +137,24 @@ void SLtScreen::Target(FLtPen& P) const
 	if (I < 8 && I < int32(G.Roster.size())) { if (H->bRoom) { T = Str(G.Roster[I].Name); K = 1; } else { T = Str(G.Roster[I].Name) + TEXT(", ") + Str(Classes[int(G.Roster[I].C)].Name); K = G.Shown.U[I].Hp / G.Shown.U[I].Max; } }
 	else for (const PetRow& Q : G.Shown.M) if (Q.Id == I - 8) { T = Str(G.Roster[Q.By].Name) + TEXT("\u2019s Leviathan"); K = Q.Hp; }
 	if (T.IsEmpty()) return;
-	const double C = P.Wide / 2, Y = H->bRoom ? 116 : 92; P.Bar(C - 150, Y, 300, 10, K, Foe); P.Text(ELtFace::Bold, { C, Y - 6 }, (G.Locked >= 0 ? TEXT("Locked: ") : TEXT("")) + T, 18, G.Locked >= 0 ? Hex(0xffd9a0) : Bone, 1);
+	const double C = P.Wide / 2, Y = H->bRoom ? 136 : 146; P.Bar(C - 150, Y, 300, 11, K, Hex(0xff4632)); P.Text(ELtFace::Bold, { C, Y - 8 }, (G.Locked >= 0 ? TEXT("Locked: ") : TEXT("")) + T, 18, G.Locked >= 0 ? Hex(0xffd9a0) : Bone, 1);
 }
 // Everyone, all the time, with names. Turned the same way as your view.
 void SLtScreen::Map(FLtPen& P) const
 {
-	const ALtHands* H = Hands.Get(); const Client& G = H->Game; const double W = 330, Hi = 250, K = (W / 2 - 6) / Arena, Sq = .68; const FVector2D O(P.Wide - W - 14, 14), M = O + FVector2D(W / 2, Hi / 2 + 8);
+	const ALtHands* H = Hands.Get(); const Client& G = H->Game; const double W = 272, K = (W / 2 - 15) / Arena, Sq = 1; const FVector2D O(P.Wide - W - 20, 18), M = O + FVector2D(W / 2, W / 2);
 	auto At = [&](double X, double Y) { return M + FVector2D((X - Y) * .7071, (X + Y) * .7071 * Sq) * K; };
-	const double R = H->bRoom ? Arena : TideRadius(G.Shown.K); P.Disc(M, Arena * K + 3, Hex(0x0d0d2b, .92), Sq); P.Disc(M, R * K, Hex(0x2f3a5c), Sq); P.Arc(M, R * K, Hex(0x9fe0f0), 2, Sq); if (R > Tide::Min + 1) P.Arc(M, Tide::Min * K, Fade(Brass, .5), 1, Sq);
+	const double R = H->bRoom ? Arena : TideRadius(G.Shown.K); P.Disc(M, W / 2, Hex(0x04050c, .94)); P.Disc(M, W / 2 - 5, Hex(0x0a2036)); { TArray<FVector2D> Q; for (int32 I = 0; I < 90; I++) { const double A = I * TWO_PI / 90; Q.Add(M + FVector2D(FMath::Cos(A), FMath::Sin(A)) * K * (R - 1.6 + 1.6 * FMath::Sin(A * 7 + 1) * FMath::Sin(A * 11))); } P.Fan(Q, Hex(0x26323a)); P.Path(Q, Hex(0x5cc8c4), 1.8, true); }
+	P.Disc(M, 13 * K, Hex(0x48505a)); P.Arc(M, 13 * K, Fade(Brass, .8), 1.2, 1); if (R > Tide::Min + 1) P.Arc(M, Tide::Min * K, Fade(Brass, .5), 1, Sq); P.Arc(M, W / 2 - 5, Hex(0xc99a54), 2.4, 1); P.Arc(M, W / 2 - 11, Hex(0x6e5230), 1, 1); for (int32 I = 0; I < 4; I++) P.Gem(M + FVector2D(I == 0 ? 1 : I == 1 ? -1 : 0, I == 2 ? 1 : I == 3 ? -1 : 0) * (W / 2 - 5), 5, Gold);
 	for (const Solid& Q : Solids)
 	{
-		if (Q.Kind == SolidKind::Tree) { P.Disc(At(Q.X, Q.Y), 1.5, Hex(0xe0647a)); continue; } if (Q.R > 0) { P.Disc(At(Q.X, Q.Y), Q.R * K * 1.1, Hex(0xa99fd0)); continue; }
-		TArray<FVector2D> V; for (const FVector2D& C : { FVector2D(-1, -1), FVector2D(1, -1), FVector2D(1, 1), FVector2D(-1, 1) }) { const double A = C.X * Q.Hw, B = C.Y * Q.Hh; V.Add(At(Q.X + A * Q.Cos - B * Q.Sin, Q.Y + A * Q.Sin + B * Q.Cos)); } P.Fan(V, Hex(0xa99fd0));
+		if (Q.Kind == SolidKind::Tree) { P.Disc(At(Q.X, Q.Y), 1.8, Hex(0xb8324a)); continue; } if (Q.R > 0) { P.Disc(At(Q.X, Q.Y), Q.R * K * 1.1, Hex(0x7c8c96)); continue; }
+		TArray<FVector2D> V; for (const FVector2D& C : { FVector2D(-1, -1), FVector2D(1, -1), FVector2D(1, 1), FVector2D(-1, 1) }) { const double A = C.X * Q.Hw, B = C.Y * Q.Hh; V.Add(At(Q.X + A * Q.Cos - B * Q.Sin, Q.Y + A * Q.Sin + B * Q.Cos)); } P.Fan(V, Hex(0x7c8c96));
 	}
 	struct FSpot { int32 I; FVector2D P; double Y; }; TArray<FSpot> S;
 	for (int32 I = 0; I < int32(G.Shown.U.size()); I++) if (G.Shown.U[I].Is(Alive)) { const FVector2D A = At(G.Shown.U[I].X, G.Shown.U[I].Y); S.Add({ I, A, A.Y - 8 }); }
 	S.Sort([](const FSpot& A, const FSpot& B) { return A.P.Y > B.P.Y; });
 	for (int32 N = 0; N < S.Num(); N++) { bool bAgain = true; for (int32 J = 0; bAgain && J < 9; J++) { bAgain = false; for (int32 Q = 0; Q < N; Q++) if (FMath::Abs(S[Q].P.X - S[N].P.X) < 54 && FMath::Abs(S[Q].Y - S[N].Y) < 13) { S[N].Y = S[Q].Y - 13; bAgain = true; } } } // where a crew is bunched up, stack the names
-	for (const FSpot& Q : S) { const bool bMe = Q.I == G.Me; P.Disc(Q.P, bMe ? 6.5 : 5.5, FLinearColor::Black); P.Disc(Q.P, bMe ? 5 : 4, bMe ? FLinearColor::White : Of(Q.I)); }
-	for (const FSpot& Q : S) P.Text(ELtFace::Bold, { FMath::Clamp(Q.P.X, O.X + 26, O.X + W - 26), FMath::Max(13., Q.Y) }, Str(G.Roster[Q.I].Name), 13, Q.I == G.Me ? FLinearColor::White : NameOf(Q.I), 1, 4);
+	for (const FSpot& Q : S) { const bool bMe = Q.I == G.Me; P.Disc(Q.P, bMe ? 7 : 6, Ink); P.Disc(Q.P, bMe ? 5 : 4.2, bMe ? Hex(0xffdf7a) : Of(Q.I)); }
+	for (const FSpot& Q : S) P.Text(ELtFace::Bold, { FMath::Clamp(Q.P.X, O.X + 26, O.X + W - 26), FMath::Max(13., Q.Y) }, Str(G.Roster[Q.I].Name), 13, NameOf(Q.I), 1, 4);
 }

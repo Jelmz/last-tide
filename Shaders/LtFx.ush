@@ -4,7 +4,7 @@
 
 float LtMod(float a, float b) { return a - b * floor(a / b); }
 float3 LtBodyOf(float3 col) { float cool = step(col.r, col.b); return lerp(col * lerp(float3(.86, .55, .62), 1, cool), float3(.30, .78, .95), .28 * cool); } // red stays deep, or it turns to pink
-float3 LtPaleOf(float3 col) { return lerp(LtBodyOf(col), 1, lerp(.34, .60, step(col.r, col.b))); }
+float3 LtPaleOf(float3 col) { return lerp(float3(1, .30, .20), lerp(LtBodyOf(col), 1, .60), step(col.r, col.b)); } // and its lights lean to coral, not to pink
 static const float3 LtFoeInk = float3(1, .03, .10);
 
 // ---- Ribbons of water winding up a funnel. The gaps between them are real, so you can see who is inside ----
@@ -13,8 +13,8 @@ float4 LtWater(float2 uv, float3 col, float foe, float seed, float swirl, float 
 {
 	float a = uv.x * 6.28318, x = uv.x * 5 + uv.y * twist - t * swirl * .8 + seed + .10 * sin(a * 3 + uv.y * 8 + t * 3);
 	float f = frac(x), i = LtMod(floor(x), 5), wid = lerp(.40, .66, min(1, density)) * smoothstep(1, .72, uv.y + .10 * sin(a * 2 + i)) * smoothstep(-.02, .10, uv.y);
-	float u = f / max(.01, wid); float3 body = lerp(col, float3(.30, .78, .95), .22), pale = lerp(body, 1, .62);
-	float3 c = lerp(body, body * .52, step(.62, u)); c = lerp(c, pale, step(.5, frac(i * .5 + .25)) * step(u, .62)); c = lerp(c, 1.05, step(u, .16)); c = lerp(c, 1, step(abs(u - .80), .035));
+	float u = f / max(.01, wid); float3 body = LtBodyOf(col), pale = LtPaleOf(col), edge = lerp(1, float3(1, .80, .72), foe);
+	float3 c = lerp(body, body * .40, step(.62, u)); c = lerp(c, lerp(body, pale, .55), step(.5, frac(i * .5 + .25)) * step(u, .62)); c = lerp(c, edge, step(u, .11)); c = lerp(c, pale, step(abs(u - .80), .03));
 	if (foe > .5 && min(f, wid - f) / max(fwidth(x), 1e-4) < 2) c = LtFoeInk;
 	return float4(front > 0 ? c : c * float3(.55, .60, .72), step(f, wid));
 }
@@ -42,16 +42,20 @@ float3 LtCrestMove(float2 uv, float t, float seed, float rr, float yaw, float gr
 }
 float4 LtCrest(float2 uv, float3 col, float foe, float seed, float rr, float t, float front)
 {
-	float u = uv.x * 2 - 1, v = uv.y, along = u * .55 * rr, tall = LtCrestTall(u, along, t, seed), rag = .06 * sin(along * 4 + t * 7 + seed) + .05 * sin(along * 9 - t * 11);
-	float cut = step(.12, tall) * step(v, .95 + rag) * step(.08 + rag, v) * step(abs(v - .55), .52 * pow(saturate((1 - abs(u)) * 6), .6)); float3 froth = lerp(1, float3(1, .46, .42), step(.5, foe)); // an enemy's foam is stained too
-	 float3 body = LtBodyOf(col), pale = LtPaleOf(col);
-	float s = frac(along * .9 + .35 * sin(v * 7 + along) + seed), k = frac(v * 3.2 - t * 1.3 + .12 * sin(along * 2.6));
-	float bad = step(.5, foe); // dark at the foot, bright where the light comes through under the lip
-	float3 c = lerp(body * lerp(.34, .20, bad), body * lerp(.68, .46, bad), step(.24, v + rag)); c = lerp(c, body * lerp(1, .82, bad), step(.42, v + rag * 1.4)); c = lerp(c, lerp(body, pale, .45), step(.62, v + rag * 1.8));
-	c = lerp(c, lerp(pale, c * 1.35, bad), step(s, lerp(.13, .07, bad)) * step(.25, v)); c = lerp(c, lerp(froth, c * 1.5, bad), step(k, lerp(.06, .045, bad)) * step(v, .55));
-	c = lerp(c, froth, max(step(.74 + .06 * bad + rag, v), step(v, .15 + rag)));
-	if (foe > .5 && min(.95 + rag - v, v - .08 - rag) / max(fwidth(v), 1e-4) < 2.4) c = LtFoeInk;
-	return float4(front > 0 ? c : lerp(c, body * .5, .45), cut);
+	float u = uv.x * 2 - 1, v = uv.y, along = u * .55 * rr, tall = LtCrestTall(u, along, t, seed), bad = step(.5, foe);
+	float lace = LtFbm(float2(along * 1.9 + seed * 3, v * 3.2 - t * 1.5)), fine = LtFbm(float2(along * 5.2 - seed, v * 8 - t * 2.6 + 20)), rag = (lace - .5) * .22;
+	float cut = step(.12, tall) * step(v, .97 + rag * .6) * step(.07 + rag * .5, v) * step(abs(v - .55), .52 * pow(saturate((1 - abs(u)) * 6), .6));
+	float3 body = LtBodyOf(col), pale = LtPaleOf(col), froth = lerp(float3(.93, .99, 1), float3(1, .84, .78), bad);
+	// One sheet of water: night at the foot, its owner's colour in the middle, the evening shining through under the lip.
+	float w = v + (lace - .5) * .16; float3 c = lerp(body * .13, body * .62, smoothstep(.10, .42, w)); c = lerp(c, body * 1.08, smoothstep(.38, .60, w)); c = lerp(c, lerp(body, pale, .62), smoothstep(.60, .72, w));
+	// A few lines drawn up its face, bending with the water and broken here and there.
+	float x = along * 1.15 + .42 * sin(v * 3.4 + along * .8 - t * .9) + (lace - .5) * .8 + seed, near_ = abs(frac(x) - .5), some = LtNoise(float2(floor(x) * 7.3 + seed, v * 3.4 - t * 2.4));
+	c = lerp(c, lerp(pale, froth, .25), smoothstep(.032, .016, near_ * lerp(1.7, 1, v)) * smoothstep(.36, .46, some) * smoothstep(.16, .30, v) * .85);
+	c = lerp(c, body * .20, smoothstep(.045, .02, abs(frac(x + .23) - .5)) * smoothstep(.46, .56, some) * step(v, .58) * .6);
+	// Foam: torn along the lip with its own shade beneath, and thin at the foot.
+	float top = v + rag * .9 + (fine - .5) * .10, foot = v - rag * .4 - (fine - .5) * .07;
+	c = lerp(c, body * .42, smoothstep(.745, .775, top) * .8); c = lerp(c, lerp(froth * lerp(.72, .60, bad), froth, step(.47, fine)), step(.80, top)); c = lerp(c, froth * .9, step(foot, .115));
+	return float4(front > 0 ? c : lerp(c, body * .35, .55), cut);
 }
 
 // ---- A teleport: the shape of a fighter in water ----
@@ -66,7 +70,7 @@ float4 LtVapor(float2 uv, float3 col, float foe, float seed, float k, float come
 {
 	float o = lerp(k, 1 - k, come), y = uv.y, a = uv.x * 6.28318, n = LtNoise(float2(sin(a) * 3.4 + seed * 3, y * 9 - o * 3.5) + cos(a) * 3 + 40) * .72 + lerp(y, 1 - y, come) * .28;
 	float left = n - lerp(sqrt(o), o, come) * 1.1 + .02, x = uv.x * 6 + y * 2.2 + o * 2.5 + .14 * sin(a * 2 + y * 9), f = frac(x), i = LtMod(floor(x), 2);
-	float3 body = lerp(col, float3(.30, .78, .95), .30 * (1 - foe)), pale = lerp(body, 1, lerp(.66, .40, foe));
+	float3 body = LtBodyOf(col), pale = LtPaleOf(col);
 	float3 c = lerp(body, body * .58, step(.62, f)); c = lerp(c, pale, i * step(f, .50)); c = lerp(c, 1, step(f, .10)); c = lerp(c, foe > .5 ? float3(1, .10, .16) : 1, step(left, .055));
 	return float4(front > 0 ? c : c * float3(.62, .68, .80), step(0, left));
 }
@@ -92,6 +96,15 @@ float4 LtRing(float2 uv, float3 col) // the edge of a skill about to land
 	float r = length(uv * 2 - 1), f = fwidth(r), ring = 1 - smoothstep(.040, .040 + f, abs(r - .82)); return float4(lerp(col, 1, .12) * 1.25, max(ring, .22 * step(r, .80)));
 }
 
+// Under everybody's feet: a soft dark so they stand on the ground, and a thin ring in their colour so you never lose them. Your own is brighter and broken in four.
+float4 LtFoot(float2 uv, float3 col, float own, float seen, float up, float t)
+{
+	float2 p = uv * 2 - 1; float r = length(p), f = fwidth(r) + .001, q = abs(frac(atan2(p.y, p.x) / 1.5708 + .5 + t * .08 * own) - .5);
+	float ring = (1 - smoothstep(.030, .030 + f, abs(r - .60))) * lerp(1, smoothstep(.06, .06 + f * 1.5, q), own), dark = smoothstep(.70, .20, r) * .42;
+	float3 c = lerp(float3(.010, .006, .024), lerp(col * .95, lerp(col, 1, .55) * 1.15, own), ring);
+	return float4(c, max(dark, ring * lerp(.62, .95, own)) * seen * (1 - up * .7));
+}
+
 float4 LtSun(float2 uv, float3 tint, float rise, float t) // the low sun of the menu, with rays in the colour of whoever stands before it
 {
 	float2 p = uv * 2 - 1; float r = length(p), a = atan2(p.y, p.x) + t * .025 + .09, R = .21 * (.82 + .18 * rise), w = fwidth(r) + .0005, s = sin(a * 14), e = min(fwidth(a * 14), .2);
@@ -109,7 +122,7 @@ float4 LtMote(float kind, float2 uv, float k, float3 c, float bright, float seed
 	float2 p = uv * 2 - 1; float r = length(p), a = 0; float3 o = c, pale = lerp(c, 1, .72);
 	if (kind < .5) { a = step(r, .92); o = lerp(c, c * 1.35 + .04, step(length(p - float2(-.25, -.3)), .38)); }
 	else if (kind < 1.5) { float2 q = abs(p); a = step(sqrt(q.x) + sqrt(q.y), .98); o = lerp(c, 1, step(sqrt(q.x) + sqrt(q.y), .62) * .7); }
-	else if (kind < 2.5) { float e = LtNoise(p * 2.6 + seed * 31) * .5 + LtNoise(p * 5.5 + seed * 17) * .22; a = step(r, .55 + e * .62); o = lerp(c * .62, c * 1.12, step(.42, LtNoise(p * 2.1 + seed * 13) * .5 + .5 - p.y * .42)); }
+	else if (kind < 2.5) { float e = LtNoise(p * 2.6 + seed * 31) * .5 + LtNoise(p * 5.5 + seed * 17) * .22, h = LtNoise(p * 2.1 + seed * 13) * .5 + .5 - p.y * .42; a = step(r, .50 + e * .62) * step(k * 1.25 - .28, LtFbm(p * 1.9 + seed * 23)); o = lerp(c * .66, c, step(.36, h)); o = lerp(o, c * 1.38, step(.62, h)); } // it wears through into holes instead of shrinking away
 	else if (kind < 3.5)
 	{
 		float an = atan2(p.y, p.x), e = 1 - pow(1 - k, 3), R = lerp(.12, .86, e), w = .17 * (1 - k) * (1 - k) + .004, ring = step(abs(r - R), w), i = floor(an / 6.28318 * 14), s = frac(an / 6.28318 * 14) - .5, len = .10 + .12 * frac(sin(i * 12.9) * 437.5);
@@ -121,11 +134,15 @@ float4 LtMote(float kind, float2 uv, float k, float3 c, float bright, float seed
 		float point_ = step(4.5, kind), y = abs(p.y), x = uv.x, w = (1 - k) * lerp(.55 + .45 * sin(x * 3.14159), pow(max(0, sin(x * 3.14159)), .8), point_); w *= saturate((x - k * 1.15 + .15) * lerp(7, 2, point_)); // it draws in to a point, never to a flat end
 		a = step(y, w) * step(.0001, w); o = lerp(c * 1.15, pale * 1.35, step(y, w * .52));
 	}
-	else if (kind < 6.5) { float R = lerp(.10, .97, 1 - pow(1 - k, 2.5)), w = .009 * (1 - k) + .0015; a = max(step(abs(r - R), w), step(abs(r - R * .88), w * .45)); o = pale; }
+	else if (kind < 6.5) // the wide shove of a landing: a line that breaks into dashes as it goes
+	{
+		float an = atan2(p.y, p.x) * 1.90986, R = lerp(.10, .97, 1 - pow(1 - k, 2.5)), w = .0065 * (1 - k) + .001; a = step(abs(r - R), w) * step(k * .9, LtNoise(float2(an * 4, seed) + 50)) ; a = max(a, step(abs(r - R * .90), w * .5) * step(k * 1.3, LtNoise(float2(an * 7, 9))));
+		o = lerp(c, pale, .35);
+	}
 	else
 	{
 		float y = uv.y, cut = step(y, .04 + k * .96), line_ = step(.5, frac(y * 5.5 + .1)) * step(.30, y); a = cut * (1 - line_ * step(k, .72)); // uv.y is 0 at the tip of the blade; k is how fresh the mark is
-		pale = lerp(c, 1, .34); o = lerp(c * .72, c, step(y, .62)); o = lerp(o, pale, step(y, .30)); o = lerp(o, 1.15, step(y, .085)); // its owner's colour, with one thin white edge
+		pale = c.r > c.b ? lerp(c, float3(1, .42, .26), .60) : lerp(c, 1, .34); o = lerp(c * .62, c, step(y, .62)); o = lerp(o, pale, step(y, .26)); o = lerp(o, 1.10, step(y, .060)); // its owner's colour, with one thin white edge
 	}
 	return float4(o * bright, a);
 }
@@ -137,7 +154,7 @@ float3 LtStruck(float3 c, float3 wcm, float3 rootcm, float flash, float hurt, fl
 {
 	if (hurt > .15 && crew < .5) // blood in flat patches with a darker heart, never on your colours: they have to stay readable
 	{
-		float3 p = (wcm - rootcm) * .01 / 1.36; float bl = hurt * .66 - LtFbm(p.xz * 5.5 + p.y * 7 + 43); if (bl > 0) c = lerp(float3(.50, .006, .02), float3(.24, 0, .012), smoothstep(.04, .10, bl));
+		float3 p = (wcm - rootcm) * .01 / 1.36; float bl = hurt * .54 - LtFbm(p.xz * 5.5 + p.y * 7 + 43); if (bl > 0) c = lerp(float3(.50, .006, .02), float3(.24, 0, .012), smoothstep(.04, .10, bl));
 	}
 	return lerp(c, 1, flash * .75);
 }

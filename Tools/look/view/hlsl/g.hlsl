@@ -15,10 +15,12 @@ Out main(In i)
 	float4 mp = Map.Sample(S, m); LtSurf s = LtEarth(i.wp, n, i.vc, mp.rgb, sh, Brush, S); col = s.color; n = s.normal; rough = s.rough; spec = s.spec;
 #elif KIND == 3
 	LtSurf s = LtPool(i.wp, i.vc, v, sun, t, Brush, S); col = s.color; n = s.normal; rough = s.rough; spec = s.spec; glow = s.glow;
+#elif KIND == 10
+	float cut; LtSurf s = LtSeaPaint(i.wp, v, sun, t, P[2].x, cut, Brush, S); if (cut < .5) discard; col = s.color; n = s.normal; rough = s.rough; spec = s.spec; glow = s.glow;
 #elif KIND == 4
 	if (!i.front) n = -n; col = LtGrassy(i.vc.r, i.ob.w, i.wp, Brush, S); n = normalize(n * .45 + float3(0, 0, 1)); glow = col * .10; spec = .1;
 #elif KIND == 5
-	n = normalize(i.n); col = LtLeafy(i.vc.r); glow = col * .14; spec = .1;
+	n = normalize(i.n); col = LtLeafy(i.vc.r > 0 ? i.vc.r : i.ob.w * .7); glow = col * .14; spec = .1;
 #elif KIND == 6
 	if (!i.front) n = -n; col = LtLilied(i.vc.r); glow = col * smoothstep(.4, 1, i.vc.r) * .55; spec = .1;
 #elif KIND == 7

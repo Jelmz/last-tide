@@ -11,14 +11,14 @@ class UStaticMeshComponent;
 
 namespace LtLook
 {
-	inline FLinearColor Ally() { return FLinearColor(FColor(0x3f, 0x8c, 0xff)); }
-	inline FLinearColor Foe() { return FLinearColor(FColor(0xff, 0x46, 0x50)); }
+	inline FLinearColor Ally() { return FLinearColor(FColor(0x2f, 0x86, 0xff)); }
+	inline FLinearColor Foe() { return FLinearColor(FColor(0xff, 0x46, 0x32)); }
 	inline FLinearColor Side(int32 Team) { return Team ? Foe() : Ally(); }
 	inline FVector At(double X, double Y, double Up = 0) { return FVector(X * 100, Y * 100, Up * 100); }
 	inline constexpr double Size = 1.36;
 	inline constexpr double SpinEvery = .16; // seconds for one turn of the mill blade
 	// What each slot of a component's own numbers holds. The same in look.py.
-	enum ESlot { Team = 0, Gone = 3, Flash = 4, Charge = 5, Hurt = 6, Foot = 7 };
+	enum ESlot { Team = 0, Gone = 3, Flash = 4, Charge = 5, Hurt = 6, Foot = 7, Lamp = 8 };
 }
 
 UCLASS()
@@ -41,6 +41,9 @@ public:
 	double TrailOn = 0; // seconds the blade still marks the air
 	bool BladeEnds(FVector& Tip, FVector& Root) const;
 	FVector Middle(double Up) const;
+	void Warm(const FVector2D& Dir, double K); // which way the nearest flames are, and how strongly they reach here
+	void Detail(int32 Lod); // 1 is every triangle, for the menu; 2 is plenty in a match
+	bool bMine = false;
 
 private:
 	void Act(FName Clip, float Secs, float Blend);
@@ -52,6 +55,8 @@ private:
 	UPROPERTY() TObjectPtr<USceneComponent> Foot;
 	UPROPERTY() TObjectPtr<USkeletalMeshComponent> Body;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Straw;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> Mark;
+	int32 Lod = 0; FVector2D Glow = FVector2D::ZeroVector;
 	ULtBody* Mover() const;
 	lt::Cls Kind = lt::Cls::Mill;
 	FVector2D Last = FVector2D::ZeroVector, Tilt = FVector2D::ZeroVector, Lean = FVector2D::ZeroVector, LeanTo = FVector2D::ZeroVector, Sway = FVector2D::ZeroVector, SwayV = FVector2D::ZeroVector;

@@ -11,9 +11,9 @@ using namespace lt;
 using namespace LtInk;
 namespace
 {
-	const FLinearColor Tint[4] = { Hex(0xd8315a), Hex(0x3f6bf0), Hex(0x159c93), Hex(0x8f6cf0) }; // the colour each fighter wears in the menu
+	const FLinearColor Tint[4] = { Hex(0xc8324a), Hex(0x2f7ae0), Hex(0x17a09a), Hex(0x8a4a6e) }; // the colour each fighter wears in the menu
 	const TCHAR* Crews[2] = { TEXT("Port crew"), TEXT("Starboard crew") };
-	const FLinearColor Lilac = Hex(0x7d6cc4), Soft = Hex(0xd6cfe8), Tell = Hex(0xffd08a);
+	const FLinearColor Lilac = Hex(0x8c6a3c), Soft = Hex(0xd8cfb8), Tell = Hex(0xffd08a);
 	FString Str(const char8_t* S) { return FString(UTF8_TO_TCHAR(reinterpret_cast<const char*>(S))); }
 	FString Str(const std::string& S) { return FString(UTF8_TO_TCHAR(S.c_str())); }
 	double Out(double K, double C) { return 1 - FMath::Pow(1 - FMath::Clamp(K, 0., 1.), 1 / C); } // fast at first, then settling
@@ -65,7 +65,7 @@ void FLtMenu::Lay()
 	bLive = Over == EOver::None; bPane = false;
 	if (H.Stage == ELtStage::Menu) MainPage(); else if (H.Stage == ELtStage::Lobby) LobbyPage();
 	if (Over == EOver::None) return;
-	bLive = true; if (P) { P->A = FMath::Clamp(OverAge / .12, 0., 1.); P->Rect(0, 0, Wide, 1080, Hex(0x0a061f, .68)); }
+	bLive = true; if (P) { P->A = FMath::Clamp(OverAge / .12, 0., 1.); P->Rect(0, 0, Wide, 1080, Hex(0x04060f, .68)); }
 	switch (Over) { case EOver::Pause: PausePage(); break; case EOver::Private: PrivatePage(); break; case EOver::Board: BoardPage(); break; case EOver::Settings: SettingsPage(); break; case EOver::Result: ResultPage(); break; default: break; }
 	if (P) P->A = 1;
 }
@@ -83,8 +83,9 @@ void FLtMenu::Line(ELtFace F, double X, const FString& T, double Size, const FLi
 void FLtMenu::Para(double X, double W, const FString& T, double Size, const FLinearColor& C, int32 Align) { for (const FString& L : FLtPen::Wrap(ELtFace::Body, T, Size, W)) Line(ELtFace::Body, X + W * Align / 2, L, Size, C, Align); }
 void FLtMenu::Frame(double X, double Yy, double W, double Hi)
 {
-	if (!P) return; P->Rect(X, Yy, W, Hi, Panel); P->Edge(X, Yy, W, Hi, LtInk::Line, 1.5); P->Edge(X + 7, Yy + 7, W - 14, Hi - 14, Fade(Brass, .55), 1.5);
-	for (const FVector2D& C : { FVector2D(X + 7, Yy + 7), FVector2D(X + W - 7, Yy + 7), FVector2D(X + W - 7, Yy + Hi - 7), FVector2D(X + 7, Yy + Hi - 7) }) { P->Stud(C, 11, Ink); P->Stud(C, 7.5, Brass); }
+	if (!P) return; auto Cut = [&](double G, double Z) { return TArray<FVector2D>{ { X + G + Z, Yy + G }, { X + W - G - Z, Yy + G }, { X + W - G, Yy + G + Z }, { X + W - G, Yy + Hi - G - Z }, { X + W - G - Z, Yy + Hi - G }, { X + G + Z, Yy + Hi - G }, { X + G, Yy + Hi - G - Z }, { X + G, Yy + G + Z } }; };
+	P->Fan(Cut(-4, 26), Fade(Ink, .8)); P->Fan(Cut(0, 25), Hex(0x070914, .97)); P->Ringed(Cut(0, 25), Hex(0xc99a54), 2.6); P->Path(Cut(9, 25), Hex(0x6e5230), 1.2, true);
+	for (const FVector2D& C : { FVector2D(X + W / 2, Yy), FVector2D(X + W / 2, Yy + Hi) }) P->Gem(C, 11, Gold); for (const FVector2D& C : { FVector2D(X, Yy + Hi / 2), FVector2D(X + W, Yy + Hi / 2) }) P->Gem(C, 7, Hex(0xc8324a));
 }
 void FLtMenu::Sheet(const TCHAR* Id, double W)
 {
@@ -102,7 +103,7 @@ bool FLtMenu::Entry(const TCHAR* Id, double X, double Yy, const TCHAR* Text, boo
 	if (Long > 6)
 	{
 		const double Sway = FMath::Sin(Clock * 1.8) * 4, A = bLead ? 1 : FMath::Min(1., K * 1.6); const TArray<FVector2D> R = { { X0, 5 }, { Long + 26 + Sway, 0 }, { Long - 8, Hi * .5 }, { Long + 8 - Sway, Hi - 2 }, { X0, Hi - 7 } };
-		TArray<FVector2D> S = R; for (FVector2D& Q : S) Q += FVector2D(5, 7); P->Fan(S, Fade(Ink, .75 * A)); P->Fan(R, Fade(bLead ? Mix(Blood, Hex(0xec4668), K) : Hex(0x5b2a86), A));
+		TArray<FVector2D> S = R; for (FVector2D& Q : S) Q += FVector2D(5, 7); P->Fan(S, Fade(Ink, .75 * A)); P->Fan(R, Fade(bLead ? Mix(Blood, Hex(0xe04838), K) : Hex(0x5a1a22), A));
 		P->Fan({ { X0, Hi * .56 }, { Long - 5, Hi * .56 }, { Long + 8 - Sway, Hi - 2 }, { X0, Hi - 7 } }, Fade(Ink, .2 * A)); P->Path(R, Fade(Ink, A), 7, true); P->Path(R, Fade(Brass, A), 3, true);
 	}
 	const double Fs = bLead ? 52 : 35; FVector2D At(6 + 16 * K, Hi * .5 + Fs * .29); if (!bLead && K > .02) { P->Stud({ -10 + 14 * K, Hi * .5 - 1 }, 8.5, Fade(Brass, K)); At.X += 10 * K; }
@@ -111,8 +112,8 @@ bool FLtMenu::Entry(const TCHAR* Id, double X, double Yy, const TCHAR* Text, boo
 bool FLtMenu::Button(const FString& Id, double X, double Yy, double W, double Hi, const FString& Text, bool bBig, bool bOn, const FString& Icon)
 {
 	const bool bHit = Hot(Id, FBox2D(FVector2D(X, Yy), FVector2D(X + W, Yy + Hi))); if (!P) return bHit;
-	const double K = Lit(Id), Sk = .16, D = Hi * Sk; const FLinearColor Face = bBig ? Mix(Blood, Hex(0xea3f60), K) : Mix(bOn ? Picked : Hex(0x1f1840), Hex(0x38297a), K), Rim = bBig ? Mix(Brass, Bone, K) : Mix(bOn ? Brass : Hex(0x6a5cb0), Brass, K);
-	P->Lean(X - D / 2, Yy, W, Hi, Face, Sk); P->Path({ { X + D / 2, Yy }, { X + W + D / 2, Yy }, { X + W - D / 2, Yy + Hi }, { X - D / 2, Yy + Hi } }, Rim, bOn ? 2.2 : 1.5, true); P->Fan({ { X + D / 2, Yy }, { X + D / 2 + 5, Yy }, { X - D / 2 + 5, Yy + Hi }, { X - D / 2, Yy + Hi } }, Rim);
+	const double K = Lit(Id), Sk = .16, D = Hi * Sk; const FLinearColor Face = bBig ? Mix(Blood, Hex(0xd83a34), K) : Mix(bOn ? Picked : Hex(0x10131f), Hex(0x3a2418), K), Rim = bBig ? Mix(Brass, Bone, K) : Mix(bOn ? Brass : Hex(0x7a5a34), Brass, K);
+	P->Lean(X - D / 2, Yy, W, Hi, Face, Sk); P->Lean(X - D / 2 + Hi * .58 * Sk, Yy, W, Hi * .42, Fade(FLinearColor::White, bBig ? .10 : .035), Sk); if (bBig || bOn) P->Path({ { X + D / 2, Yy }, { X + W + D / 2, Yy }, { X + W - D / 2, Yy + Hi }, { X - D / 2, Yy + Hi } }, Ink, 6, true); P->Path({ { X + D / 2, Yy }, { X + W + D / 2, Yy }, { X + W - D / 2, Yy + Hi }, { X - D / 2, Yy + Hi } }, Rim, bOn ? 2.2 : 1.5, true); P->Fan({ { X + D / 2, Yy }, { X + D / 2 + 5, Yy }, { X - D / 2 + 5, Yy + Hi }, { X - D / 2, Yy + Hi } }, Rim);
 	double L = X, Room = W; if (!Icon.IsEmpty()) { P->Icon(Icon, X + 8, Yy + (Hi - 58) / 2, 58, FLinearColor::White); L += 62; Room -= 62; }
 	double Fs = bBig ? 25 : 19; while (Fs > 12 && FLtPen::Long(ELtFace::Bold, Text, Fs) > Room - 14) Fs--; P->Text(ELtFace::Bold, { L + Room / 2, Yy + Hi / 2 + Fs * .34 }, Text, Fs, Mix(Bone, FLinearColor::White, K), 1, 0); return false;
 }
@@ -130,22 +131,22 @@ bool FLtMenu::Input(const FString& Id, double X, double Yy, double W, double Hi,
 		}
 		return bEnter;
 	}
-	const ELtFace F = bPlain ? ELtFace::Body : ELtFace::Title; P->Rect(X, Yy, W, Hi, bPlain ? Hex(0x0d0a1e) : Hex(0x0d081f, .6)); if (bPlain) P->Edge(X, Yy, W, Hi, bHere ? Brass : Hex(0x6a5cb0), 1.5); else P->Rect(X, Yy + Hi - 3, W, 3, bHere ? Brass : Hex(0x8a7bd0));
+	const ELtFace F = bPlain ? ELtFace::Body : ELtFace::Title; P->Rect(X, Yy, W, Hi, bPlain ? Hex(0x070914) : Hex(0x05060d, .6)); if (bPlain) P->Edge(X, Yy, W, Hi, bHere ? Brass : Hex(0x7a5a34), 1.5); else P->Rect(X, Yy + Hi - 3, W, 3, bHere ? Brass : Hex(0x8c6a3c));
 	const bool bNone = Value.IsEmpty(); const FString Seen = bNone ? FString(bHere ? TEXT("") : Empty) : Value; const double L = FLtPen::Long(F, Seen, Size), At = bMiddle ? X + (W - L) / 2 : X + 12, Base = Yy + Hi / 2 + Size * (bPlain ? .33 : .28);
-	P->Text(F, { At, Base }, Seen, Size, bNone ? Hex(0x8a82ae) : Bone, 0, 0); if (bHere && FMath::Fmod(Clock, 1.) < .6) P->Rect(At + L + 2, Yy + Hi * .2, 2, Hi * .6, Brass); return false;
+	P->Text(F, { At, Base }, Seen, Size, bNone ? Hex(0x8d8474) : Bone, 0, 0); if (bHere && FMath::Fmod(Clock, 1.) < .6) P->Rect(At + L + 2, Yy + Hi * .2, 2, Hi * .6, Brass); return false;
 }
 int32 FLtMenu::Choice(const FString& Id, double X, double Yy, double W, const TArray<FString>& Of, int32 At)
 {
 	const double Hi = 42; const bool bBack = Hot(Id + TEXT("_back"), FBox2D(FVector2D(X, Yy), FVector2D(X + 46, Yy + Hi))), bNext = Hot(Id, FBox2D(FVector2D(X + 46, Yy), FVector2D(X + W, Yy + Hi)));
 	if (!P) return bBack ? (At + Of.Num() - 1) % Of.Num() : bNext ? (At + 1) % Of.Num() : -1;
-	const double K0 = Lit(Id + TEXT("_back")), K1 = Lit(Id), K = FMath::Max(K0, K1), D = Hi * .08; P->Lean(X - D, Yy, W, Hi, Mix(Hex(0x1f1840), Hex(0x38297a), K), .16); P->Path({ { X + D, Yy }, { X + W + D, Yy }, { X + W - D, Yy + Hi }, { X - D, Yy + Hi } }, Mix(Hex(0x6a5cb0), Brass, K), 1.5, true);
+	const double K0 = Lit(Id + TEXT("_back")), K1 = Lit(Id), K = FMath::Max(K0, K1), D = Hi * .08; P->Lean(X - D, Yy, W, Hi, Mix(Hex(0x10131f), Hex(0x3a2418), K), .16); P->Path({ { X + D, Yy }, { X + W + D, Yy }, { X + W - D, Yy + Hi }, { X - D, Yy + Hi } }, Mix(Hex(0x7a5a34), Brass, K), 1.5, true);
 	P->Text(ELtFace::Bold, { X + W / 2, Yy + 27.5 }, Of.IsValidIndex(At) ? Of[At] : FString(), 19, Bone, 1, 0); for (int32 S = 0; S < 2; S++) { const double M = S ? X + W - 22 : X + 22, G = S ? 1 : -1; P->Path({ { M - 4 * G, Yy + 13 }, { M + 4 * G, Yy + 21 }, { M - 4 * G, Yy + 29 } }, Mix(Lilac, Brass, S ? K1 : K0), 3); } return -1;
 }
 bool FLtMenu::Slide(const FString& Id, double X, double Yy, double W, double& Value, double Lo, double Hi)
 {
 	const double L = W - 74; if (Hot(Id, FBox2D(FVector2D(X, Yy), FVector2D(X + L, Yy + 42)))) Grab = Id;
 	if (!P) { if (Grab != Id) return false; const double V = FMath::RoundToDouble(FMath::Lerp(Lo, Hi, FMath::Clamp((H.Mouse.X - X - 8) / (L - 16), 0., 1.)) * 20) / 20; if (V == Value) return false; Value = V; return true; }
-	const double K = (Value - Lo) / (Hi - Lo), M = X + 8 + (L - 16) * K, G = FMath::Max(Lit(Id), Grab == Id ? 1. : 0.); P->Lean(X, Yy + 17, L, 8, Hex(0x0d0a1e)); P->Lean(X, Yy + 17, M - X, 8, Mix(Blood, Hex(0xec4668), G)); P->Stud({ M, Yy + 21 }, 13 + 2 * G, Ink); P->Stud({ M, Yy + 21 }, 9.5 + 2 * G, Mix(Brass, FLinearColor::White, G * .4));
+	const double K = (Value - Lo) / (Hi - Lo), M = X + 8 + (L - 16) * K, G = FMath::Max(Lit(Id), Grab == Id ? 1. : 0.); P->Lean(X, Yy + 17, L, 8, Hex(0x070914)); P->Lean(X, Yy + 17, M - X, 8, Mix(Blood, Hex(0xe04838), G)); P->Stud({ M, Yy + 21 }, 13 + 2 * G, Ink); P->Stud({ M, Yy + 21 }, 9.5 + 2 * G, Mix(Brass, FLinearColor::White, G * .4));
 	P->Text(ELtFace::Bold, { X + W, Yy + 27 }, FString::Printf(TEXT("%d%%"), FMath::RoundToInt(Value * 100)), 18, Bone, 2, 0); return false;
 }
 
@@ -153,11 +154,11 @@ bool FLtMenu::Slide(const FString& Id, double X, double Yy, double W, double& Va
 void FLtMenu::Water()
 {
 	const double Lift = 1 - FMath::Pow(1 - FMath::Min(1., PageAge / .9), 3), Step = 5; const int32 N = int32(Wide / Step) + 2; TArray<double> Top, Foot, End; Top.SetNum(N); Foot.SetNum(N); End.Init(1084, N);
-	static const uint32 Body[4] = { 0x452e80, 0x2b368c, 0x1c215e, 0x110d29 }, Crest[4] = { 0xfff2de, 0xffc263, 0xfff2de, 0xed806b };
+	static const uint32 Body[4] = { 0x12506a, 0x0e3a5a, 0x0a2440, 0x050e20 }, Crest[4] = { 0xc8f4ec, 0xff9a4c, 0xc8f4ec, 0x2e8a98 };
 	for (int32 I = 0; I < 4; I++)
 	{
 		const double S = I, T = Clock * (.16 + S * .07) * (I % 2 ? -.7 : 1); for (int32 Q = 0; Q < N; Q++) { const double X = Q * Step; Top[Q] = 1080 - ((92 - S * 22 + FMath::Sin(Clock * .45 + S * 1.7) * 6) * Lift + Swell(X / (150 - S * 14) + T * 1.4 + S * 9.1, S) * (40 - S * 5) * Lift - 14); }
-		for (int32 Q = 0; Q < N; Q++) Foot[Q] = Top[Q] - 4; P->Strip(0, Step, Foot, End, Hex(0x0d081f)); P->Strip(0, Step, Top, End, Hex(Body[I]));
+		for (int32 Q = 0; Q < N; Q++) Foot[Q] = Top[Q] - 4; P->Strip(0, Step, Foot, End, Hex(0x05060d)); P->Strip(0, Step, Top, End, Hex(Body[I]));
 		for (int32 Q = 0; Q < N; Q++) Foot[Q] = Top[Q] + 5 + 5 * Swell(Q * Step / 61 + T * 2, S + 3); P->Strip(0, Step, Top, Foot, Hex(Crest[I]));
 		TArray<double> A = Top, B = Top; for (int32 Q = 0; Q < N; Q++) { A[Q] += 15 + 8 * Swell(Q * Step / 90 - T, S + 1); B[Q] = A[Q] + 3; } P->Strip(0, Step, A, B, Mix(Hex(Body[I]), Hex(Crest[I]), .34));
 	}
@@ -170,16 +171,16 @@ void FLtMenu::Logo(double X, double Yy)
 	{
 		const double D = L * 13, X1 = Long - 8 - D * 3; TArray<FVector2D> Q; for (int32 I = 0; I <= 64; I++) { const double U = I / 64.; Q.Add({ FMath::Lerp(-160., X1, U), 172 + D + FMath::Sin(U * 15 - Clock * 1.1) * 5 * (1 - U * U) }); }
 		if (!L) { const FVector2D C = Q.Last() + FVector2D(0, -24); for (int32 I = 1; I < 30; I++) { const double U = I / 29., A = HALF_PI - U * 3.5; Q.Add(C + FVector2D(FMath::Cos(A), FMath::Sin(A)) * 24 * (1 - U * .5)); } } // the crest: a spiral, closing as it goes
-		Q.SetNum(FMath::Max(2, int32(Q.Num() * Go))); P->Path(Q, Ink, L ? 12 : 14); P->Path(Q, L ? Hex(0xe8566a) : Brass, L ? 4 : 6);
+		Q.SetNum(FMath::Max(2, int32(Q.Num() * Go))); P->Path(Q, Ink, L ? 12 : 14); P->Path(Q, L ? Hex(0xd8482e) : Brass, L ? 4 : 6);
 	}
-	P->Text(ELtFace::Title, { 7, 137 }, T, Fs, Ink, 0, 20, Ink); P->Text(ELtFace::Title, { 6, 135 }, T, Fs, Hex(0xd8385c), 0, 6, Hex(0xd8385c)); P->Text(ELtFace::Title, { 0, 128 }, T, Fs, Bone, 0, 14, Ink); P->Off = FVector2D::ZeroVector;
+	P->Text(ELtFace::Title, { 7, 137 }, T, Fs, Ink, 0, 20, Ink); P->Text(ELtFace::Title, { 6, 135 }, T, Fs, Hex(0xb8262e), 0, 6, Hex(0xb8262e)); P->Text(ELtFace::Title, { 0, 128 }, T, Fs, Bone, 0, 14, Ink); P->Off = FVector2D::ZeroVector;
 }
 void FLtMenu::MainPage()
 {
 	FLtPrefs& F = FLtPrefs::Get(); const double L = 56, X0 = Wide - 56 - 566; const int32 Me = int32(F.Kind); const ClassDef& D = Classes[Me]; if (Drawn != F.Kind) { Drawn = F.Kind; Told = 1; }
 	if (P)
 	{
-		P->Shade(0, 0, Wide * .38, 1080, Hex(0x0a061f, .72), Hex(0x0a061f, 0)); P->Shade(Wide * .56, 0, Wide * .44, 1080, Hex(0x0a061f, 0), Hex(0x0a061f, .93)); Water(); Logo(L, 34);
+		P->Shade(0, 0, Wide * .38, 1080, Hex(0x04060f, .72), Hex(0x04060f, 0)); P->Shade(Wide * .56, 0, Wide * .44, 1080, Hex(0x04060f, 0), Hex(0x04060f, .93)); Water(); Logo(L, 34);
 		P->Text(ELtFace::Body, { L, 266 }, TEXT("Four against four. One life each. The sea takes the rest."), 21, Bone, 0, 5);
 		const TArray<FString> N = FLtPen::Wrap(ELtFace::Body, Note, 20, 430); for (int32 I = 0; I < N.Num(); I++) P->Text(ELtFace::Body, { L, 506. - (N.Num() - 1 - I) * 25 }, N[I], 20, Tell, 0, 6, Ink);
 		P->Text(ELtFace::Body, { L, 551 }, TEXT("Your name"), 19, Soft, 0, 4);
@@ -206,15 +207,15 @@ void FLtMenu::MainPage()
 	{
 		const TArray<FString> Bl = FLtPen::Wrap(ELtFace::Body, Str(D.Blurb), 22, 566); const double Top = 550 - Bl.Num() * 27; P->A = In; P->Text(ELtFace::Title, { X0 + 4, Top - 19 }, Str(D.Name), 88, Tint[Me], 0, 0); P->Text(ELtFace::Title, { X0, Top - 24 }, Str(D.Name), 88, Bone, 0, 12, Ink);
 		for (int32 I = 0; I < Bl.Num(); I++) P->Text(ELtFace::Body, { X0, Top + 21 + I * 27 }, Bl[I], 22, Bone, 0, 4); P->Text(ELtFace::Body, { X0, 572 }, FString::Printf(TEXT("%s. Casts in %d frames."), *Str(D.Role), FMath::RoundToInt(D.S[0].Cast * 25)), 18, Brass, 0, 4);
-		const SkillDef& K = D.S[FMath::Clamp(Told, 0, D.Skills - 1)]; P->Text(ELtFace::Title, { X0, 718 }, Str(K.Name), 32, Bone, 0, 5); const TArray<FString> Tx = FLtPen::Wrap(ELtFace::Body, Str(K.Text), 19, 566); for (int32 I = 0; I < Tx.Num(); I++) P->Text(ELtFace::Body, { X0, 744. + I * 23.5 }, Tx[I], 19, Hex(0xe2dcf2), 0, 4); P->A = 1;
+		const SkillDef& K = D.S[FMath::Clamp(Told, 0, D.Skills - 1)]; P->Text(ELtFace::Title, { X0, 718 }, Str(K.Name), 32, Bone, 0, 5); const TArray<FString> Tx = FLtPen::Wrap(ELtFace::Body, Str(K.Text), 19, 566); for (int32 I = 0; I < Tx.Num(); I++) P->Text(ELtFace::Body, { X0, 744. + I * 23.5 }, Tx[I], 19, Hex(0xe6dcc4), 0, 4); P->A = 1;
 	}
 	for (int32 I = 0; I < 4; I++)
 	{
 		const FString Id = FString(TEXT("pick_")) + ClsIds[I]; const FBox2D B(FVector2D(X0 + I * 138, 868), FVector2D(X0 + I * 138 + 134, 1040)); if (Hot(Id, B)) Then([this, I] { FLtPrefs& Q = FLtPrefs::Get(); const bool bNew = int32(Q.Kind) != I; if (bNew) { Q.Kind = Cls(I); Q.Save(); PickAge = 0; } H.Present(Cls(I), bNew); }); if (!P) continue;
 		const bool bOn = I == Me; const double K = Lit(Id), E = Out(Came(.1 + I * .05, .35), .3), Up = 12 * FMath::Max(K, bOn ? 1. : 0.), Hi = 160, S = Hi * .16, A = S * 34 / Hi; const FVector2D O(B.Min.X, B.Min.Y + 12 - Up + 40 * (1 - E)); P->A = E;
 		const TArray<FVector2D> R = { O + FVector2D(S, 0), O + FVector2D(134, 0), O + FVector2D(134 - S, Hi), O + FVector2D(0, Hi) }; TArray<FVector2D> Sh = R; for (FVector2D& Q : Sh) Q += FVector2D(4, 6); P->Fan(Sh, Fade(Ink, .8));
-		const double Br = FMath::Pow(bOn ? 1 : .6 + .4 * K, 2.2); P->Picture(FString(TEXT("card_")) + ClsIds[I], R, O + FVector2D(67, 68), 136 * (1 + .1 * K), FLinearColor(Br, Br, Br * 1.05)); P->Fan({ O + FVector2D(A, Hi - 34), O + FVector2D(134 - S + A, Hi - 34), O + FVector2D(134 - S, Hi), O + FVector2D(0, Hi) }, bOn ? Tint[I] : Hex(0x120d2b, .95));
-		P->Path(R, Ink, bOn ? 9 : 7.5, true); P->Path(R, bOn ? Brass : Mix(Lilac, Bone, K), bOn ? 4 : 2.5, true); const FString T = Str(Classes[I].Name); double Fs = 18; while (Fs > 12 && FLtPen::Long(ELtFace::Bold, T, Fs) > 134 - S - 14) Fs--; P->Text(ELtFace::Bold, { O.X + A / 2 + (134 - S) / 2, O.Y + Hi - 11 }, T, Fs, bOn || K > .3 ? Bone : Hex(0xc9c1e4), 1, 0); P->A = 1;
+		const double Br = FMath::Pow(bOn ? 1 : .6 + .4 * K, 2.2); P->Picture(FString(TEXT("card_")) + ClsIds[I], R, O + FVector2D(67, 68), 136 * (1 + .1 * K), FLinearColor(Br, Br, Br * 1.05)); P->Fan({ O + FVector2D(A, Hi - 34), O + FVector2D(134 - S + A, Hi - 34), O + FVector2D(134 - S, Hi), O + FVector2D(0, Hi) }, bOn ? Tint[I] : Hex(0x0a0c18, .95));
+		P->Path(R, Ink, bOn ? 9 : 7.5, true); P->Path(R, bOn ? Brass : Mix(Lilac, Bone, K), bOn ? 4 : 2.5, true); const FString T = Str(Classes[I].Name); double Fs = 18; while (Fs > 12 && FLtPen::Long(ELtFace::Bold, T, Fs) > 134 - S - 14) Fs--; P->Text(ELtFace::Bold, { O.X + A / 2 + (134 - S) / 2, O.Y + Hi - 11 }, T, Fs, bOn || K > .3 ? Bone : Hex(0xd8cfb8), 1, 0); P->A = 1;
 	}
 }
 void FLtMenu::PrivatePage()
@@ -288,7 +289,7 @@ void FLtMenu::BoardPage()
 	const auto One = [&](const FLtRow& Q, double Yy, double A)
 	{
 		const bool bHigh = Q.Rank <= 3; const double Rh = bHigh ? 72 : 48, X = SheetX + 8, W = SheetW - 32, M = Yy + Rh / 2; const FLinearColor Tone = bHigh ? Place[Q.Rank - 1] : LtInk::Line; const double Was = P->A; P->A *= A;
-		P->Lean(X - Rh * .08, Yy, W, Rh, Q.bYou ? Hex(0x3a2160) : Hex(0x1f1840), .16); P->Lean(X - Rh * .08, Yy, W * FMath::Clamp(double(Q.Kills) / FMath::Max<int64>(1, Rows[0].Kills), 0., 1.), Rh, Fade(bHigh ? Tone : Hex(0x6a5cb0), .16), .16); // how close they are to the best
+		P->Lean(X - Rh * .08, Yy, W, Rh, Q.bYou ? Hex(0x3a2418) : Hex(0x10131f), .16); P->Lean(X - Rh * .08, Yy, W * FMath::Clamp(double(Q.Kills) / FMath::Max<int64>(1, Rows[0].Kills), 0., 1.), Rh, Fade(bHigh ? Tone : Hex(0x7a5a34), .16), .16); // how close they are to the best
 		P->Path({ { X + Rh * .08, Yy }, { X + W + Rh * .08, Yy }, { X + W - Rh * .08, Yy + Rh }, { X - Rh * .08, Yy + Rh } }, Q.bYou && !bHigh ? Bone : Tone, 1.5, true); P->Text(ELtFace::Title, { X + 78, M + (bHigh ? 14 : 8) }, Commas(Q.Rank), bHigh ? 44 : 24, bHigh ? Tone : Dim, 2, 0);
 		const double Ic = bHigh ? 62 : 40; P->Icon(FString(TEXT("card_")) + ClsIds[int(Q.C)], X + 92, M - Ic / 2, Ic, FLinearColor::White); const double Nx = X + 106 + Ic; P->Text(bHigh ? ELtFace::Title : ELtFace::Body, { Nx, M + (bHigh ? 10 : 8) }, Q.Name, bHigh ? 34 : 23, Bone, 0, 0); if (Q.bYou) P->Text(ELtFace::Bold, { Nx + 14 + FLtPen::Long(bHigh ? ELtFace::Title : ELtFace::Body, Q.Name, bHigh ? 34 : 23), M + 7 }, TEXT("You"), 17, Brass, 0, 0);
 		P->Text(ELtFace::Title, { X + W - 240, M + (bHigh ? 12 : 8) }, Commas(Q.Kills), bHigh ? 40 : 26, Bone, 2, 0); P->Text(ELtFace::Body, { X + W - 18, M + 7 }, Commas(Q.Damage), bHigh ? 23 : 20, Soft, 2, 0); P->A = Was;
@@ -300,7 +301,7 @@ void FLtMenu::BoardPage()
 		{
 			const double W = SheetX + 8 + SheetW - 32; P->Text(ELtFace::Body, { SheetX + 100, Top + 16 }, TEXT("Fighter"), 16, Dim, 0, 0); P->Text(ELtFace::Body, { W - 240, Top + 16 }, TEXT("Kills"), 16, Dim, 2, 0); P->Text(ELtFace::Body, { W - 18, Top + 16 }, TEXT("Lifetime damage"), 16, Dim, 2, 0);
 			P->Clip(SheetX - 8, Top + 24, SheetW + 16, Hi - 24); double Yy = Top + 26 - Roll; for (const FLtRow& Q : Rows) { const double Rh = Q.Rank <= 3 ? 72 : 48; if (Yy + Rh > Top && Yy < Top + Hi) One(Q, Yy, Q.Rank <= 10 ? FMath::Clamp((OverAge - .12 - .035 * Q.Rank) / .18, 0., 1.) : 1); Yy += Rh + 7; } P->Unclip();
-			if (RollMost > 0) { const double Track = Hi - 30, Kn = FMath::Max(40., Track * (Hi - 26) / Long); P->Rect(SheetX + SheetW - 8, Top + 28, 4, Track, Hex(0x0d0a1e)); P->Rect(SheetX + SheetW - 8, Top + 28 + (Track - Kn) * Roll / RollMost, 4, Kn, Lilac); }
+			if (RollMost > 0) { const double Track = Hi - 30, Kn = FMath::Max(40., Track * (Hi - 26) / Long); P->Rect(SheetX + SheetW - 8, Top + 28, 4, Track, Hex(0x070914)); P->Rect(SheetX + SheetW - 8, Top + 28 + (Track - Kn) * Roll / RollMost, 4, Kn, Lilac); }
 		}
 	}
 	else
@@ -342,7 +343,7 @@ void FLtMenu::SettingsPage()
 		Label(TEXT("Game server")); if (Input(TEXT("server"), Cx, Y, Cw, 42, F.Server, 120, TEXT("https://last-tide.onrender.com"), 19, false, true)) { Field.Reset(); F.Save(); } Y += 56;
 		Para(SheetX + 6, SheetW - 40, TEXT("Leave the server as it is to play with everyone. To host a match on your own network, run the server there and put its address here, such as http://192.168.1.20:3000. Clear it to go back to the usual one."), 17, Dim);
 	}
-	RollMost = Y + Roll - Top - Hi + 8; if (P) { P->Unclip(); if (RollMost > 0) { const double Kn = Hi * Hi / (Hi + RollMost); P->Rect(SheetX + SheetW - 4, Top, 4, Hi, Hex(0x0d0a1e)); P->Rect(SheetX + SheetW - 4, Top + (Hi - Kn) * Roll / RollMost, 4, Kn, Lilac); } } bPane = false;
+	RollMost = Y + Roll - Top - Hi + 8; if (P) { P->Unclip(); if (RollMost > 0) { const double Kn = Hi * Hi / (Hi + RollMost); P->Rect(SheetX + SheetW - 4, Top, 4, Hi, Hex(0x070914)); P->Rect(SheetX + SheetW - 4, Top + (Hi - Kn) * Roll / RollMost, 4, Kn, Lilac); } } bPane = false;
 	Y = Top + Hi + 14; if (Button(TEXT("done"), SheetX + 4, Y, 160, 58, TEXT("Done"), true)) Then([this] { Escape(); }); Y += 58; Done();
 }
 
@@ -356,7 +357,7 @@ void FLtMenu::ResultPage()
 	TArray<int32> Order; for (int32 I = 0; I < int32(FMath::Min(E.Stats.size(), G.Roster.size())); I++) Order.Add(I); Order.Sort([&E](int32 A, int32 B) { return E.Stats[A].Dealt > E.Stats[B].Dealt; });
 	for (const int32 I : Order)
 	{
-		if (P) { const FLinearColor C = I == G.Me ? Bone : G.TeamOf(G.Roster[I].Team) ? Hex(0xffa0a4) : Hex(0xa8d2ff); const FString Q[4] = { Str(G.Roster[I].Name), Str(Classes[int(G.Roster[I].C)].Name), FString::FromInt(E.Stats[I].Kills), Commas(E.Stats[I].Dealt) }; if (I == G.Me) P->Lean(SheetX - 14, Y - 1, SheetW + 22, 30, Hex(0x3a2160), .16); for (int32 K = 0; K < 4; K++) P->Text(I == G.Me ? ELtFace::Bold : ELtFace::Body, { Cols[K], Y + 21 }, Q[K], 19, C, K < 2 ? 0 : 2, 0); }
+		if (P) { const FLinearColor C = I == G.Me ? Bone : G.TeamOf(G.Roster[I].Team) ? Hex(0xffb3a4) : Hex(0xbfe2ff); const FString Q[4] = { Str(G.Roster[I].Name), Str(Classes[int(G.Roster[I].C)].Name), FString::FromInt(E.Stats[I].Kills), Commas(E.Stats[I].Dealt) }; if (I == G.Me) P->Lean(SheetX - 14, Y - 1, SheetW + 22, 30, Hex(0x3a2418), .16); for (int32 K = 0; K < 4; K++) P->Text(I == G.Me ? ELtFace::Bold : ELtFace::Body, { Cols[K], Y + 21 }, Q[K], 19, C, K < 2 ? 0 : 2, 0); }
 		Y += 32;
 	}
 	Y += 12; if (H.bNet) { Line(ELtFace::Body, SheetX, TEXT("Back to the lobby in a few seconds."), 17, Dim); Y += 10; if (Button(TEXT("tomenu"), SheetX, Y, 180, 44, TEXT("Leave room"))) Then([this] { H.ToMenu(); }); Y += 44; }

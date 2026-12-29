@@ -81,5 +81,7 @@ if __name__ == '__main__':
     for o in r: o.location = (0, 0, 0)
     ink = [shell(o) for o in r] if INKED.get(name, 1) else []; paint = bpy.data.materials.new('paint_' + name)
     for o in r: o.data.materials.clear(); o.data.materials.append(paint); [setattr(p, 'material_index', 0) for p in o.data.polygons]
-    for o in crown: o.name = name + '_crown'; o.data.name = o.name
+    for o in crown: # each leaf's tone goes where the engine will not touch it: into a texture coordinate
+        o.name = name + '_crown'; o.data.name = o.name; me = o.data; ca = me.color_attributes[0]; uv = me.uv_layers.get('UVMap') or me.uv_layers.new(name='UVMap'); me.uv_layers.active = uv
+        for l in me.loops: uv.data[l.index].uv = (ca.data[l.index if ca.domain == 'CORNER' else l.vertex_index].color[0], 1.)
     out(r + ink + glows + crown, 'game/%s.glb' % name); say('tris', sum(len(p.vertices) - 2 for o in r for p in o.data.polygons), 'files', os.path.getsize('game/%s.glb' % name) // 1024, 'KB', os.path.getsize('game/%s.jpg' % name) // 1024, 'KB')
