@@ -22,7 +22,8 @@ h = open(G + 'LtHands.h', encoding='utf-8').read(); i = h.index('struct FLtEye')
 open(B + '/src/Game/LtHands.h', 'w').write('#pragma once\n#include "CoreMinimal.h"\n#include "LtMenu.h"\n#include "LtPrefs.h"\n#include "../Rules/LtClient.h"\n#include "../Rules/LtWire.h"\n' + h[i:j] + '''class ALtHands { public: void ToMenu(const FString& = FString()) {} void StartRoom(lt::Cls) {} void StartBots(lt::Cls) {} void Join(const FString&, const FString&) {} void Present(lt::Cls, bool) {} void Quit() {} void Say(const std::string&) {} void Sound(const TCHAR*, float) {} void Apply() {} void Levels() {}
 ''' + h[k:l] + '''	TMap<FString, TObjectPtr<UTexture2D>> Icons; TUniquePtr<FLtMenu> Menu; };\n''')
 open(B + '/src/Game/LtFighter.h', 'w').write('#pragma once\nnamespace LtLook { inline FVector At(double X, double Y, double Up = 0) { return FVector(X * 100, Y * 100, Up * 100); } }\n')
-for f in glob.glob(GODOT + '/game/art/icons/card_*.png'): shutil.copy(f, B + '/pic/'); shutil.copy(f, B + '/pic/cls_' + os.path.basename(f)[5:])
+for f in glob.glob(GODOT + '/game/art/icons/card_*.png'): shutil.copy(f, B + '/pic/')
 for f in glob.glob(ROOT + '/Import/night/icons/*.png'): shutil.copy(f, B + '/pic/')
+for f in glob.glob(B + '/pic/card_*.png'): shutil.copy(f, B + '/pic/cls_' + os.path.basename(f)[5:])
 src = ['src/Game/%s.cpp' % n for n in ('LtPen', 'LtScreen', 'LtMenu', 'LtPrefs', 'main')] + ['src/Rules/%s.cpp' % n for n in ('LtClient', 'LtRules', 'LtWire')]
 sys.exit(subprocess.run(['clang++', '-std=c++20', '-O1', '-w', '-Iinc'] + [f for f in src if os.path.exists(B + '/' + f)] + ['-o', 'rig'], cwd=B).returncode)
