@@ -4,4 +4,6 @@ Intermediate/
 Saved/
 .vs/
 *.sln
-parity
+/parity
+/practice
+/online

@@ -56,6 +56,7 @@ Every step is judged on pictures from the same three views as the Godot baseline
 ## Order
 
 1. Rules in C++, proven. **Done.**
+   Online timing, prediction and drawing between steps, proven against the real server. **Done.**
 2. Unreal project builds and opens; assets imported; same three views captured.
 3. One fighter and the chapel shore brought to final quality. This sets the bar.
 4. Playable practice room: input, camera, all four fighters, all skills.
@@ -78,4 +79,6 @@ Every step is judged on pictures from the same three views as the Godot baseline
 node Tools/gen_data.js SIM.js Source/LastTide/Rules/LtData.h
 node Tools/golden.js SIM.js OUT.txt 120
 clang++ -std=c++20 -O2 -ffp-contract=off Tools/parity.cpp Source/LastTide/Rules/LtRules.cpp -o parity && ./parity OUT.txt
+clang++ -std=c++20 -O2 -ffp-contract=off Tools/practice.cpp Source/LastTide/Rules/LtClient.cpp Source/LastTide/Rules/LtRules.cpp -o practice && ./practice
+clang++ -std=c++20 -O2 -ffp-contract=off Tools/online.cpp Source/LastTide/Rules/Lt*.cpp -o online && node Tools/online.js GODOT_REPO ./online
 ```

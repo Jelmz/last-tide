@@ -489,7 +489,7 @@ void Match::StepUnit(Unit& U)
 	for (double& C : U.Cd) C = std::max(0.0, C - kDt);
 	U.Atk = std::max(-kDt, U.Atk - kDt); U.Rec = std::max(0.0, U.Rec - kDt); U.Spun = std::max(-kDt, U.Spun - kDt); U.Swirl = std::max(0.0, U.Swirl - kDt);
 	U.Stun = std::max(0.0, U.Stun - kDt); U.StunSafe = std::max(0.0, U.StunSafe - kDt);
-	U.bWet = !U.Jump && Hyp(U.X, U.Y) > TideRadius(Time);
+	U.bWet = !U.Jump && Hyp(U.X, U.Y) > Shore();
 	if (U.bWet)
 	{
 		U.Drown += kDt;
@@ -789,7 +789,8 @@ std::vector<Event> Match::Foresee(int Me, const Input& In)
 	Unit& U = Units[static_cast<size_t>(Me)];
 	Time += kDt;
 	SetInput(U, In);
-	if (Time >= 0) StepUnit(U);
+	// The server counts up in thirtieths and falls a hair short of nought, so its fight begins one step after it. Its clock reaches us rounded.
+	if (Time > 0.01) StepUnit(U);
 	Shots.clear(); Lamps.clear(); Fields.clear();
 	return std::exchange(Events, {});
 }

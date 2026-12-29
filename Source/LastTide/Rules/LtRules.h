@@ -130,6 +130,8 @@ public:
 
 	double Time = -3.0;
 	bool Over = false, Ghost = false;
+	bool bTide = true; // off in the practice room
+	double Shore() const { return bTide ? TideRadius(Time) : Arena; }
 	int Winner = -1;
 	std::vector<Unit> Units;
 	std::vector<Shot> Shots;
