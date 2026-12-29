@@ -87,6 +87,8 @@ Different on purpose: the first start copies the name, player id and fighter fro
 
 The main menu is new: whoever you pick stands among red lilies on the west shore, between the wrecks and a lit chapel, with a painted sun behind them (`X_Sun`, `LtDusk` in `Shaders/LtNight.ush`). The tide comes and goes inside the letters of the name, the choices sit on strokes of paint, and the five best of the leaderboard are always in sight, with your own place under them. Pointing at a skill puts its film there instead. The whole leaderboard has a podium for the first three. The art is made by `Tools/look/menu_art.py`; the films by `LtFilm.cpp` from the scenes in `Rules/LtReels.h`, which `Tools/reels.cpp` checks: every skill must land in its film.
 
+The match display follows the menu: leaning tiles, one thin gold line, no gems. A small mouse on a skill shows which button casts it. A crewmate who is down keeps their name, greyed, and your own name is left off the map.
+
 The menus go further than Godot's here: arrows, Tab, Enter and Space reach and work every button, slider and key binding, and **Interface size** (Settings, Game, 70 to 140%) scales the match display as well as the pages. Parts that would run into each other stop growing first. Written and checked with `Tools/screens`; not yet run in Unreal.
 
 ## Still weak

@@ -50,6 +50,13 @@ int main(int argc, char** argv)
 	H.Numbers.Add({ 99.8, .8, FVector(G.Shown.U[4].X * 100 - 60, G.Shown.U[4].Y * 100, 250), "350", 54, FLinearColor(FColor(0xff, 0xd0, 0x70)), -90 }); H.Numbers.Add({ 99.8, .8, FVector(G.Shown.U[2].X * 100, G.Shown.U[2].Y * 100, 250), "50", 30, FLinearColor(FColor(0x8f, 0xe8, 0xff)), 60 });
 	H.Feed.Add({ 97, "Wick butchered Tamsin", FLinearColor(FColor(0xff, 0xb3, 0xa4)), 330 }); H.Feed.Add({ 98, "Castaway butchered Hollis", FLinearColor(FColor(0xff, 0xf3, 0xdf)), 354 });
 	FLtMenu& M = *H.Menu; M.PageAge = 9; M.OverAge = 9; auto page = [&](FLtMenu::EOver o) { if (o != FLtMenu::EOver::None) M.Open(o); };
+	if (what == "won" || what == "low" || what == "down") // moments of a match: a round just won, nearly dead with a skill cooling down, and watching the others
+	{
+		if (what == "won") { H.Banner = "Your crew takes the round"; H.BannerA = 1; H.bFinished = true; H.NextAt = 104; H.Wins[0] = 3; }
+		if (what == "low") { G.Shown.U[0].Hp = 310; H.Soft.Add(0, { .16, .31 }); G.Shown.U[0].Cd[1] = 2.4; G.Shown.U[0].Cd[2] = 3; G.Shown.K = 20; G.Locked = 4; }
+		if (what == "down") { G.bOwn = false; G.Shown.U[0].Flags = 0; H.Soft.Add(0, { 0, 0 }); }
+		what = "fight";
+	}
 	if (what != "fight" && what != "room") H.Stage = ELtStage::Menu; if (what == "room") { H.bRoom = true; H.Tally.N = 14; H.Tally.Sum = 4210; H.Tally.From = 92; H.Tally.Last = 99; H.Tally.Best = 350; } if (what == "board") page(FLtMenu::EOver::Board); if (what == "settings") page(FLtMenu::EOver::Settings); if (what == "keys") { page(FLtMenu::EOver::Settings); M.Tab = 1; } if (what == "private") page(FLtMenu::EOver::Private); if (what == "pause") { H.Stage = ELtStage::Play; page(FLtMenu::EOver::Pause); }
 	if (what == "result" || bCheck) { H.Stage = ELtStage::Play; H.Last.Final = true; H.Last.Winner = 0; for (int i = 0; i < 8; i++) { typename std::decay<decltype(H.Last.Stats[0])>::type s{}; s.Kills = (i * 5) % 7; s.Dealt = 9000 - i * 870; H.Last.Stats.push_back(s); } page(FLtMenu::EOver::Result); }
 	if (what == "lobby" || bCheck) { H.Stage = ELtStage::Lobby; H.Lobby.Code = "KRAB"; H.Lobby.Able = true; for (int i = 0; i < 5; i++) { Member m; m.Name = R[i].n; m.C = R[i].c; m.Team = R[i].t; m.You = i == 0; m.Host = i == 0; m.Ready = i % 2; H.Lobby.Members.push_back(m); } }
