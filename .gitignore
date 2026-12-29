@@ -7,3 +7,9 @@ Saved/
 /parity
 /practice
 /online
+# Fetched again by Tools/unreal/fetch.py
+Import/scans/
+# Rebuilt by Tools/unreal/all.py from Import and the Godot art
+Content/
+Import/shapes/
+Tools/unreal/again.ps1

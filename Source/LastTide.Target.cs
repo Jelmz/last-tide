@@ -7,6 +7,6 @@ public class LastTideTarget : TargetRules
 		Type = TargetType.Game;
 		DefaultBuildSettings = BuildSettingsVersion.Latest;
 		IncludeOrderVersion = EngineIncludeOrderVersion.Latest;
-		ExtraModuleNames.Add("LastTide");
+		ExtraModuleNames.AddRange(new string[] { "LastTide", "LastTideShaders" });
 	}
 }

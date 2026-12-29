@@ -1,0 +1,223 @@
+// Last Tide's look, shared by every material. Distances are in tiles (100 units) unless a name says cm.
+#pragma once
+
+float LtHash(float2 p) { float3 q = frac(float3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return frac((q.x + q.y) * q.z); }
+float LtNoise(float2 p) { float2 i = floor(p), f = frac(p); f = f * f * (3 - 2 * f); return lerp(lerp(LtHash(i), LtHash(i + float2(1, 0)), f.x), lerp(LtHash(i + float2(0, 1)), LtHash(i + float2(1, 1)), f.x), f.y); }
+float LtFbm(float2 p) { return LtNoise(p) * .53 + LtNoise(p * 2.03 + 7.1) * .27 + LtNoise(p * 4.1 + 3.3) * .2; }
+float LtFbm5(float2 p) { float a = .5, s = 0; for (int i = 0; i < 5; i++) { s += a * LtNoise(p); p = mul(p, float2x2(1.6, 1.2, -1.2, 1.6)) + 3.7; a *= .5; } return s / .97; }
+float LtCut(float a, float x) { float f = max(.004, fwidth(x)); return smoothstep(a - f, a + f, x); }
+float LtSoft(float a, float w, float x) { float f = max(w, fwidth(x)); return smoothstep(a - f, a + f, x); }
+float LtLum(float3 c) { return dot(c, float3(.3, .59, .11)); }
+
+// ---- What a fighter is made of ----
+// vc.r is baked occlusion, vc.g how worn an edge is. arm is the weave: occlusion, roughness, metal.
+float3 LtWear(float4 vc, float2 uv, float3 lit, float3 tip, float tips, float crew, float3 team, float4 face, float isFace, float3 arm, float weave, float worn)
+{
+	float3 c = lerp(lit, team, crew);
+	c = lerp(c, tip, tips * smoothstep(.35, 1, uv.y));
+	c *= lerp(1, .62 + .5 * arm.r * (.6 + .4 * arm.g), weave);
+	float w = saturate(vc.g * worn * (.55 + .9 * LtNoise(uv * 26)));
+	c = lerp(c, c * 1.5 + .06, w);
+	c = lerp(c, face.rgb, face.a * isFace);
+	c *= lerp(float3(.58, .46, .62), 1, saturate(vc.r));
+	return c;
+}
+// Light that comes round the edge of a body from the low sun and the sky, drawn as a clean band.
+float3 LtRim(float3 n, float3 v, float3 toSun, float3 warm, float3 cool, float ao)
+{
+	float f = 1 - saturate(dot(n, v));
+	float sunSide = saturate(dot(n, normalize(toSun - v * .55)) * .75 + .4);
+	float skySide = saturate(n.z * .6 + .3);
+	float band = smoothstep(.58, .74, f);
+	return (warm * sunSide + cool * skySide * (1 - sunSide) * .45) * band * lerp(.3, 1, ao);
+}
+// The bright ring that runs round drawn hair, broken into strands.
+float3 LtGloss(float3 n, float3 v, float3 along, float2 uv, float3 toSun, float3 c)
+{
+	float strand = LtNoise(float2(uv.x * 46, uv.y * 1.5)) * .6 + LtNoise(float2(uv.x * 130, uv.y * 2)) * .4;
+	float3 h = normalize(v + normalize(toSun + float3(0, 0, .9)));
+	float3 t = normalize(along + n * ((strand - .5) * .55 + .10));
+	float th = dot(t, h), s = sqrt(saturate(1 - th * th));
+	float a = smoothstep(.945, .985, pow(s, 6)) * smoothstep(.0, .45, dot(n, h));
+	float b = smoothstep(.70, 1, pow(s, 6)) * .22 * smoothstep(-.1, .5, dot(n, h));
+	return (lerp(c, 1, .55) * a * .75 + c * b);
+}
+
+// ---- What the island is made of ----
+// Keeps the scan's drawing and gives it chosen colours: r is how bright this spot is against the picture's own average.
+float3 LtPaint(float3 scan, float3 avg, float3 lit, float3 shade, float real, float3 wp, float3 n, float ao, float moss)
+{
+	float r = LtLum(scan) / max(.02, LtLum(avg));
+	float k = saturate((r - .35) / 1.1);
+	float3 c = lerp(shade * 1.15, lit * 1.12, smoothstep(0, 1, k));
+	float3 own = scan / max(.02, avg) * lit; c = lerp(c, own, real);
+	float big = LtFbm(wp.xy * .23 + wp.z * .31); c *= lerp(.84, 1.14, big);
+	c = lerp(c, c * float3(1.10, .97, .90), smoothstep(.45, .8, LtFbm(wp.xy * .11 + wp.z * .17 + 30)) * .5);
+	float grown = moss * smoothstep(.35, .8, n.z + (LtFbm(wp.xy * 1.9 + wp.z) - .5) * 1.1) * smoothstep(.42, .60, LtFbm(wp.xy * .7 + 11));
+	c = lerp(c, lerp(float3(.045, .115, .085), float3(.13, .22, .10), k), grown);
+	float foot = smoothstep(1.1, 0, wp.z + (LtNoise(wp.xy * 2.3) - .5) * .7); c = lerp(c, c * float3(.60, .58, .62), foot * .6); // damp where a wall meets the earth
+	return c * lerp(float3(.50, .42, .60), 1, ao);
+}
+float3 LtWindow(float2 uv, float3 wp, float t)
+{
+	float2 u = uv * float2(4, 9), q = float2(u.x + u.y, u.x - u.y) * .8, f = abs(frac(q) - .5); float id = LtHash(floor(q) + floor(wp.xy));
+	float3 c = lerp(lerp(float3(1, .28, .025), float3(1, .075, .022), step(.72, id)), float3(.10, .34, .70), step(.9, id));
+	float lead = smoothstep(.43, .46, max(f.x, f.y));
+	return lerp(c * (1.5 + 1.0 * step(.5, id)) * (.92 + .08 * sin(t * 7 + wp.x)), .004, lead);
+}
+
+// ---- Ground ----
+struct LtGroundOut { float3 color; float rough; float3 normal; float wet; float grass; float pool; };
+void LtScan(Texture2D d, Texture2D n, Texture2D a, SamplerState s, float2 uv, float2 dx, float2 dy, out float r, out float2 nq, out float2 oa)
+{
+	float3 c = d.SampleGrad(s, uv, dx, dy).rgb, m = d.SampleLevel(s, uv, 12).rgb; r = LtLum(c) / max(.02, LtLum(m));
+	float2 q = n.SampleGrad(s, uv, dx, dy).rg * 2 - 1; nq = q; oa = a.SampleGrad(s, uv, dx, dy).rg;
+}
+// Two copies at different sizes and turns, so that no repeat shows from above.
+#define LT_SCAN(name, k) { float r1, r2; float2 n1, n2, o1, o2; float2 u1 = p * k, u2 = mul(p, float2x2(.7986, .6018, -.6018, .7986)) * k * .43 + .37; \
+	LtScan(name##D, name##N, name##A, S, u1, ddx(u1), ddy(u1), r1, n1, o1); LtScan(name##D, name##N, name##A, S, u2, ddx(u2), ddy(u2), r2, n2, o2); \
+	float m_ = smoothstep(.38, .62, LtFbm(p * .37 + 5)); name##R = lerp(r1, r2, m_); name##Q = lerp(n1, n2, m_); name##O = lerp(o1, o2, m_); }
+
+LtGroundOut LtGround(float3 wcm, float t, float tide, SamplerState S, Texture2D splat, Texture2D TurfD, Texture2D TurfN, Texture2D TurfA, Texture2D MudD, Texture2D MudN, Texture2D MudA, Texture2D ShoreD, Texture2D ShoreN, Texture2D ShoreA, Texture2D SlabD, Texture2D SlabN, Texture2D SlabA)
+{
+	LtGroundOut o; float2 p = wcm.xy * .01; float4 s = splat.SampleLevel(S, p / 260 + .5, 0);
+	float r0 = length(p), n = LtFbm(p * .16), m = LtFbm(p * 1.1 + 9), f = LtFbm(p * 3.4 + 40);
+	float TurfR, MudR, ShoreR, SlabR; float2 TurfQ, MudQ, ShoreQ, SlabQ, TurfO, MudO, ShoreO, SlabO;
+	LT_SCAN(Turf, .30) LT_SCAN(Mud, .31) LT_SCAN(Shore, .24) LT_SCAN(Slab, .36)
+
+	// Grass: broad drifts of colour, as if washed in with a wide brush.
+	float drift = LtFbm(p * .085 + 3), warm = LtFbm(p * .21 + 17);
+	float3 g = lerp(float3(.034, .096, .100), float3(.066, .168, .118), smoothstep(.25, .75, drift)); g = lerp(g, float3(.150, .215, .100), smoothstep(.52, .80, warm) * .6);
+	g *= lerp(.62, 1.35, saturate(TurfR * .55)) * (.85 + .3 * m); float2 q = TurfQ * .9; float ro = .92; float ao = TurfO.x;
+	// Worn earth, blended by which of the two stands higher.
+	float mud = smoothstep(.42, .60, s.g * (1 - s.r * .4) + (m - .5) * .40 + (MudR - 1) * .10);
+	float3 e = lerp(float3(.082, .050, .072), float3(.215, .135, .145), saturate(MudR * .55)) * (.82 + .36 * n + .1 * f);
+	float3 c = lerp(g, e, mud); q = lerp(q, MudQ, mud); ro = lerp(ro, .86, mud); ao = lerp(ao, MudO.x, mud);
+	// Sand: warm and dry inland, dark and shining at the water.
+	float shore = smoothstep(.40, .62, s.b + (m - .5) * .30);
+	float lines = sin((r0 + LtFbm(p * .13) * 7) * 7.5 + LtNoise(p * .9) * 2.4) * .5 + .5; float ripples = lines * smoothstep(.35, .6, LtFbm(p * .19 + 50)) * (1 - smoothstep(.0, .09, fwidth(r0 * 1.2)));
+	float3 sand = lerp(float3(.235, .195, .250), float3(.400, .345, .375), saturate(smoothstep(.2, .85, n * .7 + f * .3) * .62 + .38 * smoothstep(.485, .515, LtFbm(p * .47 + 81) + (f - .5) * .10))) * lerp(.80, 1.14, saturate(ShoreR * .5)); sand *= lerp(1, .90 + .16 * lines, ripples);
+	sand = lerp(sand, float3(.52, .46, .47), smoothstep(.70, .86, LtFbm(p * 2.1 + 70)) * .35);
+	c = lerp(c, sand, shore); float2 radial = p / max(r0, .1); q = lerp(q, ShoreQ * .55 + radial * cos((r0 + LtFbm(p * .13) * 7) * 7.5) * .20 * ripples, shore); ro = lerp(ro, .85, shore); ao = lerp(ao, lerp(1, ShoreO.x, .6), shore);
+
+	// Paving: a ringed court in the middle of the island, broken flags everywhere else.
+	float k, gap; float2 id, away = 0;
+	[branch] if (r0 < 12.4)
+	{
+		float ri = floor(r0 / 1.05), cnt = max(6, floor(6.28318 * (ri + .5) * 1.05 / 1.5)), a = atan2(p.y, p.x) / 6.28318 * cnt + ri * .37; id = float2(floor(a), ri);
+		float2 u = float2(frac(a), frac(r0 / 1.05)); float side = min(u.x, 1 - u.x) * 6.28318 * max(r0, .4) / cnt, ring = min(u.y, 1 - u.y) * 1.05; gap = min(side, ring);
+		away = side < ring ? float2(-p.y, p.x) / max(r0, .1) * sign(u.x - .5) : p / max(r0, .1) * sign(u.y - .5);
+	}
+	else
+	{
+		float2 u = p * .74, cc = floor(u), best = 0, to = 0; float d1 = 9;
+		for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { float2 h = cc + float2(x, y), of = h + .5 + (float2(LtHash(h), LtHash(h + 31)) - .5) * .72 - u; float d = dot(of, of); if (d < d1) { d1 = d; to = of; best = h; } }
+		float ed = 9; for (int j = -2; j <= 2; j++) for (int i = -2; i <= 2; i++) { float2 h = best + float2(i, j), of = h + .5 + (float2(LtHash(h), LtHash(h + 31)) - .5) * .72 - u; if (dot(of - to, of - to) > 1e-5) { float2 nn = normalize(of - to); float g_ = dot((of + to) * .5, nn); if (g_ < ed) { ed = g_; away = nn; } } }
+		id = best; gap = ed / .74;
+	}
+	k = LtHash(id); float edge = gap - (LtFbm(p * 5.5) - .5) * .07;
+	float3 st = lerp(float3(.150, .125, .205), float3(.290, .235, .300), k); st = lerp(st, float3(.375, .300, .300), step(.80, k) * .8);
+	st *= lerp(.70, 1.22, saturate(SlabR * .5)) * (.88 + .24 * LtFbm(p * 1.4 + id * 3));
+	st = lerp(st, float3(.075, .130, .080) * (.7 + .5 * TurfR), smoothstep(.62, .74, LtFbm(p * 1.5 + 20) + .22 * smoothstep(.22, 0, edge)) * .85); // moss creeps in from the joints
+	if (r0 < 9) // the compass
+	{
+		float an = abs(frac(atan2(p.y, p.x) / 6.28318 * 8 + .5) - .5) * 2;
+		float sig = (1 - LtCut(.07, abs(r0 - 5.1))) + (1 - LtCut(.028, abs(r0 - 4.7))) + step(r0, 4.5) * (1 - LtCut(.30 * (1 - r0 / 4.5), an));
+		st = lerp(st, float3(.46, .27, .10) * lerp(.7, 1.2, saturate(SlabR * .5)), saturate(sig) * .80 * smoothstep(.25, .4, LtFbm(p * 3 + 2)));
+	}
+	float joint = smoothstep(.015, .075, edge); float pave = smoothstep(.40, .56, s.r + (m - .5) * .34 - .22 * step(LtHash(id + 4), .16) * step(6, r0));
+	float3 jc = lerp(e * .45, g * .9, smoothstep(.45, .6, LtFbm(p * .8 + 33)));
+	float2 sq = SlabQ * .8 + away * (1 - smoothstep(.03, .16, edge)) * .75 + (float2(LtHash(id + 9), LtHash(id + 17)) - .5) * .12;
+	c = lerp(c, lerp(jc, st, joint), pave); q = lerp(q, lerp(MudQ, sq, joint), pave); ro = lerp(ro, lerp(.9, .52 + .35 * SlabO.y, joint), pave); ao = lerp(ao, lerp(.35, SlabO.x, joint), pave);
+
+	// Standing water and the damp round it.
+	float wt = s.a * 1.1 + (LtFbm(p * .9 + 60) - .5) * .5, damp = smoothstep(.30, .72, wt) * (1 - s.b * .5), pud = smoothstep(.755, .775, wt) * (1 - shore);
+	float sea = smoothstep(9, .5, tide - r0 + (LtFbm(p * .35) - .5) * 5); damp = max(damp, sea * .95);
+	c *= lerp(1, .56, damp); ro = lerp(ro, .30, damp * .85);
+	float2 rip = float2(sin(p.x * 5 + t * 1.7 + p.y * 2) + sin(p.y * 8 - t * 2.3), cos(p.y * 6 + t * 1.5) + sin(p.x * 7 + t * 2.6)) * .006;
+	c = lerp(c, float3(.018, .016, .040), pud); q = lerp(q, rip, pud); ro = lerp(ro, .04, pud);
+	o.color = c * lerp(lerp(.55, 1, ao), 1, pud); o.rough = ro; o.normal = normalize(float3(q.x, q.y, 1)); o.wet = max(damp, pud); o.pool = pud; o.grass = (1 - mud) * (1 - shore) * (1 - pave);
+	return o;
+}
+
+// ---- Sea ----
+struct LtSeaOut { float3 color; float rough; float3 normal; float foam; float alpha; };
+float LtSwell(float2 p, float t) { return sin(p.x * .34 + t * .9 + sin(p.y * .21) * 1.2) * .5 + sin(p.y * .47 - t * .7 + p.x * .19) * .35 + sin((p.x + p.y) * .83 + t * 1.3) * .15; }
+float3 LtSeaMove(float3 wcm, float t, float tide)
+{
+	float2 p = wcm.xy * .01; float r = length(p), k = smoothstep(tide - 1, tide + 9, r);
+	return float3(0, 0, (k * .10 + LtSwell(p, t) * .16 * k + smoothstep(tide + 14, tide + 60, r) * smoothstep(420, 160, r) * LtSwell(p * .4, t) * .55 - .05) * 100);
+}
+float LtWaves(float2 p, float t) { return LtFbm5(p * .55 + float2(t * .16, t * .05)) * .62 + LtFbm5(p * 1.5 - float2(t * .13, -t * .22)) * .28 + LtNoise(p * 4.6 + float2(-t * .7, t * .5)) * .10; }
+LtSeaOut LtSea(float3 wcm, float t, float tide)
+{
+	LtSeaOut o; float2 p = wcm.xy * .01; float r = length(p), ang = atan2(p.y, p.x);
+	float edge = tide + (LtNoise(p * .6 + t * .3) - .5) * 1.7 + (LtNoise(p * 2.1 - t * .2) - .5) * .5 + sin(t * .8 + ang * 9) * .3, in_ = r - edge;
+	float far = length(fwidth(p)), e = .06 + far; float h = LtWaves(p, t); float2 g = float2(LtWaves(p + float2(e, 0), t) - h, LtWaves(p + float2(0, e), t) - h) / e; g *= .55 / (1 + far * 6);
+	float depth = saturate(in_ / 16);
+	float3 c = lerp(float3(.045, .185, .190), float3(.010, .050, .105), smoothstep(0, .35, depth)); c = lerp(c, float3(.006, .018, .060), smoothstep(.3, 1, depth));
+	c += float3(.03, .12, .11) * smoothstep(.52, .78, h) * (1 - depth * .7); // light through the thin tops of the waves
+	// Foam: the torn front, then lines left behind by the last few waves.
+	float lace = LtFbm(p * 2.4 + float2(t * .15, -t * .1)), web = abs(LtNoise(p * 2.2 + LtFbm(p * 1.3) * 1.5 + t * .12) - .5) * 2;
+	float f = 1 - smoothstep(.35, 1.0 + 1.1 * lace, in_);
+	for (int i = 0; i < 3; i++) { float at = 2.0 + i * 2.6 + (.9 + i * .3) * sin(t * (.62 - i * .1) + ang * (13 - i * 3) + i * 2) + (LtFbm(p * (.8 - i * .15) + i * 9) - .5) * 3.2; float d = abs(in_ - at); f = max(f, (1 - smoothstep(.03, .20 + .16 * lace, d)) * smoothstep(.34, .58, LtFbm(p * 1.1 + t * .08 + i * 5)) * (1 - i * .22)); }
+	f = max(f, (1 - smoothstep(.04, .16, web)) * smoothstep(9, 1.5, in_) * smoothstep(.45, .7, LtFbm(p * .6 - t * .06)) * .65);
+	f = max(f, smoothstep(.72, .82, h) * smoothstep(.55, .75, LtFbm(p * .12 + t * .03)) * .7 / (1 + far * far * 40)); // caps out at sea
+	o.foam = saturate(f); o.color = lerp(c, float3(.80, .86, .88), o.foam); o.rough = lerp(min(.34, .07 + far * .12), .75, o.foam); o.normal = normalize(float3(-g * lerp(1, .5, o.foam), 1)); o.alpha = step(0, in_);
+	return o;
+}
+
+// ---- Things that grow ----
+// up runs from the root to the tip; id is different for every blade.
+float3 LtBlade(float up, float id, float3 wcm, float3 dark, float3 mid, float3 lite)
+{
+	float2 p = wcm.xy * .01; float drift = smoothstep(.25, .75, LtFbm(p * .085 + 3)), warm = smoothstep(.52, .80, LtFbm(p * .21 + 17));
+	float3 m = lerp(mid * .75, mid * 1.15, drift); float3 l = lerp(lite, float3(.42, .34, .10), warm * .65);
+	float3 c = lerp(dark, m, smoothstep(0, .55, up)); c = lerp(c, l, smoothstep(.45, 1, up) * (.55 + .6 * id)); return c * (.82 + .36 * id);
+}
+float3 LtWind(float3 wcm, float3 root, float up, float t, float amount, float3 hero)
+{
+	float2 p = root.xy * .01; float gust = LtNoise(p * .13 - float2(t * .55, t * .25)); float2 d = float2(.86, .5) * (gust * 1.3 - .25) + float2(sin(t * 2.1 + p.x * 1.7 + p.y), cos(t * 1.7 + p.y * 1.9)) * .16;
+	float2 off = p - hero.xy * .01; d += off / max(length(off), .05) * smoothstep(1.2, .2, length(off)) * 2.2; // steps aside for a fighter
+	float k = up * up * amount; return float3(d * k, -length(d) * k * .35) * 100;
+}
+
+// ---- Sky ----
+// A bank of heaped cloud standing on the horizon: x runs round the sky, y up it.
+float LtBank(float2 q, float t, float tall) { float2 w = q + (float2(LtFbm5(q * 1.7 + 2), LtFbm5(q * 1.7 + 8)) - .5) * .55; return LtFbm5(w * float2(1, 1.25) + t * .003) - q.y * tall; }
+float LtCloud(float2 u, float t, float cover) { float2 q = u + float2(LtFbm5(u * .8 + 4), LtFbm5(u * .8 + 9)) * .55; float b = LtFbm5(q + t * .004); return smoothstep(cover, cover + .07, b); }
+float3 LtSky(float3 d, float3 toSun, float t)
+{
+	d = normalize(float3(d.xy, max(d.z, .004))); float h = saturate(d.z), s = saturate(dot(d, toSun)), s2 = saturate(dot(normalize(float3(d.xy, .001)), normalize(float3(toSun.xy, .001))) * .5 + .5);
+	float3 lo = lerp(float3(.92, .36, .20), float3(1.45, .66, .22), s2 * s2), mi = lerp(float3(.46, .10, .22), float3(.82, .20, .22), s2), hi = float3(.095, .042, .215);
+	float3 c = lerp(lo, mi, smoothstep(0, .20, h)); c = lerp(c, hi, smoothstep(.14, .58, h));
+	c += float3(1.5, .75, .30) * (pow(s, 24) * .30 + pow(s, 220) * .9); c += float3(6, 3.6, 1.8) * smoothstep(.9990, .9994, s);
+	// Two decks of cloud, lit from beneath by the sun: bright where they face it, violet behind.
+	float2 u = d.xy / (h + .11); float2 to = normalize(toSun.xy) * .10;
+	for (int i = 0; i < 2; i++)
+	{
+		float2 w = u * (i ? .62 : 1.25) + i * 13; float a = LtCloud(w, t, i ? .46 : .50); if (a <= .001) continue;
+		float edge = saturate(a - LtCloud(w + to, t, i ? .46 : .50) + .35), thick = LtCloud(w, t, i ? .64 : .68);
+		float3 body = lerp(float3(.36, .11, .32), float3(.62, .20, .32), s2); body = lerp(body, float3(.20, .085, .30), thick * .8); float3 glow = lerp(float3(1.10, .58, .42), float3(1.9, 1.05, .58), s2);
+		c = lerp(c, lerp(body, glow, smoothstep(.40, .85, edge) * (1 - thick * .5)), a * smoothstep(.015, .16, h) * (i ? .92 : .75));
+	}
+	float az = atan2(d.y, d.x) * 2.2, lift = d.z * 6.2;
+	for (int j = 0; j < 2; j++)
+	{
+		float2 q = float2(az * (j ? 1.5 : 1) + j * 11, lift * (j ? 1.25 : .8)); float tall = j ? .52 : .34, b = LtBank(q, t, tall), a = smoothstep(.36, .40, b) * smoothstep(.012, .040, h + (LtNoise(float2(az * 5 + j * 7, 1)) - .5) * .02); if (a <= .001) continue;
+		float up = LtBank(q + float2(-.10, .16), t, tall), lit = saturate(smoothstep(.47, .40, b) * .75 + smoothstep(.02, .10, b - up) * .55), deep = smoothstep(.42, .62, b);
+		float3 body = lerp(float3(.26, .070, .25), float3(.52, .13, .25), s2), glow = lerp(float3(1.15, .64, .46), float3(1.95, 1.12, .64), s2);
+		c = lerp(c, lerp(lerp(body, body * float3(.62, .58, .80), deep), glow, lit) * (j ? .92 : 1), a * (j ? .97 : .80));
+	}
+	return c;
+}
+// The sky in standing water, stronger the flatter you look across it.
+float3 LtPuddle(LtGroundOut o, float3 v, float3 toSun, float t)
+{
+	[branch] if (o.pool <= .001) return 0;
+	float3 r = reflect(-v, o.normal); r.z = max(r.z, .02); float f = .16 + .84 * pow(1 - saturate(v.z), 4);
+	return LtSky(normalize(r), toSun, t) * f * o.pool * 1.6;
+}
+// How far out at sea the water gives way to the sky.
+float LtOffing(float3 wcm, float3 camcm) { return smoothstep(180, 1500, length(wcm.xy - camcm.xy) * .01); }
+float3 LtSeaHaze(float3 wcm, float3 camcm, float3 toSun, float t) { float2 d = normalize(wcm.xy - camcm.xy); return LtSky(float3(d, .006), toSun, t) * LtOffing(wcm, camcm) * .80; }
