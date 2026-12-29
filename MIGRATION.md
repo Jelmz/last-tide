@@ -1,0 +1,81 @@
+# Last Tide: Godot 4.7.1 to Unreal Engine 5.8
+
+The Godot game stays the source of truth. It lives on `main`; this branch shares no files with it. The rules on the server (`sim.js`) stay the master copy for both.
+
+## What exists today
+
+| Part | Size | How it moves |
+|---|---|---|
+| Combat rules (`core/sim.gd`) | 845 lines | **Done.** Rebuilt in C++ (`Source/LastTide/Rules`), no Unreal types, checked against `sim.js` |
+| Online server (`server.js`, `sim.js`, `scores.js`) | 968 lines | Stays as it is. Unreal speaks the same messages, so both games can play together |
+| Game flow, prediction, input (`main.gd`) | 438 | Rebuild in C++ |
+| World, camera, light, decoration (`world.gd`) | 313 | Rebuild in C++; layout exported from the Godot project |
+| Skill effects (`fx.gd`) | 444 | Rebuild: Niagara, meshes and materials |
+| Fighters, blending, cloth, dummy | 470 | Rebuild: animation blueprint logic, Chaos cloth or bone chains |
+| Menus, HUD, launcher, settings | 1,020 | Rebuild in UMG with C++ base classes |
+| Sound (`sound.gd`) | 98 | Rebuild; 39 sound files import (ogg to wav) |
+| Shaders | 26 files | None transfer. Each look is redesigned as an Unreal material |
+| Models | 4 fighters, leviathan, trap, 35 scenery | glTF imports directly: meshes, skeletons, animations, vertex colours |
+| Animations | 9 to 11 a fighter | Import with the models. The Millwright's slice and vault live in a Godot file and must be baked out first |
+| Textures | 512 to 1024 px | Import, but too small for close views: sources re-fetched at higher resolution |
+| Fonts | Alegreya Sans, Grenze Gotisch | Convert woff2 to ttf |
+| Plugins | None | |
+| Physics engine | Not used: the rules do their own collision | Same in Unreal |
+| Saved data | Name, player id, fighter, skill slots, keys, graphics, sound | Unreal SaveGame; the player id carries the leaderboard place across |
+
+Screens: launcher, main menu (portraits, skill clips), private room, lobby, leaderboard, settings (graphics, keys, sound, game), pause, practice room, match HUD, round and match results.
+
+## Architecture
+
+- `Rules` (plain C++): combat, bots, prediction. Runs at 30 steps a second, drawn smoothly between steps.
+- `Net`: WebSocket client, JSON messages, protocol 11, prediction and correction exactly as `main.gd`.
+- `Game`: game mode, player controller (Enhanced Input), camera, practice room, local match.
+- `View`: one actor per fighter, shot, field and creature, drawn from the rules' state. Never decides anything.
+- `UI`: UMG widgets on C++ base classes.
+- Content is built by Python editor scripts in `Tools`, so it can be rebuilt and reviewed as text.
+- Scale: 1 tile = 100 units. Rules x, y = Unreal X, Y. Both turn clockwise seen from above.
+
+C++ for rules, net, flow and drawing the state. Blueprints and data assets only for tuning: colours, curves, widget layout.
+
+## The look
+
+What must survive: dusk over a drowned graveyard island, orange sky against violet shadow, ink lines, team colour round the edge, readable fights from a high camera where a fighter is about 12% of the screen.
+
+What is weak in the Godot version, seen in its own Ultra pictures: flat purple shade, no contact shadow, lamps that light nothing, spiky grass, patterned ground, streaked sea, plain hair and faces.
+
+1. **Fighters.** Own toon material on Substrate: hand-set shadow ramp per material (skin, hair, cloth, metal), face shadow from a painted mask so it never breaks up, ring highlights on hair, layered eyes with depth, thin ink lines whose width and colour follow the surface.
+2. **Light.** One low sun, violet sky fill, real light from street lamps and windows, rim light on fighters only. Lumen for bounce, Virtual Shadow Maps for shadows.
+3. **World.** Higher-detail ground with height, wet paving, modelled grass that bends, broken-up stone, painted colour variation, a sea with depth, foam and reflection.
+4. **Air.** Low mist, sun shafts, drifting leaves and embers, layered distance.
+5. **Image.** Exposure fixed by hand, soft highlight rolloff, restrained bloom, graded shadows, TSR. No motion blur; depth of field only in the menu.
+
+Every step is judged on pictures from the same three views as the Godot baseline: match, scene, portrait.
+
+**Performance target:** 4K output at 120 frames a second on an RTX 4090 at the top setting, with lower settings for friends' computers.
+
+## Order
+
+1. Rules in C++, proven. **Done.**
+2. Unreal project builds and opens; assets imported; same three views captured.
+3. One fighter and the chapel shore brought to final quality. This sets the bar.
+4. Playable practice room: input, camera, all four fighters, all skills.
+5. Bot match, tide, HUD, sound.
+6. Online play against the live server, together with Godot players.
+7. Menus, settings, leaderboard, saves.
+8. Whole island and all effects to the bar set in step 3.
+9. Performance, packaging, updater, full test pass, final report.
+
+## Known risks
+
+- Unreal builds need the owner's PC on and connected.
+- The game grows from about 200 MB to several gigabytes, and friends need a much stronger graphics card.
+- Until Unreal reaches step 6, balance changes have to be made in `sim.js` and copied to both games.
+- Cloth is a custom compute shader in Godot and will not move identically.
+
+## Checks
+
+```
+node Tools/gen_data.js SIM.js Source/LastTide/Rules/LtData.h
+node Tools/golden.js SIM.js OUT.txt 120
+clang++ -std=c++20 -O2 -ffp-contract=off Tools/parity.cpp Source/LastTide/Rules/LtRules.cpp -o parity && ./parity OUT.txt
+```
