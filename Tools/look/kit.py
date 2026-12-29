@@ -63,12 +63,13 @@ def tube(bm, path, radii, sides=8, slot=0, tone=.5, cap=True):
         rings.append(([bm.verts.new(p + (s * math.cos(a) + u * math.sin(a)) * r) for a in [k / sides * math.tau for k in range(sides)]], s))
     fs = []
     for (a, _), (b, _) in zip(rings, rings[1:]):
-        for k in range(sides): fs.append(bm.faces.new((a[k], a[(k + 1) % sides], b[(k + 1) % sides], b[k])))
-    if cap: fs.append(bm.faces.new(rings[0][0][::-1])); fs.append(bm.faces.new(rings[-1][0]))
+        for k in range(sides): fs.append(bm.faces.new((b[k], b[(k + 1) % sides], a[(k + 1) % sides], a[k])))
+    if cap: fs.append(bm.faces.new(rings[0][0])); fs.append(bm.faces.new(rings[-1][0][::-1]))
     for f in fs:
         f.material_index = slot; f.smooth = True
         for l in f.loops: l[layer] = (tone, tone, 0, 1)
 def lathe(bm, prof, at=(0, 0, 0), sides=16, slot=0, tone=.5, wob=0):
+    if sum((b[1] - a[1]) * (a[0] + b[0]) for a, b in zip(prof, prof[1:])) < 0: prof = prof[::-1] # faces look outwards whichever way it was written
     layer = bm.loops.layers.color.get('tone') or bm.loops.layers.color.new('tone'); rings = []
     for r, z in prof: rings.append([bm.verts.new((at[0] + math.cos(k / sides * math.tau) * max(r, .001) * (1 + wob * math.sin(k * 2.7 + z * 5)), at[1] + math.sin(k / sides * math.tau) * max(r, .001), at[2] + z)) for k in range(sides)])
     for a, b in zip(rings, rings[1:]):
@@ -122,6 +123,7 @@ def painted(name, dark, mid, light, edge, ink='0a0c18', grown=None, grown_k=.0, 
     worn = g.math('MULTIPLY', g.step(d, .995, .955), g.step(g.noise(2.6, 3, pos), .36, .56)); worn = g.math('MULTIPLY', worn, g.step(aos, .55, .95)); c = g.mix(c, edge, g.math('MULTIPLY', worn, edge_k, clamp=True))
     if grown: gk = g.math('MULTIPLY', g.step(nrm.outputs[2], .25, .8), g.step(g.noise(1.1, 4, pos), .62 - grown_k * .3, .68 - grown_k * .3)); c = g.mix(c, g.mix(grown[0], grown[1], g.step(br, .45, .6)), gk)
     if base: z = g.n('SeparateXYZ', {0: pos}).outputs[2]; c = g.mix(g.mix(c, base, .82), c, g.step(g.math('ADD', z, g.math('MULTIPLY', br2, .8)), .2, base_h + .4))
+    keep = g.n('Emission', {0: c, 1: 1.}); keep.name = 'PAINT' # what baking reads
     bm_ = g.n('Bump', {'Strength': bump, 'Distance': .06, 'Height': g.math('ADD', br, g.math('MULTIPLY', g.noise(stroke * 3.2, 3, pos), .35))}).outputs[0]
     p = g.n('BsdfPrincipled', {'Base Color': c, 'Roughness': rough if not wet else g.math('SUBTRACT', rough, g.math('MULTIPLY', g.step(br2, .42, .62), wet)), 'Metallic': metal, 'Normal': bm_, 'Specular IOR Level': .35})
     if glow: g.put(p.inputs['Emission Color'], glow[0]); p.inputs['Emission Strength'].default_value = glow[1]

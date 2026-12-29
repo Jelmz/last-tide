@@ -1,0 +1,76 @@
+// Last Tide after dark: what the island and its fighters are painted with. Distances are in tiles. Up is z.
+// Everything here is plain arithmetic, so the same file runs in Unreal and in the small viewer the art is judged with.
+#pragma once
+
+float3 LtHex(uint h) { float3 c = float3((h >> 16) & 255u, (h >> 8) & 255u, h & 255u) / 255.0; return lerp(c / 12.92, pow((c + .055) / 1.055, 2.4), step(.04045, c)); }
+float LtRnd(float2 p) { float3 q = frac(p.xyx * .1031); q += dot(q, q.yzx + 33.33); return frac((q.x + q.y) * q.z); }
+float2 LtTurn(float2 p, float a) { float s = sin(a), c = cos(a); return float2(p.x * c - p.y * s, p.x * s + p.y * c); }
+float3 LtTones(float v, float3 dark, float3 mid, float3 light) { return lerp(lerp(dark, mid, smoothstep(.18, .42, v)), light, smoothstep(.60, .86, v)); }
+struct LtSurf { float3 color; float3 normal; float3 glow; float rough; float spec; };
+
+// ---- Paving. vc: the stone's own tone, its worn edge, how open it lies to the sky, its number
+LtSurf LtFlags(float3 wp, float3 n, float4 vc, float shade, Texture2D Brush, SamplerState S)
+{
+	float2 p = LtTurn(wp.xy, vc.a * 6.28) + vc.a * float2(37.1, 91.7); float2 uv = p * .20;
+	float4 b = Brush.Sample(S, uv), far_ = Brush.Sample(S, wp.xy * .031 + .3), fine = Brush.Sample(S, uv * 2.7 + .37);
+	float dk = step(.70, frac(vc.a * 7.31)), v = vc.r * .40 + .22 + (b.a - .5) * .16 + (b.r - .5) * .20 + (far_.g - .5) * .22;
+	float3 c = LtTones(v, lerp(LtHex(0x1f2a38), LtHex(0x121a28), dk), lerp(LtHex(0x46525c), LtHex(0x26303e), dk), lerp(LtHex(0x868a88), LtHex(0x4a5460), dk));
+	c = lerp(c, lerp(LtHex(0x868a88), LtHex(0x4a5460), dk), .24 * smoothstep(.2, .9, n.z));
+	float worn = vc.g * smoothstep(.30, .62, fine.g * .5 + b.b * .5); c = lerp(c, lerp(LtHex(0xe6d6b4), LtHex(0xb0a288), dk), worn * .90);
+	float crack = smoothstep(.035, .012, abs(fine.r - .5)) * smoothstep(.62, .78, far_.r) * (1 - vc.g); c = lerp(c, LtHex(0x0d1420), crack * .8);
+	float moss = smoothstep(.70, .78, far_.g + (b.g - .5) * .5 + (1 - vc.b) * .4) * smoothstep(.2, .7, n.z + .3); c = lerp(c, lerp(LtHex(0x12302c), LtHex(0x33583c), step(.52, b.r)), moss * .85);
+	c = lerp(LtHex(0x0a0c18), c, saturate(vc.b * .95 + .05)) * shade;
+	LtSurf o; o.color = c; float wet = smoothstep(.46, .66, far_.b) * (1 - moss) * step(.5, vc.b); o.rough = lerp(.80, .20, wet); o.spec = .35; o.glow = 0;
+	float2 e = float2(.012, 0); float2 g = float2(Brush.Sample(S, uv + e).a - b.a, Brush.Sample(S, uv + e.yx).a - b.a) * smoothstep(.2, .7, n.z) * .10; g = LtTurn(g, -vc.a * 6.28); o.normal = normalize(n - float3(g, 0)); return o;
+}
+// ---- Earth. vc: how deep under water, how much road, its height. map: paving, mud, shore
+LtSurf LtEarth(float3 wp, float3 n, float4 vc, float3 map, float shade, Texture2D Brush, SamplerState S)
+{
+	float2 uv = wp.xy * .115; float4 b = Brush.Sample(S, uv), far_ = Brush.Sample(S, wp.xy * .023), dab = Brush.Sample(S, LtTurn(wp.xy, .8) * .17 + .5);
+	float v = .28 + (dab.a - .5) * .34 + (b.r - .5) * .22 + (far_.g - .5) * .30, mud = saturate(map.g * 1.1), shore = smoothstep(.25, .75, map.b);
+	float3 soil = LtTones(v + .04, LtHex(0x0e1728), LtHex(0x27304a), LtHex(0x545a74)), turf = LtTones(v + .08, LtHex(0x08222a), LtHex(0x15443e), LtHex(0x3a7852)), sand = LtTones(v + .10, LtHex(0x1a1c34), LtHex(0x363a56), LtHex(0x76687a));
+	float g = smoothstep(.36, .52, (1 - mud * .60) * .66 + (far_.g - .5) * .55 + (dab.a - .5) * .16 - vc.g * .25);
+	float3 c = lerp(soil, turf, g); c = lerp(c, sand, shore); c = lerp(c, soil * .8, vc.g * .75);
+	c = lerp(c, LtHex(0x07131f), smoothstep(.05, .5, vc.r)); c = lerp(c, LtHex(0x56524c), smoothstep(.93, .98, dab.a) * smoothstep(.80, .9, b.b) * (1 - g) * .5);
+	LtSurf o; o.color = c * shade; o.rough = lerp(.82, .38, saturate(vc.r * 2 + shore * .5 * smoothstep(.4, .7, far_.b))); o.spec = .30; o.glow = 0;
+	float2 e = float2(.010, 0), d = float2(Brush.Sample(S, LtTurn(wp.xy, .8) * .17 + .5 + e).a - dab.a, Brush.Sample(S, LtTurn(wp.xy, .8) * .17 + .5 + e.yx).a - dab.a) * .16; o.normal = normalize(n - float3(LtTurn(d, -.8), 0)); return o;
+}
+// ---- Still water: night in it, a few long brushstrokes of sky and sun, a thin bright line where it meets the land
+LtSurf LtPool(float3 wp, float4 vc, float3 v, float3 toSun, float t, Texture2D Brush, SamplerState S)
+{
+	float2 along = LtTurn(wp.xy, -.785); // strokes lie across the picture
+	float a = Brush.Sample(S, along * float2(.045, .11) + float2(t * .006, t * .010)).r, b = Brush.Sample(S, along * float2(.12, .30) - float2(t * .013, t * .006) + a * .05).r, w = Brush.Sample(S, wp.xy * .05).g;
+	float deep = smoothstep(.05, .75, vc.g); float3 c = lerp(LtHex(0x12343c), LtHex(0x04101e), deep);
+	float sky = smoothstep(.60, .66, a) * .55 + smoothstep(.80, .84, b) * .45, sun = smoothstep(.90, .93, b) * smoothstep(.42, .60, a) * smoothstep(.35, .6, w);
+	float3 glow = LtHex(0x1d6f86) * sky * .42 * lerp(.45, 1, deep) + LtHex(0xff9a58) * sun * .75;
+	float line_ = smoothstep(.13, .07, abs(vc.g - .16 - (b - .5) * .10)) * smoothstep(.02, .06, vc.g); glow += LtHex(0x8fd8d0) * line_ * .30 * smoothstep(.25, .6, a);
+	LtSurf o; o.color = c; o.rough = .07; o.spec = .8; o.glow = glow; o.normal = normalize(float3((a - .5) * .10, (b - .5) * .10, 1)); return o;
+}
+// ---- What grows. t runs from root to tip, r is the plant's own number
+float3 LtGrassy(float t, float r, float3 wp, Texture2D Brush, SamplerState S)
+{
+	float far_ = Brush.SampleLevel(S, wp.xy * .023, 0).g; t = saturate(t + (r - .5) * .12);
+	float3 c = lerp(LtHex(0x08201e), LtHex(0x1a4c40), smoothstep(0, .40, t)); c = lerp(c, LtHex(0x4a8a58), smoothstep(.40, .75, t)); c = lerp(c, LtHex(0xb4b868), smoothstep(.78, 1, t) * lerp(.15, .85, step(.55, r)));
+	return lerp(c, lerp(LtHex(0x0b2438), c, .45), smoothstep(.50, .85, far_ * .6 + r * .4));
+}
+float3 LtLeafy(float t) { float3 c = lerp(LtHex(0x2a0820), LtHex(0x7a0e28), smoothstep(.02, .26, t)); c = lerp(c, LtHex(0xc81e2c), smoothstep(.26, .50, t)); c = lerp(c, LtHex(0xff5230), smoothstep(.50, .74, t)); return lerp(c, LtHex(0xffc070), smoothstep(.74, .95, t)); }
+float3 LtLilied(float t) { float3 c = lerp(LtHex(0x0c2420), LtHex(0x1f4a34), smoothstep(0, .30, t)); c = lerp(c, LtHex(0x7a0a1c), smoothstep(.30, .34, t)); c = lerp(c, LtHex(0xe8202c), smoothstep(.34, .7, t)); return lerp(c, LtHex(0xff8a60), smoothstep(.7, 1, t)); }
+
+// ---- Clouds over the last of the sun: which parts of the island still stand in its light
+float LtGobo(float3 wp, float3 toSun, float t, Texture2D Brush, SamplerState S) { float2 p = wp.xy - toSun.xy / toSun.z * wp.z; return smoothstep(.44, .52, Brush.SampleLevel(S, p * .0135 + float2(t * .0011, t * .0006), 0).g * .85 + Brush.SampleLevel(S, p * .05, 0).g * .15); }
+
+// ---- A fighter, drawn rather than lit: ink-dark shade shapes, a warm key that never moves, a hot rim from the low sun and a cold one from the sea.
+// ao: baked hollows. kind: 0 cloth, 1 metal, 2 hair, 3 face. face: the drawn face and where it is.
+float3 LtHero(float3 wp, float3 n, float3 v, float ao, float3 base, float3 shade, float kind, float4 face, float3 toSun, float3 at, Texture2D Brush, SamplerState S)
+{
+	float isFace = step(2.5, kind), isHair = step(1.5, kind) * (1 - isFace), isMetal = step(.5, kind) * (1 - isHair) * (1 - isFace); float3 key = normalize(float3(-.30, .55, .78));
+	float3 q = wp - at; float br = Brush.SampleLevel(S, float2(q.x + q.y, q.z * .8 + q.x * .3) * .35, 0).r - .5, wash = Brush.SampleLevel(S, float2(q.x - q.y, q.z) * .22 + .4, 0).g;
+	float d = dot(n, key) * .5 + .5 + (ao - 1) * lerp(.28, .05, isFace) + br * lerp(.09, .02, isFace);
+	float3 ink = shade * .30 + LtHex(0x07060f) * .70, light = min(1.4, base * 1.22 + .02);
+	float3 B = lerp(base, face.rgb, face.a * isFace), D = lerp(shade, face.rgb * LtHex(0x8a6aa0), face.a * isFace); ink = lerp(ink, D, isFace); light = lerp(light, B, isFace);
+	float w = max(.012, fwidth(d)); float3 c = lerp(D, B, smoothstep(lerp(.50, .36, isFace) - w, lerp(.55, .42, isFace) + w, d)); c = lerp(ink, c, smoothstep(.24, .32, d)); c = lerp(c, light, smoothstep(.80, .90, d)); c = lerp(c, D, smoothstep(.55, .85, wash) * .28 * (1 - isFace));
+	float sp = dot(n, normalize(v + key)); c = lerp(c, lerp(light, LtHex(0xfff2d0), isMetal), smoothstep(lerp(.90, .955, isMetal), lerp(.93, .975, isMetal), sp) * lerp(.6 * isHair, .9, isMetal));
+	float f = 1 - saturate(dot(n, v)); float3 sun = normalize(float3(-.55, -.72, .42));
+	float rim = smoothstep(.52, .64, f) * smoothstep(.10, .34, dot(n, sun)) * smoothstep(.3, .7, ao), cold = smoothstep(.60, .74, f) * smoothstep(.25, .5, dot(n, normalize(float3(.8, .1, .2))));
+	return c + lerp(LtHex(0xff9a4c), B, .25) * rim * lerp(1.5, .5, isFace) + LtHex(0x2ec8d8) * cold * lerp(.34, .10, isFace);
+}
