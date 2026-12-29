@@ -8,8 +8,10 @@
 #include "Components/PointLightComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
+#include "Engine/PointLight.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "HAL/IConsoleManager.h"
 #include "InputCoreTypes.h"
 #include "Kismet/KismetMaterialLibrary.h"
@@ -57,6 +59,10 @@ void ALtHands::BeginPlay()
 	World = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/Look/World.World"));
 	Cam = GetWorld()->SpawnActor<ACameraActor>(); Cam->GetCameraComponent()->bConstrainAspectRatio = false; SetViewTarget(Cam);
 	Hero = NewObject<UPointLightComponent>(Cam); Hero->SetMobility(EComponentMobility::Movable); Hero->bUseInverseSquaredFalloff = false; Hero->LightFalloffExponent = 2.2f; Hero->SetAttenuationRadius(945); Hero->SetLightColor(FLinearColor(1, .64f, .39f)); Hero->SetIntensity(.4f); Hero->SetCastShadows(false); Hero->VolumetricScatteringIntensity = 0; Hero->RegisterComponent();
+	for (TActorIterator<APointLight> It(GetWorld()); It; ++It) if (UPointLightComponent* L = Cast<UPointLightComponent>(It->GetLightComponent())) { Lamps.Add(L); Lit.Add(L->Intensity); }
+	float Lampish = 1; if (FParse::Value(FCommandLine::Get(), TEXT("-ltlamps="), Lampish)) for (float& Q : Lit) Q *= Lampish; // -ltlamps=3 to try them brighter, -ltlampshade to try them without shadows
+	if (FParse::Param(FCommandLine::Get(), TEXT("ltlampshade"))) for (UPointLightComponent* L : Lamps) L->SetCastShadows(false);
+	UE_LOG(LogTemp, Display, TEXT("LT lamps %d, the first burns at %.2f"), Lamps.Num(), Lit.Num() ? Lit[0] : 0);
 	Fx = GetWorld()->SpawnActor<ALtFx>(); Noise = NewObject<ULtNoise>(this); Noise->Begin(GetWorld());
 	for (const char* S : SkillIds) { const FString N(S); if (UTexture2D* T = LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/Screen/i_%s.i_%s"), *N, *N))) Icons.Add(N, T); }
 	Game.OnEvent = [this](const lt::Event& E, const Snapshot& S) { Happened(E, S); };
@@ -114,12 +120,13 @@ void ALtHands::MenuPick(int32 I)
 	Noise->Play(TEXT("select"), -8);
 	if (I == 0) bMenu = false; else if (I <= 4) { if (bRoom) StartRoom(Cls(I - 1)); else StartBots(Cls(I - 1)); } else if (I == 5) StartRoom(Mine); else if (I == 6) { Wins[0] = Wins[1] = 0; StartBots(Mine); } else ConsoleCommand(TEXT("quit"));
 }
+bool ALtHands::MenuClick() { for (int32 I = 0; I < MenuItems().Num(); I++) if (MenuSpot(I, Eye.Wide).IsInside(Mouse)) { MenuPick(I); return true; } return false; }
 void ALtHands::Keys()
 {
 	if (WasInputKeyJustPressed(EKeys::Escape)) { bMenu = !bMenu; Game.Drop(); return; }
 	if (WasInputKeyJustPressed(EKeys::M)) Noise->bMute = !Noise->bMute;
 	if (WasInputKeyJustPressed(EKeys::F3)) bFps = !bFps;
-	if (bMenu) { if (WasInputKeyJustPressed(EKeys::LeftMouseButton)) for (int32 I = 0; I < MenuItems().Num(); I++) if (MenuSpot(I, Eye.Wide).IsInside(Mouse)) { MenuPick(I); return; } return; }
+	if (bMenu) { if (WasInputKeyJustPressed(EKeys::LeftMouseButton)) MenuClick(); return; }
 	const bool bRunDown = WasInputKeyJustPressed(EKeys::LeftMouseButton), bRightDown = WasInputKeyJustPressed(EKeys::RightMouseButton);
 	if (!Game.Predicting()) { if (bRunDown || bRightDown) Watch++; }
 	else
@@ -159,6 +166,8 @@ void ALtHands::Frame(float Dt)
 {
 	const View& V = Game.Shown; for (int32 I = 0; I < Fighters.Num() && I < int32(V.U.size()); I++) if (Fighters[I]) Fighters[I]->Show(V.U[I], Dt);
 	Watching(Dt); Fx->Frame(V, Game, Fighters, Dt, Eye.P, Focus); Noise->Frame(V, Dt, Eye.P, Focus);
+	static const bool bSteady = FParse::Param(FCommandLine::Get(), TEXT("ltsteady"));
+	if (!bSteady) for (int32 I = 0; I < Lamps.Num(); I++) if (Lamps[I] && FVector::DistSquared2D(Lamps[I]->GetComponentLocation(), Focus) < FMath::Square(4500.)) Lamps[I]->SetIntensity(Lit[I] * (.86 + .1 * FMath::Sin(Now * 7 + I * 2.1) + .08 * FMath::Sin(Now * 17 + I))); // flames are never still
 	Hover = Game.bOwn && !bMenu ? PickAt(Mouse) : -1; CurrentMouseCursor = !bMenu && (Game.Locked >= 0 || Hover >= 0) ? EMouseCursor::Crosshairs : EMouseCursor::Default; Words(Dt);
 	if (World) { UKismetMaterialLibrary::SetVectorParameterValue(this, World, TEXT("Hero"), FLinearColor(Focus.X, Focus.Y, Game.bOwn ? Focus.Z : -99999, 0)); UKismetMaterialLibrary::SetScalarParameterValue(this, World, TEXT("Tide"), bRoom ? Arena + 1.5 : TideRadius(V.K) + (V.K > Tide::Start ? 0 : 1.5)); }
 }
@@ -228,6 +237,17 @@ void ALtHands::Script(float Dt)
 	while (Left.Num() && Now - From >= Left[0]) { FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("C:/Lasttideunreal/LastTide/Saved/Film/%s_%s_%05.2f.png"), *Out, ANSI_TO_TCHAR(ClsIds[int(Mine)]), Left[0]), true, false); Left.RemoveAt(0); }
 	if (Game.Predicting() && V.U.size() > 1) { const FVector2D P(V.U[0].X, V.U[0].Y); if (Dt > 0 && !LastPos.IsZero()) { const double G = FVector2D::Distance(P, LastPos) / Dt; if (G < 60) WorstGap = FMath::Max(WorstGap, G); } LastPos = P; }
 	static const double Stop = [] { float Q = 0; FParse::Value(FCommandLine::Get(), TEXT("-ltstop="), Q); return double(Q); }(); if (Stop > 0 && Now - From > Stop) { UE_LOG(LogTemp, Display, TEXT("LT started and stopped cleanly")); ConsoleCommand(TEXT("quit")); return; }
+	static const bool bMenus = FParse::Param(FCommandLine::Get(), TEXT("ltmenu")); // opens the Esc menu and clicks its way through it
+	if (bMenus)
+	{
+		static int32 Step = 0; static const int32 Picks[] = { 2, 6, 4, 5, 0, 7 }; if (Step >= 12) return; const int32 I = Picks[Step / 2]; Mouse = MenuSpot(I, Eye.Wide).GetCenter();
+		if (Now - From > 2 + Step * 1.2)
+		{
+			if (Step++ % 2 == 0) { bMenu = true; Game.Drop(); }
+			else { const bool bHit = MenuClick(); UE_LOG(LogTemp, Display, TEXT("LT menu '%s' hit %d, menu %s, %s, %s, %d fighters"), *MenuItems()[I], bHit, bMenu ? TEXT("open") : TEXT("shut"), bRoom ? TEXT("practice") : TEXT("bots"), ANSI_TO_TCHAR(ClsIds[int(Mine)]), int32(Game.Roster.size())); }
+		}
+		return;
+	}
 	if (T < 0 || V.U.size() < 2) { Mouse = FVector2D(Eye.Wide / 2, 300); if (bRoom && Mine == Cls::Sea && T > -3 && T < -2.5) { Local->Game->Units[0].X = .2; Local->Game->Units[0].Y = -.2; } return; }
 	static bool bAsked = false; if (!bAsked && T > .5 && FParse::Param(FCommandLine::Get(), TEXT("ltprofile"))) { bAsked = true; ConsoleCommand(TEXT("r.ProfileGPU.ShowUI 0")); ConsoleCommand(TEXT("ProfileGPU")); }
 	const double Wall = FPlatformTime::Seconds(); if (Real > 0) { Seen++; Draw_ += Wall - Real; Slow = FMath::Max(Slow, Wall - Real); if (Wall - Real > .045) UE_LOG(LogTemp, Display, TEXT("LT hitch %.0f ms at %.2f"), (Wall - Real) * 1000, Now - From); Gpu += FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles(0)); Cpu += FPlatformTime::ToMilliseconds(FMath::Max(GGameThreadTime, GRenderThreadTime)); } Real = Wall;

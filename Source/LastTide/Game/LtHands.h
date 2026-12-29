@@ -59,6 +59,7 @@ private:
 	void Begin();
 	void Keys();
 	void MenuPick(int32 I);
+	bool MenuClick(); // whatever is under the mouse
 	void Happened(const lt::Event& E, const lt::Snapshot& S);
 	void Frame(float Dt);
 	void Watching(float Dt); // the camera
@@ -74,6 +75,7 @@ private:
 	UPROPERTY() TObjectPtr<ULtNoise> Noise;
 	UPROPERTY() TObjectPtr<ACameraActor> Cam;
 	UPROPERTY() TObjectPtr<UPointLightComponent> Hero;
+	UPROPERTY() TArray<TObjectPtr<UPointLightComponent>> Lamps; TArray<float> Lit; // every flame on the island, and how bright it burns when steady
 	UPROPERTY() TObjectPtr<UMaterialParameterCollection> World;
 	TSharedPtr<SLtScreen> Screen;
 	FVector Focus = FVector::ZeroVector, Pan = FVector::ZeroVector;
