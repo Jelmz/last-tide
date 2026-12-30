@@ -7,6 +7,7 @@ server.listen(0, async () => {
   const url = `ws://127.0.0.1:${server.address().port}`, now = () => performance.now() / 1000;
   await Promise.all(['mill', 'lamp', 'sea', 'fossil'].map(cls => new Promise(done => {
     const ws = new WebSocket(url), p = spawn(process.argv[3], [cls], { stdio: ['pipe', 'pipe', 'inherit'] }); let inAt = 0, outAt = 0, last = 0, timer;
+    p.stdin.on('error', () => {}); // the last words of the server may come after it has left
     const later = (at, f) => { const t = Math.max(at, now() + (lag + Math.random() * jit) / 1000); setTimeout(f, (t - now()) * 1000); return t; }; // slow, but never out of order
     ws.on('message', d => { inAt = later(inAt, () => p.stdin.write(`M ${now()} ${d}\n`)); });
     ws.on('open', () => {

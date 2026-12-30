@@ -109,7 +109,7 @@ private:
 	TSharedPtr<SLtScreen> Screen;
 	FLtLine Line;
 	FVector Focus = FVector::ZeroVector, Pan = FVector::ZeroVector;
-	double Shake = 0, ShakeT = 0, StageT = 0, SunAt = 0, Aside = 0, Chime = 0, TookTill = 0, Acc = 0, Wall = 0;
+	double Shake = 0, Shook = 0, ShakeT = 0, StageT = 0, SunAt = 0, Aside = 0, Chime = 0, TookTill = 0, Acc = 0, Wall = 0;
 	int32 Watch = 0, Drawn = 0, Windowed = -1, Held = -1;
 	FString Took;
 	std::array<double, 5> Cds{};

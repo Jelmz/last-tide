@@ -33,3 +33,7 @@ The bodies, skeletons and every movement come from `Import/fighters/*.glb`. What
 
 ## Seeing the screens without Unreal
 `Tools/screens/make.py` compiles the game's own display and menu code against small stand-ins for Unreal's types and draws any page as a picture. It is a check of layout and colour, not a picture of the running game.
+
+## The mirror in the water
+
+`python3 Tools/look/pools.py land.glb [picture]` finds the pools in the ground and writes `Source/LastTide/Game/LtPools.h`, so the game only draws the mirror while water is in sight. In the viewer, `mirror=1` shows it.

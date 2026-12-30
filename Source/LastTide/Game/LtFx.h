@@ -20,6 +20,7 @@ class ALtFx : public AActor
 	GENERATED_BODY()
 public:
 	ALtFx();
+	void Ready(); // everything a skill can need, off the disk before the first fight: the first use of a skill must not stop the picture
 	void Clear();
 	void Event(const lt::Event& E, const lt::Snapshot& S, const lt::Client& C, const TArray<TObjectPtr<ALtFighter>>& Fighters);
 	bool WetAt(double X, double Y) const; // is one of the Floodmancer's waters near?

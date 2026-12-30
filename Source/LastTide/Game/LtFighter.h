@@ -42,7 +42,7 @@ public:
 	double TrailOn = 0; // seconds the blade still marks the air
 	bool BladeEnds(FVector& Tip, FVector& Root) const;
 	FVector Middle(double Up) const;
-	void Warm(const FVector2D& Dir, double K); // which way the nearest flames are, and how strongly they reach here
+	void Warm(const FVector2D& Dir, double K, float Dt); // which way the nearest flames are, and how strongly they reach here
 	void Detail(int32 Lod); // 1 is every triangle, for the menu; 2 is plenty in a match
 	bool bMine = false;
 
@@ -52,6 +52,7 @@ private:
 	void Fade(float Dt);
 	void ShowDummy(const lt::ViewUnit& U, float Dt);
 	void Number(int32 Slot, float V);
+	double Shown() const { return Gone * FMath::Sqrt(Gone); } // most of it is back at once, and the last of it settles gently
 
 	UPROPERTY() TObjectPtr<USceneComponent> Foot;
 	UPROPERTY() TObjectPtr<USkeletalMeshComponent> Body;
@@ -59,8 +60,9 @@ private:
 	int32 Lod = 0; FVector2D Glow = FVector2D::ZeroVector;
 	ULtBody* Mover() const;
 	lt::Cls Kind = lt::Cls::Mill;
-	FVector2D Last = FVector2D::ZeroVector, Tilt = FVector2D::ZeroVector, Lean = FVector2D::ZeroVector, LeanTo = FVector2D::ZeroVector, Sway = FVector2D::ZeroVector, SwayV = FVector2D::ZeroVector;
-	bool bPlaced = false, bStaggered = false;
+	FVector2D Last = FVector2D::ZeroVector, Tilt = FVector2D::ZeroVector, Lean = FVector2D::ZeroVector, LeanTo = FVector2D::ZeroVector, LeanV = FVector2D::ZeroVector, Sway = FVector2D::ZeroVector, SwayV = FVector2D::ZeroVector;
+	bool bPlaced = false, bStaggered = false, bUnseen = false, bLeapt = false; // bUnseen: just come out of a jump, nothing to show yet, so everything may snap into place
+	double YawV = 0, TwistV = 0, Twist = 0, Squat = 0, SquatV = 0; // Squat: how far it is drawn out (above nought) or pressed down
 	double Speed = 0, Acting = 0, Yaw = 0, Unwind = 0, Melt = 0, Gone = 0, Flash = 0, Charge = 0, Hurt = 0, Height = 0;
 	FName LastAct;
 };

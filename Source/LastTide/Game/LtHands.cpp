@@ -69,7 +69,7 @@ void ALtHands::BeginPlay()
 	for (TActorIterator<APointLight> It(GetWorld()); It; ++It) if (UPointLightComponent* L = Cast<UPointLightComponent>(It->GetLightComponent())) { Lamps.Add(L); Lit.Add(L->Intensity); }
 	float Lampish = 1; if (FParse::Value(FCommandLine::Get(), TEXT("-ltlamps="), Lampish)) for (float& Q : Lit) Q *= Lampish; // -ltlamps=3 to try them brighter, -ltlampshade to try them without shadows
 	if (FParse::Param(FCommandLine::Get(), TEXT("ltlampshade"))) for (UPointLightComponent* L : Lamps) L->SetCastShadows(false);
-	Mirror = GetWorld()->SpawnActor<ALtMirror>(); Fx = GetWorld()->SpawnActor<ALtFx>(); Noise = NewObject<ULtNoise>(this); Noise->Begin(GetWorld());
+	Mirror = GetWorld()->SpawnActor<ALtMirror>(); Fx = GetWorld()->SpawnActor<ALtFx>(); Fx->Ready(); Noise = NewObject<ULtNoise>(this); Noise->Begin(GetWorld());
 	for (const char* S : SkillIds) { const FString N(S); if (UTexture2D* T = LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/Screen/i_%s.i_%s"), *N, *N))) Icons.Add(N, T); }
 	for (const TCHAR* N : { TEXT("logo"), TEXT("logo_wet"), TEXT("logo_foam"), TEXT("stroke"), TEXT("swash"), TEXT("rule") }) if (UTexture2D* T = LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/Screen/i_%s.i_%s"), N, N))) Icons.Add(N, T);
 	for (const char* S : ClsIds) { const FString N = FString(TEXT("card_")) + S; if (UTexture2D* T = LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/Screen/i_%s.i_%s"), *N, *N))) Icons.Add(N, T); }
@@ -135,7 +135,8 @@ void ALtHands::Sound(const TCHAR* Name, float Db) { Noise->Play(Name, Db); }
 void ALtHands::Clear()
 {
 	for (ALtFighter* F : Fighters) if (F) F->Destroy();
-	Fighters.Reset(); Fx->Clear(); Numbers.Reset(); Feed.Reset(); Tally = {}; Soft.Reset(); Banner.Reset(); BannerA = 0; Veil = 1; Watch = 0; Cds = {}; for (FLtPulse& P : Pulse) P = {}; bFinished = false; Chime = NextAt = 0; Took.Reset(); Acc = 0; Shake = 0; Hover = -1;
+	Fighters.Reset(); Fx->Clear(); Numbers.Reset(); Feed.Reset(); Tally = {}; Soft.Reset(); Banner.Reset(); BannerA = 0; Veil = 1; Watch = 0; Cds = {}; for (FLtPulse& P : Pulse) P = {}; bFinished = false; Chime = NextAt = 0; Took.Reset(); Acc = 0; Shake = Shook = 0; Hover = -1;
+	if (GEngine) GEngine->ForceGarbageCollection(true); // now, while nobody is playing: tidying up in the middle of a fight costs a few frames
 	if (PlayerCameraManager) PlayerCameraManager->SetGameCameraCutThisFrame();
 }
 void ALtHands::ToMenu(const FString& Note)
@@ -300,7 +301,7 @@ void ALtHands::Warmth() // the lamps do not light bodies themselves: each body i
 		{
 			const FVector2D D(L->GetComponentLocation() - P); const double S = D.Size(), R = L->AttenuationRadius * .8; if (S >= R) continue; const double W = FMath::Square(1 - S / R) * Lit[I]; To += D / FMath::Max(1., S) * W; K += W;
 		}
-		F->Warm(To.GetSafeNormal(), FMath::Clamp(K / 5, 0., 1.)); F->Detail(Stage != ELtStage::Play || Zoom < .8 ? 1 : 2);
+		F->Warm(To.GetSafeNormal(), FMath::Clamp(K / 5, 0., 1.), GetWorld()->GetDeltaSeconds()); F->Detail(Stage != ELtStage::Play || Zoom < .8 ? 1 : 2);
 	}
 }
 void ALtHands::Frame(float Dt)
@@ -344,7 +345,7 @@ void ALtHands::Watching(float Dt)
 		if (Game.bOwn && !(bFight && !bRoom)) { Focus = P + LtLook::At(Game.Glide.X, Game.Glide.Y); Pan = FVector::ZeroVector; } else if (FVector::Dist(Focus, P) > 8000) { Focus = P; Pan = FVector::ZeroVector; }
 		else { const FVector Off = Focus - P, C = Pan + Off * 9; Pan = (Pan - C * 9 * Dt) * FMath::Exp(-9 * Dt); Focus = P + (Off + C * Dt) * FMath::Exp(-9 * Dt); } // sets off and settles gently, whoever it goes to next
 	}
-	Shake = FLtPrefs::Get().bShake ? FMath::Max(0., Shake - Dt * 3.2) : 0; ShakeT += Dt; const FVector J = FVector(FMath::Sin(ShakeT * 41), FMath::Sin(ShakeT * 33 + 1.3), 0) * Shake * Shake * 14, At = Focus + FVector(0, 0, 90) + J;
+	Shake = FLtPrefs::Get().bShake ? FMath::Max(0., Shake - Dt * 3.2) : 0; Shook += (Shake - Shook) * (1 - FMath::Exp(-Dt * 45)); ShakeT += Dt; const FVector J = FVector(FMath::Sin(ShakeT * 41), FMath::Sin(ShakeT * 33 + 1.3), 0) * Shook * Shook * 14, At = Focus + FVector(0, 0, 90) + J;
 	Look(At, At + CamDir * Zoom * (1800 / (FMath::Tan(FMath::DegreesToRadians(HalfFov)) * FMath::Clamp(Eye.Wide / 1080, 1.2, 2.)))); Hero->SetWorldLocation(Focus + FVector(80, 80, 420));
 }
 void ALtHands::Happened(const lt::Event& E, const Snapshot& S)
@@ -356,7 +357,7 @@ void ALtHands::Happened(const lt::Event& E, const Snapshot& S)
 	case Ev::Cast: if (ALtFighter* Q = F(E.A)) Q->CastSkill(Classes[int(Game.Roster[E.A].C)].S[E.B].Id); if (E.A == Me && E.B >= 0 && E.B < 5) Pulse[E.B] = { Now, .16, FLinearColor::White }; break;
 	case Ev::Tele: if (ALtFighter* Q = F(E.A)) Q->Jumped(); if (E.A == Me) Jumps++; break;
 	case Ev::Hit:
-		if (ALtFighter* Q = F(E.A)) Q->Hit(E.Amt, Focus);
+		if (ALtFighter* Q = F(E.A)) Q->Hit(E.Amt, bRoom || E.B < 0 || E.B >= int32(S.U.size()) ? Focus : LtLook::At(S.U[E.B].X, S.U[E.B].Y));
 		if (E.A == Me) Shake = FMath::Max(Shake, FMath::Clamp(E.Amt / 400, 0., .8)); // quick light hits do not pile up
 		if (bRoom && E.A != Me) { if (!Tally.N || Now - Tally.Last > 3) { Tally = {}; Tally.From = Now; } Tally.Last = Now; Tally.Sum += E.Amt; Tally.Best = FMath::Max(Tally.Best, E.Amt); Tally.N++; if (Turn >= 0 && Turn < 5) Dealt[Turn] += E.Amt; }
 		if (E.B == Me || E.A == Me) Numbers.Add({ Now, .8, W, FString::FromInt(FMath::RoundToInt(E.Amt)), 24 + FMath::Min(30., E.Amt / 9), E.A == Me ? Col(0xff6a52) : E.Amt >= 150 ? Col(0xffd070) : Col(0x8fe8ff), FMath::FRandRange(-14., 14.) }); break;
@@ -387,5 +388,5 @@ void ALtHands::Words(float Dt)
 	else if (Us < 0) B = TEXT("Watching this one");
 	else if (Game.bOwn) { if (V.U[Game.Me].Is(Wet)) B = TEXT("Get out of the water"); else if (K < 4) B = Us ? TEXT("The enemy is far to the left") : TEXT("The enemy is far to the right"); else if (K > Tide::Start - 5 && K < Tide::Start + 2) B = TEXT("The tide is rising"); }
 	if (!B.IsEmpty()) Banner = B; BannerA = Toward(BannerA, B.IsEmpty() ? 0 : 1, Dt * (B.IsEmpty() ? 4 : 9)); Numbers.RemoveAll([&](const FLtNumber& N) { return Now - N.T >= N.D; });
-	double Y = 330; Feed.RemoveAll([&](const FLtNote& F) { return Now - F.T >= 7; }); for (FLtNote& F : Feed) { F.Y = FMath::Lerp(F.Y, Y, .25); Y += 24; }
+	double Y = 330; Feed.RemoveAll([&](const FLtNote& F) { return Now - F.T >= 7; }); for (FLtNote& F : Feed) { F.Y = FMath::Lerp(F.Y, Y, 1 - FMath::Exp(-Dt * 16)); Y += 24; }
 }

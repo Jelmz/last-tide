@@ -22,6 +22,7 @@ enum Button : int { BtnNone = 0, BtnRun = 1, BtnCast = 2 };
 enum Flag : int { Alive = 1, Spinning = 2, Vaulting = 4, Storming = 8, Stunned = 16, Recovering = 32, Wet = 64, Busy = 128, Swirling = 256 };
 
 inline constexpr double kUnitR = 0.45, kPuddleR = 3.6, kGeyserR = 2.9, kBombR = 1.5, kStormR = 4.8, kStormTime = 25.0;
+inline constexpr double kSpoutSpeed = 3.6, kTuskSpeed = 32.0, kWaveSpeed = 9.6, kAmmoSpeed = 7.5;
 inline constexpr double kLeash = 56.0, kTeleRange = 18.0, kSwellR = 2.0, kSwellEvery = 0.6, kWhirl = 10.0;
 
 struct Vec { double X = 0, Y = 0; };

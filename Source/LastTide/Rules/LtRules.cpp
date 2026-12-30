@@ -400,22 +400,22 @@ void Match::Fire(Unit& U, Act A)
 	case Skill::Bomb: AddField(U, S.Id, Reach(U, Ang, Dist, 16), 0.4 + 0.07 * std::min(Dist, 16.0)); break;
 	case Skill::Spout:
 	{
-		Shot& Q = AddShot(U, S.Id, Ang, 3.6, 1.05, 300, 1.9);
+		Shot& Q = AddShot(U, S.Id, Ang, kSpoutSpeed, 1.05, 300, 1.9);
 		Q.Pierce = true; Q.Base = Ang; Q.Tick = kDt;
 		break;
 	}
 	case Skill::Storm: U.Storm = kStormTime; break;
 	case Skill::Levi: Summon(U); break;
-	case Skill::Tusk: AddShot(U, S.Id, Ang, 32, 0.4, 350, 0.9).Pierce = true; break;
+	case Skill::Tusk: AddShot(U, S.Id, Ang, kTuskSpeed, 0.4, 350, 0.9).Pierce = true; break;
 	case Skill::Wave:
 	{
-		Shot& Q = AddShot(U, S.Id, Ang, 9.6, 0, 45, 5.75);
+		Shot& Q = AddShot(U, S.Id, Ang, kWaveSpeed, 0, 45, 5.75);
 		Q.X = U.X; Q.Y = U.Y; Q.Rr = 0.8; Q.Half = 0.55;
 		break;
 	}
 	case Skill::Ammo:
 	{
-		Shot& Q = AddShot(U, S.Id, Ang, 7.5, 0.5, 125, 13.5);
+		Shot& Q = AddShot(U, S.Id, Ang, kAmmoSpeed, 0.5, 125, 13.5);
 		Q.Homing = true; Q.Tg = A.Tg;
 		break;
 	}

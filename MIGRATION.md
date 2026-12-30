@@ -91,6 +91,29 @@ The match display follows the menu: leaning tiles, one thin gold line, no gems. 
 
 The menus go further than Godot's here: arrows, Tab, Enter and Space reach and work every button, slider and key binding, and **Interface size** (Settings, Game, 70 to 140%) scales the match display as well as the pages. Parts that would run into each other stop growing first. Written and checked with `Tools/screens`; not yet run in Unreal.
 
+## How it feels
+
+Nothing about the fight itself changed: same numbers, same thirty steps a second. What changed is what happens between them. All of it is measured here, without Unreal, on the game's own code; **none of it has been seen running yet**.
+
+| | Before | Now | Measured with |
+|---|---|---|---|
+| Click to the first step, average / worst | 22.8 / 34.7 ms | 11.8 / 13.9 ms | `Tools/feel.cpp` |
+| Click to a skill beginning, worst | 34.7 ms | 6.9 ms, the next picture | `Tools/feel.cpp` |
+| Teleport, landing to landing | 500 ms | 500 ms, on purpose | `Tools/feel.cpp` |
+| Camera's worst jolt, starting and turning | 22.0 | 2.4 tiles a second | `Tools/feel.cpp` |
+| Hands and feet's worst jolt, Millwright running in and out of swings | 24.0 | 9.2 m/s | `Tools/bodies` |
+| The same, turning hard while running, worst fighter | 39.0 | 7.1 m/s | `Tools/bodies` |
+
+- **Your own fighter** is drawn between the last step and a look at the next one with what your hands do now (`Client::Forecast`).
+- **Movements** keep their weight (`Rules/LtMelt.h`): each bone remembers how far off and how fast it was, and that runs out. The drawn poses are joined by curves instead of straight lines.
+- **Running out of a skill**, the legs run at once, in step with where the feet are, and the arms finish the blow (`ULtBody::Free`). A blow while running only rocks the upper body (`Flinch`), away from whoever struck.
+- **Teleport:** a ring of water is drawn in, the body thins upwards into steam and comes to rest at the other end like a drop. No blend and no path between the two places. If the server disagrees about where you landed, you form again there instead of popping.
+- **Hitches:** effects are loaded before the first fight, and memory is tidied between matches.
+
+## Water that mirrors
+
+The sea and the pools show the island upside down: `ALtMirror` draws the scene once more from under the water, small and without shadows or mist, and only while water is in sight. Low quality leaves it out. `Tools/look/pools.py` makes the map of where the pools are (`Game/LtPools.h`). Its price in frames is not known yet.
+
 ## Still weak
 
 Fighters near street lamps burn out to flat orange, and the lamp pools have a hard edge on the plaza. The open sea is flat. Stone looks too much like a photograph. Busy fights are hard to read. 4K speed last measured 78 to 95 frames a second against a target of 120.
@@ -110,6 +133,9 @@ node Tools/golden.js SIM.js OUT.txt 120
 clang++ -std=c++20 -O2 -ffp-contract=off Tools/parity.cpp Source/LastTide/Rules/LtRules.cpp -o parity && ./parity OUT.txt
 clang++ -std=c++20 -O2 -ffp-contract=off Tools/practice.cpp Source/LastTide/Rules/LtClient.cpp Source/LastTide/Rules/LtRules.cpp -o practice && ./practice
 clang++ -std=c++20 -O2 -ffp-contract=off Tools/online.cpp Source/LastTide/Rules/Lt*.cpp -o online && node Tools/online.js GODOT_REPO ./online
+clang++ -std=c++20 -O2 -ffp-contract=off Tools/feel.cpp Source/LastTide/Rules/LtClient.cpp Source/LastTide/Rules/LtRules.cpp -o feel && ./feel     # clicks, camera, teleports, flight
+python3 Tools/moves.py moves.bin && python3 Tools/bodies/make.py OUT moves.bin [COMMIT to compare with]     # the real bodies, moved by LtFighter and LtBody
+clang++ -std=c++20 -O2 Tools/moves.cpp -o moves && ./moves moves.bin     # one movement into the next, on its own
 python3 Tools/screens/make.py OUT GODOT_REPO && cd OUT && ./rig check     # every page at 4 sizes and 4 screen shapes, by mouse and by keyboard
 ```
 

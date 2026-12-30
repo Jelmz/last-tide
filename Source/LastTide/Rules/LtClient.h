@@ -52,7 +52,7 @@ public:
 	View Shown;
 	bool bOwn = false; // you are alive and being drawn
 	int Locked = -1;
-	Vec Glide; // how far the camera still trails behind you after a teleport
+	Vec Glide; // how far the camera still trails behind you: a little when you run, all the way after a teleport
 	double Delay = 0.09; // how far in the past the others are drawn
 
 	int Me = -1;
@@ -64,12 +64,15 @@ public:
 	double LastCorrection = 0; // how wrong the last prediction was, in tiles
 
 private:
-	struct Forecast { double X, Y, Px, Py, Ex, Ey, Vt, Pvt, Vh, Face, Pface; };
+	// Where you are at the last step, and where the step to come will take you if nothing changes. What is drawn lies between the two, so a click
+	// or a turn of the mouse shows in the very next frame. E is what is still being eased out, so that no change of mind makes you jump.
+	struct Forecast { double X, Y, Ex, Ey, Vt, Vh, Face; double Lx = 0, Ly = 0; bool bLive = false; };
 	struct Held { Side From = Side::Left; int N = 0, Tg = -1; bool Up = false, Sent = false; };
 	struct Logged { Input In; int Seq; };
 	struct Later { double K; Event E; std::shared_ptr<const Snapshot> S; };
 	void KeepTime(double K, double Now);
-	Input Read();
+	Input Read(bool bLook = false); // bLook: what would be read now, without using it up
+	void Settle(double Dt);
 	bool MineAlready(const Event& E) const;
 	bool AboutMe(const Event& E) const;
 	void Between(double T, double Dt);
@@ -82,8 +85,9 @@ private:
 	std::deque<Later> Waiting;
 	std::deque<double> Seen;
 	std::optional<double> Base, At;
-	Vec GlideV;
-	int Presses = 0;
+	Vec Far, FarV, FarA, Trail, TrailV; // the two parts of Glide, and how fast the camera moves in each
+	int Presses = 0, Early = 0; // Early: the press whose cast has been shown already, before its step
+	bool bLeapt = false; Vec Last;
 	bool bRunning = false, bRunTap = false;
 };
 

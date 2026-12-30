@@ -51,6 +51,12 @@ template <class T> static T* Fetch(TMap<FName, TObjectPtr<UObject>>& Have, const
 	T* O = LoadObject<T>(nullptr, *Path); if (!O) UE_LOG(LogTemp, Error, TEXT("LT missing %s"), *Path); Have.Add(K, O); return O;
 }
 
+void ALtFx::Ready()
+{
+	for (const TCHAR* M : { TEXT("b_ball"), TEXT("b_bomb"), TEXT("b_jet"), TEXT("b_orb"), TEXT("g_crest"), TEXT("g_flat"), TEXT("w_figure"), TEXT("w_geyser"), TEXT("w_in"), TEXT("w_mill"), TEXT("w_mill2"), TEXT("w_out"), TEXT("w_storm"), TEXT("w_storm2"), TEXT("w_swirl") }) Fetch<UStaticMesh>(Loaded, FString::Printf(TEXT("/Game/Shapes/fx/fx/StaticMeshes/%s.%s"), M, M));
+	for (const TCHAR* M : { TEXT("X_Basin"), TEXT("X_Charged"), TEXT("X_Crest"), TEXT("X_Flow"), TEXT("X_Maelstrom"), TEXT("X_Ring"), TEXT("X_Vapor"), TEXT("X_Water") }) Fetch<UMaterialInterface>(Loaded, FString::Printf(TEXT("/Game/Look/%s.%s"), M, M));
+}
+
 // ---- Models ----
 UStaticMeshComponent* ALtFx::Model(FThing& T, const TCHAR* Mesh, const TCHAR* Stuff, int32 Team, float A, float B, float C)
 {
@@ -352,7 +358,7 @@ void ALtFx::Event(const lt::Event& E, const Snapshot& S, const Client& C, const 
 	{
 		if (E.A < 0 || E.A >= int32(S.U.size())) break;
 		const UnitRow& U = S.U[E.A]; const int32 T = TeamOf(E.A); const Skill K = Classes[int(C.Roster[E.A].C)].S[E.B].Id; if (K == Skill::Whirl || K == Skill::Vault || K == Skill::Slice) break;
-		if (K == Skill::Tele) { Vapor(At(U.X, U.Y), T, false); Puff(ELtPuff::Steam, At(U.X, U.Y, .7)); break; } // the water is there before the body has gone
+		if (K == Skill::Tele) { Vapor(At(U.X, U.Y), T, false); Burst(Ring, At(U.X, U.Y, .12), .7, LtLook::Side(T), .18, 3.4f); Puff(ELtPuff::Steam, At(U.X, U.Y, .7)); break; } // the water is drawn in to them, and is there before the body has gone
 		const FVector H = At(U.X + FMath::Cos(U.Face) * .8, U.Y + FMath::Sin(U.Face) * .8, 1.6); Glow(H, LtLook::Side(T), 4, 6, .3); Puff(K == Skill::Lamp || K == Skill::Puddle ? ELtPuff::Spark : ELtPuff::Spray, H, LtLook::Side(T)); break;
 	}
 	case Ev::Land:
