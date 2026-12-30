@@ -104,8 +104,8 @@ namespace LastTide
 			d.DrawImage(back, new Rect(-(wide - W) * sway, -(high - H) * .55, wide, high));
 			d.DrawRectangle(Slope(new Point(0, 0), new Point(1, 0), Paint.Fade(Paint.Ink, .93), Paint.Fade(Paint.Ink, 0)), null, new Rect(0, 0, W * .60, H)); d.DrawRectangle(Slope(new Point(0, 1), new Point(0, 0), Paint.Fade(Paint.Ink, .96), Paint.Fade(Paint.Ink, 0)), null, new Rect(0, H * .5, W, H * .5)); d.DrawRectangle(Slope(new Point(0, 0), new Point(0, 1), Paint.Fade(Paint.Ink, .55), Paint.Fade(Paint.Ink, 0)), null, new Rect(0, 0, W, 90));
 			Drift(d); Logo(d, new Point(34, 22), 330);
-			Paint.Say(d, "Four against four. One life each. The sea takes the rest.", Paint.Body, 17, Paint.Dim, new Point(56, 278)); double y = 322;
-			if (News != "") { Paint.Say(d, NewsHead, Paint.Bold, 16, Paint.Gold, new Point(56, y)); Paint.Say(d, News, Paint.Body, 16, Paint.Bone, new Point(56, y + 23), 460, 5); }
+			Paint.Say(d, "Four against four. One life each.\nThe sea takes the rest.", Paint.Body, 17, Paint.Dim, new Point(56, 262)); double y = 324;
+			if (News != "") { Paint.Say(d, NewsHead, Paint.Bold, 16, Paint.Gold, new Point(56, y)); Paint.Say(d, News, Paint.Body, 16, Paint.Bone, new Point(56, y + 23), 300, 7); } // no wider: the fighters start there
 			// How far it is
 			double x = 56, bw = 640, by = 556, bh = 14, s = 5; var head = Alarm > 0 ? Paint.Tell : Paint.Bone; Paint.Say(d, Head, Paint.Title, 30, head, new Point(x, by - 48));
 			d.DrawGeometry(Paint.Solid(Paint.Hex(0x0c1124, .92)), new Pen(Paint.Solid(Paint.Hex(0x7a6238)), 1.3), Paint.Shape(new Point(x + s, by), new Point(x + bw + s, by), new Point(x + bw - s, by + bh), new Point(x - s, by + bh)));
@@ -236,7 +236,7 @@ namespace LastTide
 		}
 		static int Pictures(Updater up, string to)
 		{
-			Directory.CreateDirectory(to); up.Newest = new Manifest { build = 2, note = "A launcher that keeps the game up to date.\nThe icon has lost the stray mark at its edge.\nThe menu tells you when a newer build is out." };
+			Directory.CreateDirectory(to); up.Newest = new Manifest { build = 2, note = "A launcher that keeps the game up to date.\nEnemy water opens around you and whoever you aim at, so you can see the fight.\nThe menu tells you when a newer build is out." };
 			Action<string, int, double, string, string, string> one = (n, s, k, a, b, t) => new Launcher(up, "", false).Picture(Path.Combine(to, n + ".png"), s, k, a, b, t, 1);
 			one("1 update", 0, .42, "Downloading the update", "38 of 91 MB  ·  24.6 MB a second", "Waking the game server"); one("2 ready", 1, 1, "Up to date, build 2", "", "Server online, 3 playing"); one("3 wrong", 2, 0, "Could not check for updates", "The game only starts on the latest build. Check your internet connection and try again.", "Game server not answering"); one("4 setting out", 3, 1, "Setting out", "", "Server online, 3 playing"); return 0;
 		}
