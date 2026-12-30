@@ -116,7 +116,7 @@ private:
 
 	// ---- Filming the skills for the main menu, in LtFilm.cpp ----
 	void FilmBegin(const FString& Which); void Filming(); void FilmLens(); void Caught(int32 W, int32 H, const TArray<FColor>& Px); void Cut();
-	lt::Director Act; TArray<lt::Reel> ToFilm; TArray<TArray<FColor>> Strip; int32 Rolled = 0; bool bRolling = false;
+	lt::Director Act; TArray<lt::Reel> ToFilm; bool bRehearsed = false; TArray<TArray<FColor>> Strip; int32 Rolled = 0; bool bRolling = false;
 
 	// ---- Played-out tests, in LtTests.cpp ----
 	void TestBegin();

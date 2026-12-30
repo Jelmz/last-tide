@@ -307,11 +307,12 @@ void ALtFx::Sheet(const TArray<TObjectPtr<ALtFighter>>& Fighters, float Dt)
 		auto& P = Wakes[F].P; ALtFighter* A = Fighters[F]; if (!A) continue; const double Keep = A->bSpinning ? FMath::Min(.2, LtLook::SpinEvery * .7) : .2; FVector Tip, Root;
 		if (A->TrailOn > 0 && A->BladeEnds(Tip, Root))
 		{
-			if (A->bSpinning) for (int32 J = 3; J > 0; J--) { const FQuat Back(FVector::UpVector, -TWO_PI / LtLook::SpinEvery * Dt * J / 4); const FVector O = A->GetActorLocation(); P.Add({ O + Back.RotateVector(Tip - O), O + Back.RotateVector(Root - O), Time - Dt * J / 4 }); }
+			const double Turned = TWO_PI / LtLook::SpinEvery * Dt; const int32 Steps = FMath::Clamp(FMath::CeilToInt32(Turned / .09), 1, 32); // a mark every five degrees, so the ring stays round at any speed
+			if (A->bSpinning) for (int32 J = Steps - 1; J > 0; J--) { const FQuat Back(FVector::UpVector, -Turned * J / Steps); const FVector O = A->GetActorLocation(); P.Add({ O + Back.RotateVector(Tip - O), O + Back.RotateVector(Root - O), Time - Dt * J / Steps }); }
 			P.Add({ Tip, Root, Time });
 		}
 		while (P.Num() && Time - P[0].Get<2>() > Keep) P.RemoveAt(0, EAllowShrinking::No);
-		const int32 Fine = A->bSpinning ? 1 : 4, Last = P.Num() - 1; const FLinearColor C = LtLook::Side(A->Side); FVector Pa, Pb; double Pk = 0;
+		const int32 Fine = A->bSpinning ? 1 : 4, Last = P.Num() - 1; const FLinearColor C = LtLook::Side(A->Side); FVector Pa = FVector::ZeroVector, Pb = Pa; double Pk = 0;
 		for (int32 I = 0; I <= Last * Fine && Last > 0; I++)
 		{
 			const int32 J = FMath::Min(I / Fine, Last - 1); const double W = double(I - J * Fine) / Fine; const auto &O = P[FMath::Max(J - 1, 0)], &Q = P[J], &R = P[J + 1], &S = P[FMath::Min(J + 2, Last)];

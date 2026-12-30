@@ -29,6 +29,7 @@ if 'bring' in only:
     for f in sorted(glob.glob(HERE + '*.glb')):
         n = os.path.basename(f)[:-4]; q = unreal.ImportAssetParameters(); q.is_automated = True; q.replace_existing = True; q.override_pipelines = [unreal.SoftObjectPath((thin if n in ('land', 'growth') else solid).get_path_name())]
         man.import_asset(N_ + n, unreal.InterchangeManager.create_source_data(f), q); say('model', n, round(time.time() - t0))
+    for d in ('/Game/Heroes', '/Game/Night'): lib.save_directory(d, only_if_is_dirty=True, recursive=True) # the movements and the skeletons too
 if 'textures' in only:
     C = unreal.TextureCompressionSettings
     for f in sorted(glob.glob(HERE + '*.jpg') + glob.glob(HERE + '*.png') + glob.glob(HERE + 'heroes/*.jpg') + glob.glob(HERE + 'heroes/*.png')):
@@ -125,16 +126,19 @@ if 'masters' in only:
     m = Mat('N_Clouds', material_domain=unreal.MaterialDomain.MD_LIGHT_FUNCTION, used_with_nanite=False, used_with_instanced_static_meshes=False, **UNLIT); m.surface(glow=m.code('return LtGobo(WP * .01, normalize(Sun), View.GameTime, Brush, S).xxx;', WP=W(m), Sun=m.know('ToSun'), Brush=BR(m))).done()
     # A fighter: drawn by LtHero, with a little of its colour left for real light to fall on.
     m = Mat('N_Hero', two_sided=True, blend_mode=unreal.BlendMode.BLEND_MASKED, used_with_skeletal_mesh=True); vc = m.add('VertexColor'); left = m.code('return LtMelted(WP, Root, Foot, Gone);', 'FLOAT1', WP=W(m), Root=m.add('ActorPositionWS'), Foot=m.num('Foot', 0, 7), Gone=m.num('Gone', 0, 3))
-    g = m.code('float3 n = normalize(N) * F, v = Parameters.CameraVector, b = lerp(Lit, Team, Crew), d = lerp(Shade, Team.r > Team.b ? LtHex(0x5a0a26) : LtHex(0x10225e), Crew); float3 c = LtHero(WP * .01, n, v, VC.r, b, d, Kind, Face, normalize(Sun), Root * .01, Brush, S); c = LtStruck(c, WP, Root, Flash, Hurt, Crew); Glow = c * Level + LtCrewed(n, v, Team) + LtSpell(n, v, Team, Charge, Left, Flash) + LtLampLit(n, v, b, Lamp, VC.r); return b * .38;', more=dict(Glow='FLOAT3'),
-        N=m.add('VertexNormalWS'), F=m.add('TwoSidedSign'), VC=vc, WP=W(m), Root=m.add('ActorPositionWS'), Lit=m.col('Lit', (.5, .5, .5)), Shade=m.col('Shade', (.1, .1, .2)), Kind=m.num('Kind', 0), Crew=m.num('Crew', 0), Level=m.num('Level', 1), Team=m.col('Team', lin('2f86ff'), 0), Face=(m.pic('Face', T('face_mill'), uv=UV(m)), 'RGBA'), Sun=m.know('ToSun'), Brush=BR(m), Flash=m.num('Flash', 0, 4), Hurt=m.num('Hurt', 0, 6), Charge=m.num('Charge', 0, 5), Left=left, Lamp=m.col('Lamp', (1, 0, 0), 8))
+    g = m.code('float3 n = normalize(N) * F, v = Parameters.CameraVector, b = lerp(Lit, Team, Crew), d = lerp(Shade, Team.r > Team.b ? LtHex(0x5a0a26) : LtHex(0x10225e), Crew); float3 c = LtHero(WP * .01, n, v, VC.r, b, d, Kind, Face, normalize(Sun), Root * .01, Brush, S); c = LtStruck(c, WP, Root, Flash, Hurt, Crew); Glow = c * Level + LtCrewed(n, v, Team) + LtSpell(n, v, Team, Charge, Left, Flash) + LtLampLit(n, v, b, Lamp, VC.r); return b * .30;', more=dict(Glow='FLOAT3'),
+        N=m.add('VertexNormalWS'), F=m.add('TwoSidedSign'), VC=vc, WP=W(m), Root=m.add('ActorPositionWS'), Lit=m.col('Lit', (.5, .5, .5)), Shade=m.col('Shade', (.1, .1, .2)), Kind=m.num('Kind', 0), Crew=m.num('Crew', 0), Level=m.num('Level', .84), Team=m.col('Team', lin('2f86ff'), 0), Face=(m.pic('Face', T('face_mill'), uv=UV(m)), 'RGBA'), Sun=m.know('ToSun'), Brush=BR(m), Flash=m.num('Flash', 0, 4), Hurt=m.num('Hurt', 0, 6), Charge=m.num('Charge', 0, 5), Left=left, Lamp=m.col('Lamp', (1, 0, 0), 8))
     m.surface(color=g, rough=m.num('Rough', .9), spec=m.num('Specular', .05), glow=(g, 'Glow'), cut=m.code('return step(0, L);', 'FLOAT1', L=left)).done()
     # The same fighter, painted on one sheet instead of dressed in a dozen flat colours.
     m = Mat('N_Sheet', two_sided=True, blend_mode=unreal.BlendMode.BLEND_MASKED, used_with_skeletal_mesh=True, used_with_nanite=False); left = m.code('return LtMelted(WP, Root, Foot, Gone);', 'FLOAT1', WP=W(m), Root=m.add('ActorPositionWS'), Foot=m.num('Foot', 0, 7), Gone=m.num('Gone', 0, 3))
-    g = m.code('float3 n = normalize(N) * F, v = Parameters.CameraVector, b; float3 c = LtHeroSheet(WP * .01, n, v, Paint, Dark, Map, Team, Root * .01, Brush, S, b); c = LtStruck(c, WP, Root, Flash, Hurt, Map.g); Glow = c * Level + LtCrewed(n, v, Team) + LtSpell(n, v, Team, Charge, Left, Flash) + LtLampLit(n, v, b, Lamp, 1); return b * .38;', more=dict(Glow='FLOAT3'),
-        N=m.add('VertexNormalWS'), F=m.add('TwoSidedSign'), WP=W(m), Root=m.add('ActorPositionWS'), Paint=m.pic('Paint', T('hero_mill'), uv=UV(m)), Dark=m.pic('Dark', T('hero_mill_s'), uv=UV(m)), Map=m.pic('Map', T('hero_mill_m'), 'LINEAR_COLOR', UV(m)), Level=m.num('Level', 1), Team=m.col('Team', lin('2f86ff'), 0), Brush=BR(m), Flash=m.num('Flash', 0, 4), Hurt=m.num('Hurt', 0, 6), Charge=m.num('Charge', 0, 5), Left=left, Lamp=m.col('Lamp', (1, 0, 0), 8))
+    g = m.code('float3 n = normalize(N) * F, v = Parameters.CameraVector, b; float3 c = LtHeroSheet(WP * .01, n, v, Paint, Dark, Map, Team, Root * .01, Brush, S, b); c = LtStruck(c, WP, Root, Flash, Hurt, Map.g); Glow = c * Level + LtCrewed(n, v, Team) + LtSpell(n, v, Team, Charge, Left, Flash) + LtLampLit(n, v, b, Lamp, 1); return b * .30;', more=dict(Glow='FLOAT3'),
+        N=m.add('VertexNormalWS'), F=m.add('TwoSidedSign'), WP=W(m), Root=m.add('ActorPositionWS'), Paint=m.pic('Paint', T('hero_mill'), uv=UV(m)), Dark=m.pic('Dark', T('hero_mill_s'), uv=UV(m)), Map=m.pic('Map', T('hero_mill_m'), 'LINEAR_COLOR', UV(m)), Level=m.num('Level', .84), Team=m.col('Team', lin('2f86ff'), 0), Brush=BR(m), Flash=m.num('Flash', 0, 4), Hurt=m.num('Hurt', 0, 6), Charge=m.num('Charge', 0, 5), Left=left, Lamp=m.col('Lamp', (1, 0, 0), 8))
     m.surface(color=g, rough=m.num('Rough', .9), spec=m.num('Specular', .05), glow=(g, 'Glow'), cut=m.code('return step(0, L);', 'FLOAT1', L=left)).done()
     m = Mat('N_Lit', blend_mode=unreal.BlendMode.BLEND_MASKED, used_with_skeletal_mesh=True, used_with_nanite=False, **UNLIT); left = m.code('return LtMelted(WP, Root, Foot, Gone);', 'FLOAT1', WP=W(m), Root=m.add('ActorPositionWS'), Foot=m.num('Foot', 0, 7), Gone=m.num('Gone', 0, 3)) # flames, lanterns and eyes: they go up in steam with whoever carries them
     m.surface(glow=m.code('float f = 1 - saturate(dot(normalize(N), Parameters.CameraVector)); return lerp(1, Edge, smoothstep(.1, .8, f)) * K * (.94 + .06 * sin(View.GameTime * 7 + Root.x));', N=NV(m), Root=m.add('ActorPositionWS'), Edge=m.col('Edge', lin('8ff6ff')), K=m.num('Glow', 5)), cut=m.code('return step(0, L);', 'FLOAT1', L=left)).done()
+    m = Mat('N_Line', two_sided=True, blend_mode=unreal.BlendMode.BLEND_MASKED, used_with_skeletal_mesh=True, used_with_nanite=False, used_with_instanced_static_meshes=False, **UNLIT) # the back of the body, swollen by the same few pixels at any distance
+    m.surface(glow=m.code('return LtHex(0x07060f) + T * Tint;', T=m.col('Team', (0, 0, 0), 0), Tint=m.num('Tint', .035)), cut=m.code('return Front > 0 ? 0 : step(0, LtMelted(WP, Root, Foot, Gone));', 'FLOAT1', Front=m.add('TwoSidedSign'), WP=W(m), Root=m.add('ActorPositionWS'), Foot=m.num('Foot', 0, 7), Gone=m.num('Gone', 0, 3)))
+    m.out(m.code('float d = max(1, dot(WP - Cam, View.ViewForward)); float s = 2 * d / (View.ViewToClip[1][1] * 1080); return normalize(N) * min(s * Px, 4.5) + normalize(WP - Cam) * 45 * smoothstep(1200, 3000, d);', WP=W(m), Cam=m.add('CameraPositionWS'), N=m.add('VertexNormalWS'), Px=m.num('Pixels', 1.8)), 'WORLD_POSITION_OFFSET'); m.done()
     m = Mat('X_Haze', two_sided=True, blend_mode=unreal.BlendMode.BLEND_ADDITIVE, used_with_nanite=False, **UNLIT); m.out(m.code('return LtHaze(UV, Team) * Seen;', UV=UV(m), Team=m.col('Team', lin('2f86ff'), 0), Seen=m.num('Seen', 0, 6)), 'EMISSIVE_COLOR'); m.done()
     # ---- Skills. The numbers in slots 0 to 7 are given by the game to each thing it draws; a seed below zero is the Sea Channeler's green water.
     def spell(name, draw, move=None, clear=False, slots=(), bright=1.2):
@@ -184,19 +188,20 @@ if 'dress' in only:
     for p in lib.list_assets('/Game/Heroes', recursive=True):
         a = lib.load_asset(p)
         if isinstance(a, unreal.SkeletalMesh):
-            cls = p.split('/')[3]; ms = a.get_editor_property('materials')
+            cls = p.split('/')[3]; ms = [m for m in a.get_editor_property('materials')] # copies: they count only once handed back
             for m in ms: k = str(m.get_editor_property('material_slot_name')); s = S_({'lamp': 'F_glow', 'trap': 'F_glow', 'sea': 'F_glow_sea', 'levi': 'F_glow_sea', 'fossil': 'F_glow_flood'}[cls] if k.startswith('hero_glow') else 'H_' + cls); m.set_editor_property('material_interface', s) if s else lost.add('hero ' + cls + '/' + k)
-            a.set_editor_property('materials', ms); a.set_editor_property('overlay_material', lib.load_asset(L + 'M_Ink')); lib.save_loaded_asset(a, False); say('hero', cls, [str(m.get_editor_property('material_slot_name')) for m in ms])
+            a.set_editor_property('materials', ms); a.set_editor_property('overlay_material', lib.load_asset(L + 'N_Line')); lib.save_loaded_asset(a, False); say('hero', cls, [(str(m.get_editor_property('material_slot_name')), m.get_editor_property('material_interface').get_name() if m.get_editor_property('material_interface') else 'NOTHING') for m in a.get_editor_property('materials')])
             if cls in ('trap', 'dummy'): continue
             now = unreal.LtTools.simpler(a, .45); lib.save_loaded_asset(a, False); say('hero', cls, 'from far away', now, 'triangles') # what a match shows, where a fighter is some 130 points tall
     for p in lib.list_assets('/Game/Fighters', recursive=True):
         a = lib.load_asset(p)
         if isinstance(a, unreal.SkeletalMesh):
-            cls = p.split('/')[3]; ms = a.get_editor_property('materials')
+            cls = p.split('/')[3]; ms = [m for m in a.get_editor_property('materials')]
             for m in ms:
                 k = str(m.get_editor_property('material_slot_name')); s = S_('F_%s_%s' % (k, cls) if k in ('skin', 'face') else 'F_' + k)
                 if s: m.set_editor_property('material_interface', s)
                 else: lost.add(cls + '/' + k)
             a.set_editor_property('materials', ms); a.set_editor_property('overlay_material', lib.load_asset(L + 'M_Ink')); lib.save_loaded_asset(a, False)
     say('dressed; no surface for', sorted(lost))
+for d in ('/Game/Heroes', '/Game/Night', '/Game/Look'): lib.save_directory(d, only_if_is_dirty=True, recursive=True)
 say('finished', round(time.time() - t0))

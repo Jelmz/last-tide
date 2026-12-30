@@ -16,6 +16,7 @@ class Obj:
     def set_editor_property(s, k, v): s.p[k] = v
     def get_editor_property(s, k):
         if k not in s.p: s.p[k] = Obj(k) if k not in ('vector_parameters', 'scalar_parameters', 'materials', 'static_materials') else []
+        if k in ('materials', 'static_materials'): return Copies(s.p[k])
         return s.p[k]
     def get_name(s): return s.path.split('/')[-1] or s.kind
     def get_path_name(s): return s.path
@@ -23,6 +24,11 @@ class Obj:
     def __getattr__(s, k):
         if k.startswith('__'): raise AttributeError(k)
         return lambda *a, **q: Obj(k)
+class Copies(list): # a list of Unreal's: whatever is read from it is a copy, and changing that changes nothing
+    @staticmethod
+    def one(m): o = Obj(m.kind); o.p.update(m.p); return o
+    def __iter__(s): return (s.one(m) for m in list.__iter__(s))
+    def __getitem__(s, i): return s.one(list.__getitem__(s, i))
 KINDS = {}
 def kind(name): # a class of Unreal's
     if name not in KINDS: KINDS[name] = type(name, (Obj,), dict(__init__=lambda s, *a, **k: Obj.__init__(s, name, *a, **k)))
@@ -30,28 +36,31 @@ def kind(name): # a class of Unreal's
 def put(path, k, **p): path = path.split('.')[0]; assets[path] = o = kind(k)(path=path); o.p.update(p); return o
 def glb(f): d = open(f, 'rb').read(); n = struct.unpack('<I', d[12:16])[0]; return json.loads(d[20:20 + n])
 
+loose = set() # made, but not on disk yet
+def new(path, k, **p): o = put(path, k, **p); loose.add(o.path); return o
 class Lib:
     does_asset_exist = staticmethod(lambda p: p.split('.')[0] in assets)
     @staticmethod
     def load_asset(p): return assets.get(p.split('.')[0]) or (None if p.startswith(('/Game/Night/tex/f', '/Game/Look/Surfaces')) else bad('nothing at', p))
     list_assets = staticmethod(lambda p, recursive=True: [a + '.' + a.split('/')[-1] for a in sorted(assets) if a.startswith(p + '/')])
-    save_asset = save_loaded_asset = staticmethod(lambda *a: True)
+    save_asset = staticmethod(lambda p, *a: loose.discard(p.split('.')[0]) or True); save_loaded_asset = staticmethod(lambda a, *b: loose.discard(a.path) or True)
+    save_directory = staticmethod(lambda d, **k: [loose.discard(p) for p in list(loose) if p.startswith(d + '/')] and True)
     delete_asset = staticmethod(lambda p: assets.pop(p, None))
-    duplicate_asset = staticmethod(lambda a, b: put(b, 'Pipeline'))
+    duplicate_asset = staticmethod(lambda a, b: new(b, 'Pipeline'))
 class Tools:
     def import_asset_tasks(s, ts):
         for t in ts:
             f = t.filename.replace(PC, ROOT + '/')
-            if os.path.exists(f): put(t.destination_path + '/' + t.destination_name, 'Texture2D')
+            if os.path.exists(f): new(t.destination_path + '/' + t.destination_name, 'Texture2D')
             else: bad('no picture', f)
-    def create_asset(s, name, folder, cls, factory): return put(folder + '/' + name, cls.__name__)
+    def create_asset(s, name, folder, cls, factory): return new(folder + '/' + name, cls.__name__)
 def slots(j, m): return [kind('Slot')(material_slot_name=j['materials'][p['material']]['name'], material_interface=None) for p in m['primitives']]
 class Interchange:
     def import_asset(s, where, src, q):
         f = src.path.replace(PC, ROOT + '/'); j = glb(f); n = where.split('/')[-1]; where += '/' + n
-        if j.get('skins'): [put(where + '/SkeletalMeshes/' + n + a['name'], 'AnimSequence') for a in j.get('animations', [])]; put(where + '/SkeletalMeshes/' + n, 'SkeletalMesh', materials=[x for m in j['meshes'] for x in slots(j, m)])
+        if j.get('skins'): new(where + '/SkeletalMeshes/' + n + '_Skeleton', 'Skeleton'); [new(where + '/SkeletalMeshes/' + n + a['name'], 'AnimSequence') for a in j.get('animations', [])]; new(where + '/SkeletalMeshes/' + n, 'SkeletalMesh', materials=[x for m in j['meshes'] for x in slots(j, m)])
         else:
-            for m in j['meshes']: put(where + '/StaticMeshes/' + m['name'], 'StaticMesh', static_materials=slots(j, m))
+            for m in j['meshes']: new(where + '/StaticMeshes/' + m['name'], 'StaticMesh', static_materials=slots(j, m))
 KIND = dict(ScalarParameter='float', VectorParameter='float3', TextureObjectParameter='Texture2D', WorldPosition='float3', VertexNormalWS='float3', TextureCoordinate='float2', ScreenPosition='float2', TwoSidedSign='float', PerInstanceRandom='float', ObjectPositionWS='float3', ActorPositionWS='float3', CameraPositionWS='float3', VertexColor='float3', TextureSampleParameter2D='float3')
 def gives(a, out):
     if a.kind == 'Custom': return {'FLOAT' + str(i): 'float' + (str(i) if i > 1 else '') for i in range(1, 5)}[(a.p['output_type'] if not out else next((o.p['output_type'] for o in a.p['additional_outputs'] if o.p['output_name'] == out), 'NONE')).split('CMOT_')[-1]]
@@ -84,7 +93,7 @@ class Mel:
 def flat(f, seen):
     if f in seen: return ''
     seen.add(f); return re.sub(r'^#include "/Lt/([^"]+)".*$', lambda m: flat(m[1], seen), re.sub(r'^#pragma once.*$', '', open(ROOT + '/Shaders/' + f).read(), flags=re.M), flags=re.M)
-SHARED = '''struct FView { float GameTime, RealTime, DeltaTime; float4 ViewSizeAndInvSize; float3 TranslatedWorldCameraOrigin; }; cbuffer V : register(b0) { FView View_; float4 Pn[32]; }; SamplerState Wrap_ : register(s0); struct FViewAll { float GameTime, RealTime, DeltaTime; float4 ViewSizeAndInvSize; SamplerState MaterialTextureBilinearWrapedSampler, MaterialTextureBilinearClampedSampler; }; static FViewAll View;
+SHARED = '''struct FView { float GameTime, RealTime, DeltaTime; float4 ViewSizeAndInvSize; float3 TranslatedWorldCameraOrigin; }; cbuffer V : register(b0) { FView View_; float4 Pn[32]; }; SamplerState Wrap_ : register(s0); struct FViewAll { float GameTime, RealTime, DeltaTime; float4 ViewSizeAndInvSize; float3 ViewForward; float4x4 ViewToClip; SamplerState MaterialTextureBilinearWrapedSampler, MaterialTextureBilinearClampedSampler; }; static FViewAll View;
 struct FMaterialPixelParameters { float3 CameraVector; float3 WorldNormal; float TwoSidedSign; float4 SvPosition; }; struct FMaterialVertexParameters { float3 WorldPosition; float4 VertexColor; }; typedef float MaterialFloat; typedef float2 MaterialFloat2; typedef float3 MaterialFloat3; typedef float4 MaterialFloat4;
 '''
 def shade(m):
@@ -106,7 +115,7 @@ def shade(m):
             else: par.append('%s %s' % (t, k)); arg.append('Pn[%d].%s' % (n, {'float': 'x', 'float2': 'xy', 'float3': 'xyz', 'float4': 'xyzw'}.get(t, 'x')))
             n += 1
         ty = gives(e, ''); outs = [(gives(e, o.p['output_name']), o.p['output_name']) for o in e.p['additional_outputs']]
-        body = 'View.GameTime = View_.GameTime; View.ViewSizeAndInvSize = View_.ViewSizeAndInvSize; View.MaterialTextureBilinearWrapedSampler = Wrap_; FMaterial%sParameters P = (FMaterial%sParameters)0; ' % (('Vertex',) * 2 if vertex else ('Pixel',) * 2) + ('P.CameraVector = normalize(Pn[30].xyz); ' if not vertex else '') + ''.join('%s o%d = 0; ' % (t, i) for i, (t, _) in enumerate(outs)) + 'float4 r = 0; r += (Custom(%s)).%s; ' % (', '.join(arg + ['o%d' % i for i in range(len(outs))]), {'float': 'xxxx', 'float2': 'xyxy', 'float3': 'xyzz', 'float4': 'xyzw'}[ty]) + ''.join('r += o%d%s; ' % (i, {'float': '', 'float2': '.xyxy', 'float3': '.xyzz', 'float4': ''}[t]) for i, (t, _) in enumerate(outs)) + 'return r;'
+        body = 'View.GameTime = View_.GameTime; View.ViewForward = Pn[29].xyz; View.ViewToClip = float4x4(Pn[25], Pn[26], Pn[27], Pn[28]); View.ViewSizeAndInvSize = View_.ViewSizeAndInvSize; View.MaterialTextureBilinearWrapedSampler = Wrap_; FMaterial%sParameters P = (FMaterial%sParameters)0; ' % (('Vertex',) * 2 if vertex else ('Pixel',) * 2) + ('P.CameraVector = normalize(Pn[30].xyz); ' if not vertex else '') + ''.join('%s o%d = 0; ' % (t, i) for i, (t, _) in enumerate(outs)) + 'float4 r = 0; r += (Custom(%s)).%s; ' % (', '.join(arg + ['o%d' % i for i in range(len(outs))]), {'float': 'xxxx', 'float2': 'xyxy', 'float3': 'xyzz', 'float4': 'xyzw'}[ty]) + ''.join('r += o%d%s; ' % (i, {'float': '', 'float2': '.xyxy', 'float3': '.xyzz', 'float4': ''}[t]) for i, (t, _) in enumerate(outs)) + 'return r;'
         code = SHARED + flat('Lt.ush', set()).join(['', '']) if False else SHARED; seen = set(); code += ''.join(flat(p.split('/')[-1], seen) for p in e.p['include_file_paths']) + pre + '\n#line 1 "the script"\n%s Custom(%s)\n{\n%s\n}\nfloat4 main() : %s { %s }\n' % (ty, ', '.join(par + ['inout %s %s' % o for o in outs]), e.p['code'], 'SV_Position' if vertex else 'SV_Target', body)
         f = '%s/%s_%d.hlsl' % (B, m.get_name(), m.p['all'].index(e)); open(f, 'w').write(code); jobs.append((f, 'vs_6_6' if vertex else 'ps_6_6'))
 
@@ -138,6 +147,10 @@ for f in ('night.py', 'night_island.py'):
     for l in said:
         if re.search(r'NOT JOINED|MISSING|NO TEXTURE|NO MODEL|PROPERTY|GRADE|no surface|no model|standing|FILE|finished', l): print(f, '|', l[3:300])
 # ---- What the game asks for by name
+for p in sorted(loose): bad(p, 'was made and never saved')
+for k, a in assets.items():
+    if k.startswith('/Game/Heroes/') and a.kind == 'SkeletalMesh':
+        for m in a.p['materials']: m.p.get('material_interface') or bad(k, 'wears nothing on', m.p.get('material_slot_name'))
 code = {os.path.basename(f): open(f, encoding='utf-8').read() for f in glob.glob(ROOT + '/Source/LastTide/Game/*.cpp')}; T = lambda t: re.findall(r'TEXT\("([^"]*)"\)', t); need = set(); fx = code['LtFx.cpp']
 def ask(path): need.add(path); path in assets or bad('the game asks for', path, 'and nobody makes it')
 for a, b in re.findall(r'TEXT\("([bgw]_\w+)"\)[^;]*?TEXT\("(X_\w+)"\)', fx): ask('/Game/Look/' + b)

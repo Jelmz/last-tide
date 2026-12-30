@@ -18,20 +18,20 @@ inline const std::vector<Reel>& Reels()
 {
 	using S = Skill; static const std::vector<Reel> All = []
 	{
-		std::vector<Reel> L; for (const Cls C : { Cls::Mill, Cls::Lamp, Cls::Sea, Cls::Fossil }) L.push_back({ C, S::Tele, 15, 2.3, { -4.6, 1 }, { 0, -.6 }, { { .2, S::Tele, 4.2, 1.4 }, { .9, S::Tele, 1.4, -2.6 }, { 1.6, S::Tele, -4.6, 1 } } });
+		std::vector<Reel> L; for (const Cls C : { Cls::Mill, Cls::Lamp, Cls::Sea, Cls::Fossil }) L.push_back({ C, S::Tele, 12, 2.3, { -3.7, 1.1 }, { -.6, -.1 }, { { .2, S::Tele, 4, 1.6 }, { .9, S::Tele, 1.7, -1.2 }, { 1.6, S::Tele, -3.7, 1.1 } } });
 		L.push_back({ Cls::Mill, S::Whirl, 12.5, 2.6, { -4.4, 1.2 }, { .6, -.2 }, {}, .2, 2.2 });
-		L.push_back({ Cls::Mill, S::Vault, 15, 2.7, { -5, 1.4 }, { 2.4, -.4 }, { { .2, S::Vault, 1.5, .3 }, { 1.35, S::Vault, 2.4, -.4 }, { 1.65, S::Vault, 2.4, -.4 }, { 1.95, S::Count, 2.4, -.4 } } });
-		L.push_back({ Cls::Mill, S::Slice, 10, 1.8, { -1.4, .5 }, { .9, -.3 }, { { .2, S::Slice, .9, -.3, true }, { .5, S::Slice, .9, -.3, true }, { .8, S::Slice, .9, -.3, true }, { 1, S::Slice, .9, -.3, true } } });
-		L.push_back({ Cls::Lamp, S::Lamp, 12.5, 3, { -4, 1.2 }, { 1.4, -.4 }, { { .15, S::Lamp, -.4, -1.8 }, { .5, S::Lamp, 3.4, -1.6 }, { .85, S::Lamp, 3, 1.6 }, { 1.2, S::Lamp, -.4, 1.8 } } });
-		L.push_back({ Cls::Lamp, S::Puddle, 13, 1.9, { -4.2, 1.2 }, { 2, -.4 }, { { .2, S::Puddle, 2, -.4, true } } });
-		L.push_back({ Cls::Lamp, S::Bomb, 13, 2, { -4.2, 1.6 }, { 2, .6 }, { { .2, S::Bomb, 2, .6, true } } });
-		L.push_back({ Cls::Sea, S::Spout, 13.5, 3.2, { -4.6, .8 }, { .4, -.8 }, { { .2, S::Tele, .4, -.8, true }, { .75, S::Spout, .4, 2 }, { 1.3, S::Spout, .4, 2 } } });
+		L.push_back({ Cls::Mill, S::Vault, 13, 2.7, { -5, 1.4 }, { 2.4, -.4 }, { { .2, S::Vault, 1.5, .3 }, { 1.35, S::Vault, 2.4, -.4 }, { 1.65, S::Vault, 2.4, -.4 }, { 1.95, S::Count, 2.4, -.4 } } });
+		L.push_back({ Cls::Mill, S::Slice, 8, 1.8, { -1.4, .5 }, { .9, -.3 }, { { .2, S::Slice, .9, -.3, true }, { .5, S::Slice, .9, -.3, true }, { .8, S::Slice, .9, -.3, true }, { 1, S::Slice, .9, -.3, true } } });
+		L.push_back({ Cls::Lamp, S::Lamp, 11.5, 3, { -3.6, 1 }, { 1.4, -.4 }, { { .15, S::Lamp, -.4, -1.8 }, { .5, S::Lamp, 3.4, -1.6 }, { .85, S::Lamp, 3, 1.6 }, { 1.2, S::Lamp, -.4, 1.8 } } });
+		L.push_back({ Cls::Lamp, S::Puddle, 11.5, 1.9, { -3.5, 1 }, { 2, -.4 }, { { .2, S::Puddle, 2, -.4, true } } });
+		L.push_back({ Cls::Lamp, S::Bomb, 11.5, 2, { -3.5, 1.2 }, { 2, .6 }, { { .2, S::Bomb, 2, .6, true } } });
+		L.push_back({ Cls::Sea, S::Spout, 12, 3.2, { -4.6, .8 }, { .4, -.8 }, { { .2, S::Tele, .4, -.8, true }, { .75, S::Spout, .4, 2 }, { 1.3, S::Spout, .4, 2 } } });
 		L.push_back({ Cls::Sea, S::Storm, 12.5, 2.8, { -.8, .4 }, { 1.4, -.4 }, { { .2, S::Storm, 1.4, -.4 } } });
-		L.push_back({ Cls::Sea, S::Levi, 15, 3.4, { -4.8, 1.2 }, { 2.4, .4 }, { { .2, S::Levi, 2.4, .4 }, { 1.1, S::Tele, .8, 1.2 } } });
-		L.push_back({ Cls::Sea, S::Geyser, 13, 2.2, { -4.2, 1.6 }, { 2, .8 }, { { .2, S::Geyser, 2, .8, true } } });
-		L.push_back({ Cls::Fossil, S::Tusk, 16, 1.7, { -6.2, 1 }, { 2.6, -.4 }, { { .2, S::Tusk, 2.6, -.4, true }, { .5, S::Tusk, 2.6, -.4, true } } });
-		L.push_back({ Cls::Fossil, S::Wave, 15, 2.3, { -5.2, 1 }, { 1.6, -.2 }, { { .2, S::Wave, 1.6, -.2, true } } });
-		L.push_back({ Cls::Fossil, S::Ammo, 14, 2, { -4.8, 1 }, { 2.4, -.4 }, { { .2, S::Ammo, 2.4, -.4, true } } });
+		L.push_back({ Cls::Sea, S::Levi, 13, 3.4, { -4.2, 1 }, { 2.4, .4 }, { { .2, S::Levi, 2.4, .4 }, { 1.1, S::Tele, .8, 1.2 } } });
+		L.push_back({ Cls::Sea, S::Geyser, 11.5, 2.2, { -3.5, 1.2 }, { 2, .8 }, { { .2, S::Geyser, 2, .8, true } } });
+		L.push_back({ Cls::Fossil, S::Tusk, 14.5, 1.7, { -4.8, .9 }, { 2.6, -.4 }, { { .2, S::Tusk, 2.6, -.4, true }, { .5, S::Tusk, 2.6, -.4, true } } });
+		L.push_back({ Cls::Fossil, S::Wave, 13.5, 2.3, { -4.4, .9 }, { 1.6, -.2 }, { { .2, S::Wave, 1.6, -.2, true } } });
+		L.push_back({ Cls::Fossil, S::Ammo, 12.5, 2, { -4, .9 }, { 2.4, -.4 }, { { .2, S::Ammo, 2.4, -.4, true } } });
 		return L;
 	}();
 	return All;

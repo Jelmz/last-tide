@@ -56,7 +56,7 @@ UInstancedStaticMeshComponent* ULtTools::Scatter(AActor* Owner, UStaticMesh* Mes
 	C->SetCastShadow(bShadow); C->ShadowCacheInvalidationBehavior = EShadowCacheInvalidationBehavior::Rigid; /* a shadow that does not sway costs nothing after the first frame */ if (Far > 0) C->SetCullDistances(int32(Far * .8f), int32(Far));
 	if (Material) for (int32 I = 0; I < C->GetNumMaterials(); I++) C->SetMaterial(I, Material);
 	if (Overlay) C->SetOverlayMaterial(Overlay);
-	Owner->AddInstanceComponent(C); if (Owner->GetRootComponent()) C->SetupAttachment(Owner->GetRootComponent()); else Owner->SetRootComponent(C);
+	Owner->AddInstanceComponent(C); if (USceneComponent* R = Owner->GetRootComponent()) { R->SetMobility(EComponentMobility::Static); C->SetupAttachment(R); } else Owner->SetRootComponent(C);
 	C->RegisterComponent(); C->AddInstances(At, false, true); Owner->MarkPackageDirty();
 	return C;
 }

@@ -30,13 +30,15 @@ float4 LtRushing(float2 uv, float foe, float seed, float speed, float wind, floa
 float LtWaveTall(float u, float along, float t, float seed) { return (1 - pow(abs(u), 8)) * (.98 + .16 * sin(along * 1.5 + t * 5 + seed) + .08 * sin(along * 3.7 - t * 8)); }
 float4 LtBreaking(float2 uv, float foe, float seed, float rr, float t, float front, Texture2D Brush, SamplerState S)
 {
-	LtInks k = LtInksOf(foe); float u = uv.x * 2 - 1, v = uv.y, along = u * .55 * rr, tall = LtWaveTall(u, along, t, seed);
-	float a = Brush.Sample(S, float2(v * .42 - t * .24, along * .16 + seed)).r, b = Brush.Sample(S, float2(v * .9 - t * .5, along * .42 - seed)).r, lace = Brush.Sample(S, float2(along * .30 + seed, v * .5 - t * .3)).g;
-	float w = v + (a - .5) * .34 + (b - .5) * .12; float3 c = LtFour(w, k, .30, .60, .82);
-	c = lerp(c, k.foam, smoothstep(.030, .012, abs(lace - .5 + (b - .5) * .10)) * smoothstep(.10, .35, v) * .85); c = lerp(c, k.light, smoothstep(.86, .93, b) * smoothstep(.12, .3, v) * step(v, .72)); // a few bright strokes running up its face
-	c = lerp(c, k.dark, smoothstep(.10, .05, b) * step(v, .70) * .7);
-	float lip = v + (lace - .5) * .20 + (b - .5) * .10; c = lerp(c, k.dark, smoothstep(.74, .77, lip) * step(lip, .80) * .75); c = lerp(c, k.foam * lerp(.78, 1.35, step(.45, b)), step(.80, lip)); c = lerp(c, k.foam, step(v - (lace - .5) * .14, .10));
-	float cut = step(.12, tall) * step(v, .985 + (b - .5) * .12) * step(.05 + (lace - .5) * .12, v) * step(abs(v - .55), .52 * pow(saturate((1 - abs(u)) * 6), .6));
+	LtInks k = LtInksOf(foe); k.light = lerp(k.light, k.mid, .45 * foe); k.mid *= lerp(1, .72, foe); float u = uv.x * 2 - 1, v = uv.y, along = u * .55 * rr, tall = LtWaveTall(u, along, t, seed);
+	float a = Brush.Sample(S, float2(along * .11 + v * .20 - t * .05, v * .62 - t * .20 + seed)).r; // long ripples lying along its back, climbing it
+	float b = Brush.Sample(S, float2(v * .50 - t * .45 + along * .16, along * .19 - v * .42 - seed)).r, lace = Brush.Sample(S, float2(along * .20 + seed, v * .75 - t * .22)).g; // water thrown up and over; foam in a net
+	float w = smoothstep(.10, .70, v) * .52 + (a - .5) * .70 + (b - .5) * .20 * v + .17; float3 c = LtFour(w, k, lerp(.40, .20, smoothstep(.15, .55, v)), .69, .94);
+	c = lerp(c, k.light, smoothstep(.72, .86, b) * smoothstep(.36, .58, v) * .9); // strokes that catch the light just before it breaks
+	c = lerp(c, k.foam, smoothstep(.026, .010, abs(lace - .5 + (a - .5) * .12)) * smoothstep(.62, .20, v) * .85); // the net of foam it drags behind
+	float lip = v + (lace - .5) * .30 + (b - .5) * .14; c = lerp(c, k.dark, smoothstep(.67, .70, lip) * step(lip, .73) * .7); c = lerp(c, k.foam * lerp(.86, 1.35, smoothstep(.35, .75, lace * .5 + a * .5 + (v - .8))), step(.73, lip)); // and the lip, all foam
+	float torn = v - .04 - smoothstep(.36, .60, a * .7 + lace * .3) * .42 * smoothstep(.50, .0, v); // its back runs out into strokes on the ground
+	float cut = step(.12, tall) * step(v, .985 + (b - .5) * .12) * step(0, torn) * step(abs(v - .55), .56 * pow(saturate((1 - abs(u)) * 3), .55));
 	return float4(front > 0 ? c : lerp(c, k.dark, .6), cut);
 }
 // ---- A teleport: a fighter's shape in water. Leaving it climbs, thins and tears; arriving it is drawn together

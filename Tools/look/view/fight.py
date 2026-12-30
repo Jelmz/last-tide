@@ -41,7 +41,7 @@ if A.get('fx', '1') == '1':
         floor(w, 7.4, 9, foe, .3, up=.12); shape('w_mill', w, 0, foe, .3, 3, 1.2, .55, up=.06); shape('w_mill2', w, 0, foe, 2.3, 4, 1.2, .40, up=.06, yaw=1.)
     spun(w, 1., float(A.get('blade', -.2)))
     if 'friend' in A: spun(spot(*map(float, A['friend'].split(','))), 0., float(A.get('blade', -.2)))
-    a = math.atan2(*(P_['whirl'] - P_['wave'])[::-1]); rr = 4.6; o = P_['wave'] - np.array([math.cos(a), math.sin(a)]) * (rr - 1.2); spell('crest', crest(rr, 2., T), yaw16(o[0], 0, o[1], math.pi / 2 - a, 1.), 2, 0., 2., rr)
+    a = math.atan2(*(P_['whirl'] - P_['wave'])[::-1]); rr, wf = map(float, A.get('wave', '4.6,0').split(',')); o = P_['wave'] - np.array([math.cos(a), math.sin(a)]) * (rr - 1.2); spell('crest', crest(rr, 2., T), yaw16(o[0], 0, o[1], math.pi / 2 - a, 1.), 2, wf, 2., rr)
     shape('w_in', P_['spout'], 0, 0., 1.3, 4, 5, .95, 1.); shape('w_out', P_['spout'], 0, 0., 3.1, 2.6, 5, .62, 1.)
     lan = np.array([P_['lamp'][0], 2.5, P_['lamp'][1]]); hit = np.array([P_['hit'][0], 1.5, P_['hit'][1]]); lan[[0, 2]] += (hit - lan)[[0, 2]] / np.linalg.norm(hit - lan) * 1.; rs = np.random.default_rng(5); segs = []
     def run(a, b, w, forks):

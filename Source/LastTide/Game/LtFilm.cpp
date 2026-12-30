@@ -9,6 +9,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Modules/ModuleManager.h"
+#include "ShaderCompiler.h"
 #include "UnrealClient.h"
 #pragma warning(disable : 4305 4244) // numbers are worked out in double and handed over in float
 
@@ -47,7 +48,14 @@ void ALtHands::Caught(int32 W, int32 H, const TArray<FColor>& Px)
 }
 void ALtHands::Cut()
 {
-	const FString Name = Title(ToFilm[0]); const int32 N = Strip.Num() - Melt, Want = FMath::RoundToInt32(ToFilm[0].Secs * FLtReel::Rate); TArray<TArray64<uint8>> Film; int64 Size = 0;
+	if (!bRehearsed) // a run through first: what it needs is made ready while nobody keeps the pictures
+	{
+#if WITH_EDITOR
+		if (GShaderCompilingManager) GShaderCompilingManager->FinishAllCompilation();
+#endif
+		bRehearsed = true; bRolling = false; return;
+	}
+	bRehearsed = false; const FString Name = Title(ToFilm[0]); const int32 N = Strip.Num() - Melt, Want = FMath::RoundToInt32(ToFilm[0].Secs * FLtReel::Rate); TArray<TArray64<uint8>> Film; int64 Size = 0;
 	if (Strip.Num() != Want) UE_LOG(LogTemp, Error, TEXT("LT FAILED: %s has %d pictures, not %d"), *Name, Strip.Num(), Want);
 	for (int32 I = 0; I < N; I++)
 	{

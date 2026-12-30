@@ -1,0 +1,28 @@
+# The main menu with each fighter in it, then a fighter close by in the practice room
+until menu
+wait 3
+shot menu_mill
+over skill1
+wait .7
+shot menu_skill
+click pick_lamp
+wait 1.8
+shot menu_lamp
+click pick_sea
+wait 1.8
+shot menu_sea
+click pick_fossil
+wait 1.8
+shot menu_fossil
+click pick_mill
+wait 1
+click practice
+until play
+wait 2
+stand -4.5 4.5
+wait 1
+shot room_match
+zoom .32
+wait 1
+shot room_close
+quit

@@ -99,7 +99,7 @@ float LtGobo(float3 wp, float3 toSun, float t, Texture2D Brush, SamplerState S) 
 // ao: baked hollows. kind: 0 cloth, 1 metal, 2 hair, 3 face. face: the drawn face and where it is.
 float3 LtHeroAs(float3 wp, float3 n, float3 v, float ao, float3 base, float3 shade, float3 as, float4 face, float3 at, Texture2D Brush, SamplerState S) // as: how much metal, hair, skin
 {
-	float isMetal = as.x, isHair = as.y, isFace = as.z; float3 key = normalize(float3(-.30, .55, .78));
+	float isMetal = as.x, isHair = as.y, isFace = as.z; float3 key = normalize(float3(-.66, .50, .60));
 	float3 q = wp - at; float br = Brush.SampleLevel(S, float2(q.x + q.y, q.z * .8 + q.x * .3) * .35, 0).r - .5, wash = Brush.SampleLevel(S, float2(q.x - q.y, q.z) * .22 + .4, 0).g;
 	float d = dot(n, key) * .5 + .5 + (ao - 1) * lerp(.28, .05, isFace) + br * lerp(.09, .02, isFace);
 	float3 ink = shade * .30 + LtHex(0x07060f) * .70, light = min(1.4, base * 1.22 + .02);

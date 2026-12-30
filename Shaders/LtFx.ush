@@ -33,10 +33,10 @@ float4 LtFlow(float2 uv, float3 col, float foe, float seed, float speed, float w
 
 // ---- One long breaking wave: uv.x along the crest, uv.y from its back foot over the top to the falling lip ----
 float LtCrestTall(float u, float along, float t, float seed) { return (1 - pow(abs(u), 8)) * (.98 + .16 * sin(along * 1.5 + t * 5 + seed) + .08 * sin(along * 3.7 - t * 8)); }
-float3 LtCrestMove(float2 uv, float t, float seed, float rr, float yaw, float grow)
+float3 LtCrestMove(float2 uv, float t, float seed, float rr, float yaw, float grow) // a long low back, steeper and steeper, then the lip thrown over
 {
-	float u = uv.x * 2 - 1, a = u * .55, v = uv.y, up = smoothstep(0, .62, v), lip = max(0, (v - .62) / .38), tall = LtCrestTall(u, a * rr, t, seed);
-	float r = max(0, rr - 1.15 * (1 - min(1, v / .62)) + .62 * sin(lip * 1.9)), h = tall * (up * 1.15 - .72 * lip * lip);
+	float u = uv.x * 2 - 1, a = u * .55, v = uv.y, q = min(1, v / .62), lip = max(0, (v - .62) / .38), tall = LtCrestTall(u, a * rr, t, seed), sway = .16 * sin(a * rr * 1.3 + seed * 3) + .07 * sin(a * rr * 3.1 - t * 2);
+	float r = max(0, rr - 2.5 * (1 - q) + sway + .72 * sin(lip * 1.9)), h = tall * (q * q * (1.62 - .45 * q) - .74 * lip * lip);
 	float3 to = float3(sin(a) * r, cos(a) * r, (h + .04) * grow), was = float3(uv - .5, 0), d = to - was; float s = sin(yaw), c = cos(yaw);
 	return float3(d.x * c - d.y * s, d.x * s + d.y * c, d.z) * 100;
 }
