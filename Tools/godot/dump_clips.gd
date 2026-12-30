@@ -1,5 +1,5 @@
 extends SceneTree
-# Every fighter's movements exactly as the Godot game plays them: jumps evened out, and the Millwright's redrawn swings.
+# Every fighter's movements exactly as the Godot game plays them: jumps evened out, and the Riptide's redrawn swings.
 # godot --headless --path GAME -s dump_clips.gd -- OUT.json      (writes nothing into the game)
 var t := 0
 func _process(_d: float) -> bool:

@@ -16,7 +16,7 @@ The Godot game stays the source of truth. It lives on `main`; this branch shares
 | Sound (`sound.gd`) | 98 | Rebuild; 39 sound files import (ogg to wav) |
 | Shaders | 26 files | None transfer. Each look is redesigned as an Unreal material |
 | Models | 4 fighters, leviathan, trap, 35 scenery | glTF imports directly: meshes, skeletons, animations, vertex colours |
-| Animations | 9 to 11 a fighter | Import with the models. The Millwright's slice and vault live in a Godot file and must be baked out first |
+| Animations | 9 to 11 a fighter | Import with the models. The Riptide's slice and vault live in a Godot file and must be baked out first |
 | Textures | 512 to 1024 px | Import, but too small for close views: sources re-fetched at higher resolution |
 | Fonts | Alegreya Sans, Grenze Gotisch | Convert woff2 to ttf |
 | Plugins | None | |
@@ -114,7 +114,7 @@ Nothing about the fight itself changed: same numbers, same thirty steps a second
 | Click to a skill beginning, worst | 34.7 ms | 6.9 ms, the next picture | `Tools/feel.cpp` |
 | Teleport, landing to landing | 500 ms | 500 ms, on purpose | `Tools/feel.cpp` |
 | Camera's worst jolt, starting and turning | 22.0 | 2.4 tiles a second | `Tools/feel.cpp` |
-| Hands and feet's worst jolt, Millwright running in and out of swings | 24.0 | 9.2 m/s | `Tools/bodies` |
+| Hands and feet's worst jolt, Riptide running in and out of swings | 24.0 | 9.2 m/s | `Tools/bodies` |
 | The same, turning hard while running, worst fighter | 39.0 | 7.1 m/s | `Tools/bodies` |
 
 - **Your own fighter** is drawn between the last step and a look at the next one with what your hands do now (`Client::Forecast`).
@@ -129,7 +129,7 @@ The sea and the pools show the island upside down: `ALtMirror` draws the scene o
 
 ## Still weak
 
-A big enemy wave smears a little at its edge while the camera pans fast. The Millwright is a bit pale from the match camera. When four enemies cast at one spot, their red water used to hide who stands in it; it now parts in front of you and whoever you aim at (`LtParted`), seen working in real fights.
+A big enemy wave smears a little at its edge while the camera pans fast. The Riptide is a bit pale from the match camera. When four enemies cast at one spot, their red water used to hide who stands in it; it now parts in front of you and whoever you aim at (`LtParted`), seen working in real fights.
 
 Measured on December 30: bounced light, screen reflections and volumetric mist no longer change the picture, so all three are off at every level.
 

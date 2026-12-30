@@ -13,13 +13,13 @@ struct SkillDef { Skill Id; const char8_t* Name; const char8_t* Text; double At,
 struct ClassDef { Cls Id; const char8_t* Name; const char8_t* Role; const char8_t* Blurb; double Hp, Speed; int Left, Right, Skills; SkillDef S[5]; };
 struct Solid { SolidKind Kind; double X, Y, A, Hw, Hh, H, B, R, Cos, Sin; };
 inline constexpr ClassDef Classes[] = {
-	{ Cls::Mill, u8"Millwright", u8"Spinning melee", u8"He took the blade from a drowned mill and never set it down.", 2350.0, 11.0, 3, 1, 4, {
+	{ Cls::Mill, u8"Riptide", u8"Spinning melee", u8"He took the blade from a drowned mill and never set it down.", 2350.0, 11.0, 3, 1, 4, {
 		{ Skill::Tele, u8"Teleport", u8"Melt into water and appear at your mouse. No cost and no limit. On a locked enemy you always land right behind them, and the lock ends: click them again to follow.", 0.08, 0.48, 0.0, false },
 		{ Skill::Whirl, u8"Mill turn", u8"Hold and steer the spin with your mouse. The blade cuts everyone in reach just over six times a second, always just as hard. Nothing can stun or stagger you while you spin, and starting to spin breaks you out of both. You travel a little slower than you run. Cannot be locked.", 0.0, 0.0, 0.0, true },
 		{ Skill::Vault, u8"Vault", u8"Leap to the spot: slow and high over a distance, quick and low where you stand. The landing hurts anyone close, and jolts every enemy on the screen back a step.", 0.0, 0.0, 0.0, true },
 		{ Skill::Slice, u8"Mill slice", u8"Heavy overhead swings at close range, almost three a second.", 0.2, 0.36, 0.0, false },
 	} },
-	{ Cls::Lamp, u8"Lampwright", u8"Trap layer", u8"Keeps the storm in glass, and lets it out near people.", 2300.0, 11.0, 2, 1, 4, {
+	{ Cls::Lamp, u8"Hydrokineticist", u8"Trap layer", u8"Keeps the storm in glass, and lets it out near people.", 2300.0, 11.0, 2, 1, 4, {
 		{ Skill::Tele, u8"Teleport", u8"Melt into water and appear at your mouse. No cost and no limit. On a locked enemy you always land right behind them, and the lock ends: click them again to follow.", 0.08, 0.52, 0.0, false },
 		{ Skill::Lamp, u8"Storm lamp", u8"Plant a lamp that shocks the nearest enemy. Five at most. They go out if you travel 56 tiles away.", 0.08, 0.24, 0.0, false },
 		{ Skill::Puddle, u8"Live puddle", u8"A wide burst of charged water, as often as you like. Barely hurts, but stuns, and leaves enemies swirling for 4 seconds: every hit then holds them far longer.", 0.2, 0.52, 0.0, false },

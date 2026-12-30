@@ -1,4 +1,4 @@
-"""beasts.py <levi|trap|dummy> view out.png [yaw zoom height] -- what else moves or stands on the island: the Leviathan, Lampwright's storm lamp and the straw man of the practice room."""
+"""beasts.py <levi|trap|dummy> view out.png [yaw zoom height] -- what else moves or stands on the island: the Leviathan, Hydrokineticist's storm lamp and the straw man of the practice room."""
 import sys; sys.path.insert(0, '.'); import body; from wear import *; import wear
 MODELS = '/home/user/last-tide/game/art/models/'
 def levi(b):

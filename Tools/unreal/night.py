@@ -165,7 +165,7 @@ if 'instances' in only:
     for f in glob.glob(HERE + '*.jpg'): n = os.path.basename(f)[:-4]; inst('P_' + n, 'N_Baked', texs=dict(Paint=T(n)))
     inst('G_glow_t', 'N_Glow', dict(Glow=9.), dict(Core='d8fff0', Edge='18d8c0')); inst('G_glow_a', 'N_Glow', dict(Glow=15.), dict(Core='ffe2a0', Edge='ff7a1c'))
     [inst('F_' + k, 'N_Lit', dict(Glow=g), dict(Edge=c)) for k, c, g in (('glow', '8ff6ff', 5.), ('glow_sea', '7dffe0', 4.), ('glow_flood', 'c78bff', 5.))]
-    for k, (a, b) in WEAR.items(): # skin_mill gives both the skin and the face of the Millwright
+    for k, (a, b) in WEAR.items(): # skin_mill gives both the skin and the face of the Riptide
         kind = 2. if k.startswith('hair') else 1. if k in ('gold', 'iron', 'steel', 'brass') else 0.
         if k.startswith('skin_'): inst('F_' + k, 'N_Hero', dict(Kind=0.), dict(Lit=a, Shade=b)); inst('F_face_' + k[5:], 'N_Hero', dict(Kind=3.), dict(Lit=a, Shade=b), dict(Face=T('face_' + k[5:])))
         else: inst('F_' + k, 'N_Hero', dict(Kind=kind), dict(Lit=a, Shade=b))

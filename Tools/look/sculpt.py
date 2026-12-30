@@ -152,7 +152,7 @@ def sail_sword(b):
         for k in range(4): bm.faces.new((a[k], a[k + 1], c[k + 1], c[k]))
         bm.faces.new((a[4], a[0], c[0], c[4]))
     bm.faces.new(rows[0][::-1]); bm.faces.new(rows[-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); put(bm, 'steel')
-def big_shoulder(b): # Millwright's right side: a tower of plates
+def big_shoulder(b): # Riptide's right side: a tower of plates
     ar = b.J[b.id['R_UpperArm']]; b.drop(mats=['iron'], on=['R_UpperArm', 'R_Clavicle', 'Spine2', 'Neck']); b.drop(mats=['gold'], where=lambda v: (np.linalg.norm(v - ar, axis=1) < .27) & (v[:, 0] < -.17)); b.drop(mats=['gold'], on=['R_UpperArm']); b.drop(mats=['fur'], where=lambda v: (np.linalg.norm(v - ar - [-.05, 0, -.02], axis=1) < .235) & (v[:, 0] < -.14)); a = b.J[b.id['R_UpperArm']]; e = unit(b.J[b.id['R_Forearm']] - a); up = unit(np.cross(np.cross(e, V(0, 0, 1)), e)); sd = np.cross(up, e); c0 = a + up * .035 - e * .015
     for i in range(4):
         ra = (.222, .232, .218, .204)[i]; o = c0 + e * (.010 + .072 * i) - up * .012 * i; m, n = 26, 12; v = []; q = []
@@ -171,7 +171,7 @@ def bend_hat(b, mats, z0, H, lean=(.0, .0), wide=.0, crush=.0): # a hat with som
         if p['mat'] not in mats: continue
         k = ((p['W'] * np.isin(p['J'], ids)).sum(1) > .5) & (p['v'][:, 2] > z0); t = np.clip((p['v'][k][:, 2] - z0) / H, 0, 1.3); c = p['v'][k]; g = 1 + wide * t ** 1.6 - crush * np.exp(-((t - .45) / .16) ** 2); c[:, 0] = c[:, 0] * g + lean[0] * t ** 2 + .018 * np.sin(t * 9); c[:, 1] = c[:, 1] * g + lean[1] * t ** 2; c[:, 2] -= .05 * t * np.sin(np.arctan2(c[:, 1], c[:, 0]) + .6); p['v'][k] = c
 
-def lantern(b): # Lampwright's lamp: a little iron chapel with a storm inside
+def lantern(b): # Hydrokineticist's lamp: a little iron chapel with a storm inside
     j = 'weapon'; M, p = frame(b, j); inside = lambda v: (((v - p) @ M)[:, 2] > .66) & (((v - p) @ M)[:, 1] < -.115); b.drop(mats=['glow'], on=[j]); b.drop(mats=['gold'], on=[j], where=lambda v: inside(v) & (((v - p) @ M)[:, 2] < 1.075)); x0, y0, z1 = .045, -.215, 1.085
     def put(bm, mat): bmesh.ops.translate(bm, verts=bm.verts, vec=(x0, y0, 0)); take(b, obj(bm), mat, j)
     bm = bmesh.new(); lathe(bm, [(.0, z1 + .020), (.012, z1 + .018), (.018, z1), (.012, z1 - .012), (.022, z1 - .022), (.040, z1 - .050), (.070, z1 - .080), (.108, z1 - .100), (.112, z1 - .112), (.080, z1 - .116)], sides=8); lathe(bm, [(.078, z1 - .330), (.100, z1 - .335), (.104, z1 - .352), (.070, z1 - .366), (.040, z1 - .385), (.018, z1 - .398), (.010, z1 - .425), (.0, z1 - .432)], sides=8); put(bm, 'gold')

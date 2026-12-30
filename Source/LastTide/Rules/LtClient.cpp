@@ -246,7 +246,7 @@ void LocalGame::Advance(double Dt, double Now)
 		Game->SetInput(Mine, I);
 		const double X = Game->Units[1].X, Y = Game->Units[1].Y;
 		Game->Step();
-		if (bRoom) { for (Unit& U : Game->Units) U.Hp = U.Max; Game->Units[1].X = X; Game->Units[1].Y = Y; } // a landing Millwright cannot push it about
+		if (bRoom) { for (Unit& U : Game->Units) U.Hp = U.Max; Game->Units[1].X = X; Game->Units[1].Y = Y; } // a landing Riptide cannot push it about
 		Snapshot S = Game->Take();
 		if (Mine.bAlive) S.Me = OwnOf(Mine);
 		C.Take(S, C.Seq, Now);
