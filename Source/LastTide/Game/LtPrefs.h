@@ -7,7 +7,7 @@
 struct FLtAct { FName Id; const TCHAR* Label; FKey Key; };
 // One part of the picture that can be turned up or down: what it can be, and which of those Low, Medium, High and Ultra take.
 struct FLtGfx { const TCHAR* Id; const TCHAR* Label; TArray<FString> Of; int32 At[4]; };
-namespace LtGfx { enum EPart { Lines, Edges, Shadows, Lamps, Bounce, Mirror, Mist, Bloom, Outline, Growth, Model, Count }; } // in the order of FLtPrefs::Gfx
+namespace LtGfx { enum EPart { Lines, Edges, Shadows, Lamps, Mirror, Mist, Bloom, Outline, Growth, Model, Count }; } // in the order of FLtPrefs::Gfx
 class UMeshComponent;
 
 struct FLtPrefs

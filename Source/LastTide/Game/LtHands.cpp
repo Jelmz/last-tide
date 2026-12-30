@@ -127,9 +127,10 @@ void ALtHands::Levels()
 void ALtHands::Apply()
 {
 	const FLtPrefs& F = FLtPrefs::Get(); Levels(); Held = -1; Drawn = 0;
-	const int32 Sh = F.Has(LtGfx::Shadows), Ed = F.Has(LtGfx::Edges), Mo = F.Has(LtGfx::Model); const bool bBounce = F.Has(LtGfx::Bounce) > 0; static const double Bias[5] = { 0, 0, -.5, -1.25, -2 }; static const int32 Way[5] = { 0, 1, 2, 4, 4 };
+	const int32 Sh = F.Has(LtGfx::Shadows), Ed = F.Has(LtGfx::Edges), Mo = F.Has(LtGfx::Model); static const double Bias[5] = { 0, 0, -.5, -1.25, -2 }; static const int32 Way[5] = { 0, 1, 2, 4, 4 };
 	Set(TEXT("r.ShadowQuality"), Sh ? 5 : 0); Set(TEXT("r.Shadow.Virtual.ResolutionLodBiasDirectional"), Bias[Sh]); Set(TEXT("r.Shadow.Virtual.ResolutionLodBiasDirectionalMoving"), Bias[Sh]); Set(TEXT("r.Shadow.Virtual.PageMarkingPixelStrideX"), Sh > 1 ? 1 : 2); Set(TEXT("r.Shadow.Virtual.PageMarkingPixelStrideY"), Sh > 1 ? 1 : 2);
-	Set(TEXT("r.DynamicGlobalIlluminationMethod"), bBounce ? 1 : 0); Set(TEXT("r.ReflectionMethod"), bBounce ? 1 : 2); Set(TEXT("r.VolumetricFog"), bBounce ? 1 : 0); Set(TEXT("r.Nanite.MaxPixelsPerEdge"), Mo > 1 ? 1 : Mo ? 1.5 : 2);
+	Set(TEXT("r.DynamicGlobalIlluminationMethod"), 0); Set(TEXT("r.ReflectionMethod"), 0); Set(TEXT("r.VolumetricFog"), 0); // the night's blue, the glow and the water's mirror are all painted: with and without these the picture is the same
+	Set(TEXT("r.Nanite.MaxPixelsPerEdge"), Mo > 1 ? 1 : Mo ? 1.5 : 2);
 	Set(TEXT("sg.AntiAliasingQuality"), Ed == 3 ? 0 : 3); Set(TEXT("r.AntiAliasingMethod"), Way[Ed]); for (UPointLightComponent* Lamp : Lamps) if (Lamp) Lamp->SetCastShadows(F.Has(LtGfx::Lamps) > 0);
 	for (TActorIterator<AExponentialHeightFog> It(GetWorld()); It; ++It) It->SetActorHiddenInGame(!F.Has(LtGfx::Mist));
 	for (TActorIterator<AActor> It(GetWorld()); It; ++It)

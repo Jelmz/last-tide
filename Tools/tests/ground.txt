@@ -1,0 +1,45 @@
+# The graphics options that work on the island itself, seen where a match is played
+until menu
+wait 2
+click practice
+until play
+wait 3
+stand 3.6 6.8
+gfx quality 3
+wait 2
+measure plaza_all 3
+shot plaza_0_all
+gfx lamps 1
+wait 2
+measure plaza_lamp_shadows 3
+shot plaza_2_lamp_shadows
+gfx quality 3
+gfx shadows 0
+wait 1
+shot plaza_3_no_shadows
+gfx quality 3
+gfx mist 0
+wait 1
+shot plaza_4_no_mist
+gfx quality 3
+gfx growth 0
+wait 1
+shot plaza_5_little_grass
+gfx quality 0
+wait 2
+measure plaza_low 3
+shot plaza_6_low
+gfx quality 3
+stand -75.4 -46.1
+wait 2
+shot wild_0_all
+gfx lamps 1
+wait 2
+shot wild_2_lamp_shadows
+gfx quality 3
+gfx growth 0
+wait 1
+shot wild_3_little_grass
+gfx quality 3
+wait .5
+quit

@@ -292,7 +292,7 @@ void FLtMenu::MainPage()
 	if (Newer)
 	{
 		const bool bHelp = !H.Launcher.IsEmpty(); if (bHelp && Button(TEXT("renew"), L + 4, 1002, 226, 42, TEXT("Restart and update"))) Then([this] { H.Renew(); });
-		if (P) P->Text(ELtFace::Bold, { L + (bHelp ? 254 : 0), 1030 }, FString::Printf(bHelp ? TEXT("Build %d is out") : TEXT("Build %d is out. Close the game and open the launcher to get it."), Newer), 20, Gold, 0, 3, Shadow);
+		if (P) P->Text(ELtFace::Bold, { L + (bHelp ? 254 : 0), 1030 }, FString::Printf(TEXT("Build %d is out"), Newer) + (bHelp ? TEXT("") : TEXT(". Close the game and open the launcher to get it.")), 20, Gold, 0, 3, Shadow);
 	}
 	else if (P) P->Text(ELtFace::Body, { L, 1030 }, FString::Printf(TEXT("Build %d"), LtBuild::Number), 17, Hex(0x9a8e78), 0, 3, Shadow);
 

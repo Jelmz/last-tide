@@ -44,7 +44,7 @@ What must survive: dusk over a drowned graveyard island, orange sky against viol
 What is weak in the Godot version, seen in its own Ultra pictures: flat purple shade, no contact shadow, lamps that light nothing, spiky grass, patterned ground, streaked sea, plain hair and faces.
 
 1. **Fighters.** Own toon material on Substrate: hand-set shadow ramp per material (skin, hair, cloth, metal), face shadow from a painted mask so it never breaks up, ring highlights on hair, layered eyes with depth, thin ink lines whose width and colour follow the surface. Sides are told by light alone: a slight blue glow round your crew and a slight red one round the enemy, with no mark on the ground (`LtCrewed`, `LtHaze`).
-2. **Light.** One low sun, violet sky fill, real light from street lamps and windows, rim light on fighters only. Lumen for bounce, Virtual Shadow Maps for shadows.
+2. **Light.** One low sun, violet sky fill, real light from street lamps and windows, rim light on fighters only. The bounced light is painted (Lumen was tried first), Virtual Shadow Maps for shadows.
 3. **World.** Higher-detail ground with height, wet paving, modelled grass that bends, broken-up stone, painted colour variation, a sea with depth, foam and reflection.
 4. **Air.** Low mist, sun shafts, drifting leaves and embers, layered distance.
 5. **Image.** Exposure fixed by hand, soft highlight rolloff, restrained bloom, graded shadows, TSR. No motion blur; depth of field only in the menu.
@@ -82,7 +82,7 @@ Every step is judged on pictures from the same three views as the Godot baseline
 |---|---|
 | Launcher and updater | Built, not live yet: see "The launcher" below |
 
-Gone through once more on December 30, part by part: settings, keys, sounds, effects, messages, pages. Every sound plays for the same event at the same strength, and every key is there. That found three gaps, now filled but **not yet run in Unreal**: eleven separate graphics options with a Custom quality (`FLtPrefs::Gfx`, tried one by one by `Tools/tests/parts.txt`), the nine tips (now under the lobby's buttons), and a message for a server address that does not work.
+Gone through once more on December 30, part by part: settings, keys, sounds, effects, messages, pages. Every sound plays for the same event at the same strength, and every key is there. That found three gaps, now filled but **not yet run in Unreal**: ten separate graphics options with a Custom quality (`FLtPrefs::Gfx`, tried one by one by `Tools/tests/parts.txt`), the nine tips (now under the lobby's buttons), and a message for a server address that does not work.
 
 What stays different:
 
@@ -92,6 +92,7 @@ What stays different:
 | "Surface detail and shine", "Texture filtering" | Model detail; filtering is left to the engine | The painted look has no such layer to switch off |
 | Vertical sync: Adaptive | Off or On | Unreal has no such mode on DirectX 12 |
 | Render resolution in per cent | In lines, 720p to 1440p, or Full | The picture is built up to the screen's size from there |
+| Bounced light | No option | The night's blue is painted into the materials. With Unreal's bounced light on and off the picture was the same, so it is off |
 | Mist: Off, On, High | Off, On | The blue of the distance is painted into the materials |
 | Tips while the island loads | Tips in the lobby | There is no loading page to read them on |
 
@@ -130,7 +131,7 @@ The sea and the pools show the island upside down: `ALtMirror` draws the scene o
 
 A big enemy wave smears a little at its edge while the camera pans fast. The Millwright is a bit pale from the match camera. When four enemies cast at one spot, their red water used to hide who stands in it; it now parts in front of you and whoever you aim at (`LtParted`), which has only been seen in the viewer so far.
 
-To measure when the card is free: whether bounced light still changes the picture at all, since the night's blue is painted and the lamps and the sun give none. If not, turning it off everywhere is speed for nothing.
+Measured on December 30: bounced light, screen reflections and volumetric mist no longer change the picture, so all three are off at every level.
 
 Speed on the RTX 4090 at 4K, drawn at 1440 lines and sharpened up: 150 to 175 frames a second in four-against-four fights with the card otherwise free, 102 to 118 with another game taking nearly half of it. Target 120. One or two frames in a five-second stretch still take 15 to 25 ms. Not measured on a weaker card. Low draws 720 lines with coarser shadows and smoothing, and asks for 40 to 55% of what Ultra does.
 

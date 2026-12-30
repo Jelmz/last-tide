@@ -1,5 +1,6 @@
 # A bot match, watched from the thick of it (start with -ltwatch): how fast it runs and how well it reads
 until menu
+gfx quality 3
 wait 1
 bots 0
 until play

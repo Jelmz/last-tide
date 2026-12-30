@@ -32,7 +32,6 @@ const TArray<FLtGfx>& FLtPrefs::Gfx()
 		{ TEXT("edges"), TEXT("Anti-aliasing"), { TEXT("Off"), TEXT("FXAA"), TEXT("TAA"), TEXT("TSR"), TEXT("TSR, finest") }, { 3, 4, 4, 4 } },
 		{ TEXT("shadows"), TEXT("Shadows"), { TEXT("Off"), TEXT("Low"), TEXT("Medium"), TEXT("High"), TEXT("Ultra") }, { 1, 2, 3, 4 } },
 		{ TEXT("lamps"), TEXT("Shadows from lamps"), Two, { 0, 0, 0, 0 } },
-		{ TEXT("bounce"), TEXT("Bounced light"), Two, { 0, 1, 1, 1 } },
 		{ TEXT("mirror"), TEXT("Reflections in water"), { TEXT("Off"), TEXT("Low"), TEXT("High"), TEXT("Full resolution") }, { 0, 1, 2, 2 } },
 		{ TEXT("mist"), TEXT("Mist"), Two, { 1, 1, 1, 1 } }, { TEXT("bloom"), TEXT("Bloom"), Two, { 1, 1, 1, 1 } }, { TEXT("outline"), TEXT("Drawn outlines"), Two, { 1, 1, 1, 1 } },
 		{ TEXT("growth"), TEXT("Grass"), Three, { 0, 1, 2, 2 } }, { TEXT("model"), TEXT("Model detail"), Three, { 0, 1, 2, 2 } } };

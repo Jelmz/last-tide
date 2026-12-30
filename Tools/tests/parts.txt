@@ -40,11 +40,6 @@ wait 1
 measure lamps_1 1.5
 shot 07_lamps_1
 gfx quality 3
-gfx bounce 0
-wait 1
-measure bounce_0 1.5
-shot 08_bounce_0
-gfx quality 3
 gfx mirror 0
 wait 1
 measure mirror_0 1.5
@@ -84,4 +79,5 @@ wait 1
 measure low 1.5
 shot 20_low
 gfx quality 3
+wait .5
 quit

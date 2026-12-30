@@ -12,6 +12,9 @@ for f in glob.glob(B + '/src/Game/*'):
     s = re.sub(r'#include "\w+\.generated\.h"\n', '\n', s); s = re.sub(r'SetAnimInstanceClass\(ULtBody::StaticClass\(\)\)', 'SetAnimInstanceClass([]() -> UAnimInstance* { return new ULtBody(); })', s); open(f, 'w', encoding='utf-8').write(s)
 def one(f): r = subprocess.run(['clang++', '-std=c++20', '-c', '-O0', '-o', B + '/' + os.path.basename(f)[:-4] + '.o', '-Wno-everything', '-Werror=format', '-Werror=return-type', '-Werror=uninitialized', '-Werror=sometimes-uninitialized', '-Wshadow-all', '-ferror-limit=40', '-DPLATFORM_WINDOWS=0', '-I' + B + '/fake', '-I' + HERE + '/inc', f], capture_output=True, text=True); return f, r.returncode, r.stderr
 bad = 0
+for f in sorted(glob.glob(ROOT + '/Source/LastTide/Game/*.cpp')): # Unreal wants the form of a text written out in the call itself, which the stand-ins do not mind
+    for n, l in enumerate(open(f, encoding='utf-8'), 1):
+        if re.search(r'(FString::Printf|LT_SAY)\((?!TEXT\(|\w+, TEXT\()', l) and '#define' not in l: bad += 1; print('%s:%d: the form of this text has to be written out in the call' % (os.path.basename(f), n))
 with cf.ThreadPoolExecutor(4) as ex:
     for f, code, err in ex.map(one, files):
         e = [l.replace(B + '/src/', '') for l in err.split('\n') if ' error: ' in l]; print('%-14s %s' % (os.path.basename(f), 'reads well' if not code else '%d mistakes' % len(e))); bad += bool(code); print('\n'.join('   ' + l[:230] for l in e[:60]), end='\n' if e else '')
