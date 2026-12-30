@@ -1,0 +1,10 @@
+# How heavy the menu is next to a fight, for one graphics level. Run once for each level (quality=0 to 3 in the settings), with -ltwatch: ALtHands::Suit guesses the one from the other on a first start
+until menu
+wait 4
+measure menu 2
+bots 0
+wait 9
+measure fight_a 4
+wait 2
+measure fight_b 4
+quit

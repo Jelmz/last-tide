@@ -171,5 +171,7 @@ for n in set(T(noise)) - {'/Game/Sound/s_%s.s_%s', '%s_%d', 'thunder_%d', 'LT mi
 for n in ids: n in snd or n in ('tele', 'whirl') or bad('no sound for the skill', n)
 for n in ('arrow', 'enemy', 'locked', 'text'):
     for z in (48, 62, 83, 124): os.path.exists(ROOT + '/Import/night/cursors/%s_%d.png' % (n, z)) or bad('no pointer', n, z)
+kit = open(ROOT + '/Config/DefaultGame.ini', encoding='utf-8').read(); whole = re.findall(r'DirectoriesToAlwaysCook=\(Path="([^"]+)"', kit); some = set(re.findall(r'"(/Game/Look/\w+)\.', kit))
+for n in sorted(need): n in some or any(n.startswith(w + '/') for w in whole) or bad('would be missing from the packaged game:', n)
 print(len(need), 'things asked for by name')
 open(B + '/list.txt', 'w').write(''.join('%s %s\n' % j for j in jobs)); r = subprocess.run([DXC, LIB, B + '/list.txt'], capture_output=True, text=True).stdout; print('\n'.join(l.replace(B + '/', '')[:260] for l in r.split('\n') if not l.startswith('ok ') and l.strip())); print('\n'.join('wrong: ' + w for w in wrong) or 'nothing wrong with the scripts'); print(len(assets), 'assets,', len(spawned), 'things on the island'); sys.exit(bool(wrong) or 'BAD ' in r)

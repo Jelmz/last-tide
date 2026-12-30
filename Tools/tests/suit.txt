@@ -1,0 +1,5 @@
+# The first start on a computer: the game times the menu and picks a graphics level. Run with -ltsuit and settings that say quality=3 and suited=0
+until menu
+wait 8
+shot chosen
+quit

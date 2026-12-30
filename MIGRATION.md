@@ -74,13 +74,13 @@ Every step is judged on pictures from the same three views as the Godot baseline
 6. Online play. **Built** and proven on a private copy of the server. On the live server only the leaderboard and opening a private room have been tried; no match with Godot players yet.
 7. Menus, settings, leaderboard, saves. **Built.** The missing parts are listed below.
 8. Whole island and all effects to the bar set in step 3. **Done**: the dark painted look runs in Unreal (`/Game/Maps/Night`), compared picture by picture with the targets.
-9. Performance, packaging, updater, full test pass, final report.
+9. Performance, packaging (**done**, see "The .exe"), updater, full test pass, final report.
 
 ## Not carried over yet
 
 | In the Godot game | In Unreal |
 |---|---|
-| Launcher and updater | Comes with packaging. `Content/Clips` (the skill films, 77 MB, made by `-ltfilm=all`) has to go into the package |
+| Launcher and updater | Not built. A new version means a new zip |
 
 Different on purpose: the first start copies the name, player id and fighter from the Godot game's settings, so the leaderboard place carries over. The Godot file is only read.
 
@@ -117,12 +117,29 @@ The sea and the pools show the island upside down: `ALtMirror` draws the scene o
 
 A big enemy wave smears a little at its edge while the camera pans fast. The Millwright is a bit pale from the match camera. When four enemies cast at one spot, their red water hides who stands in it.
 
-Speed on the RTX 4090 at 4K, drawn at 1440 lines and sharpened up: 150 to 175 frames a second in four-against-four fights with the card otherwise free, 102 to 118 with another game taking nearly half of it. Target 120. One or two frames in a five-second stretch still take 15 to 25 ms. Not measured on a weaker card.
+Speed on the RTX 4090 at 4K, drawn at 1440 lines and sharpened up: 150 to 175 frames a second in four-against-four fights with the card otherwise free, 102 to 118 with another game taking nearly half of it. Target 120. One or two frames in a five-second stretch still take 15 to 25 ms. Not measured on a weaker card. Low draws 720 lines with coarser shadows and smoothing, and asks for 40 to 55% of what Ultra does.
+
+## The .exe
+
+What friends get: a folder with `Last Tide.exe`, a how-to and the credits. Nothing to install; Microsoft's runtime files lie beside the game. `Config/DefaultGame.ini` says what goes in: the island, and everything the code asks for by name, which `Tools/compile/looks.py` checks. After a change to the art or the code:
+
+```
+Build.bat LastTide Win64 Shipping -Project=...LastTide.uproject
+RunUAT.bat BuildCookRun -project=...LastTide.uproject -noP4 -platform=Win64 -clientconfig=Shipping -skipbuild -nocompileeditor -cook -map=/Game/Maps/Night -stage -pak -iostore -compressed -archive -archivedirectory=PACKAGE -applocaldirectory=ENGINE/Binaries/ThirdParty/AppLocalDependencies -nodebuginfo -unattended
+python Tools/package/pack.py PACKAGE/Windows "Last Tide for friends" "Last Tide (Unreal test 1)"
+```
+
+`Tools/package/art.py` makes the icon and the start-up picture. The skill films (`Content/Clips`, made by `-ltfilm=all`) have to be there first.
+
+A finished build keeps no log, so in a test (`-ltout=NAME`) the game writes what it has to say to `Saved/Film/NAME.log`. `-UserDir=FOLDER` keeps a test out of the player's own folder, `%LOCALAPPDATA%/LastTide`.
+
+On the first start the game times the menu for two seconds and picks a graphics level (`ALtHands::Suit`). It goes by the quicker frames, lifts any frame limit meanwhile, and leaves alone whoever has settings already. `suit.txt` with `-ltsuit` tries it.
 
 ## Known risks
 
 - Unreal builds need the owner's PC on and connected.
-- The game grows from about 200 MB to several gigabytes, and friends need a much stronger graphics card.
+- The game grows from about 200 MB to 0.9 GB (770 MB zipped), and friends need a DirectX 12 graphics card. Only an RTX 4090 has been tried.
+- The .exe is not signed, so Windows warns about it the first time.
 - Until Unreal reaches step 6, balance changes have to be made in `sim.js` and copied to both games.
 - Cloth is a custom compute shader in Godot and will not move identically.
 
@@ -151,6 +168,8 @@ In the game itself, `-ltdo=FILE` plays a list of steps from `Tools/tests` and sa
 | `hands.txt` with `-lthands` | Real mouse and keyboard events | |
 | `sizes.txt` with other `-ResX -ResY` | Layout and exact aiming on wide and square screens | |
 | `keyboard.txt` with `-lthands` | Menus worked by the keyboard alone, and the interface at its largest | |
+| `levels.txt`, `lighter.txt` | What each graphics level costs, and single settings side by side | |
+| `suit.txt` with `-ltsuit` | The graphics level chosen on the first start | settings with `quality=3` and `suited=0` |
 | `live.txt` with no `server=` line in the settings | The live server can be reached. Never starts a match | |
 
 A large correction in the log is expected when a locked teleport is on its way and the enemy teleports first: the server lands you beside where they really are.

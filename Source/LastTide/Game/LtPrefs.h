@@ -18,6 +18,7 @@ struct FLtPrefs
 	TMap<FName, FKey> Keys;
 	int32 Window = 1, VSync = 0, MaxFps = 0, Quality = 3;
 	double Bright = 1, UiScale = 1, Master = 1, Music = 1, Sfx = 1;
+	bool bSuited = false; // has the picture been fitted to this computer's graphics card, or chosen by the player?
 	bool bMute = false, bLock = true, bShake = true, bFps = false;
 
 	void Load();

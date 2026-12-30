@@ -2,6 +2,7 @@
 // -UseFixedTimeStep -FPS=30 -RenderOffscreen -windowed -ResX=1280 -ResY=720 -ForceRes. Or -ltfilm=mill_whirl,sea_levi. Run it again when a skill's look
 // changes. The films land in Content/Clips, and a sheet of pictures from each in Saved/Film to look over.
 #include "LtHands.h"
+#include "LtSay.h"
 #include "LtReel.h"
 #include "Engine/GameViewportClient.h"
 #include "IImageWrapper.h"
@@ -29,7 +30,7 @@ namespace
 void ALtHands::FilmBegin(const FString& Which)
 {
 	TArray<FString> Want; Which.ParseIntoArray(Want, TEXT(",")); for (const Reel& R : Reels()) if (Which == TEXT("all") || Want.Contains(Title(R))) ToFilm.Add(R);
-	bScript = bFilm = true; Zoom = .6; UGameViewportClient::OnScreenshotCaptured().AddUObject(this, &ALtHands::Caught); UE_LOG(LogTemp, Display, TEXT("LT filming %d skills"), ToFilm.Num());
+	bScript = bFilm = true; Zoom = .6; UGameViewportClient::OnScreenshotCaptured().AddUObject(this, &ALtHands::Caught); LT_SAY(Display, TEXT("LT filming %d skills"), ToFilm.Num());
 }
 // Once a frame, before the match moves on.
 void ALtHands::Filming()
@@ -41,7 +42,7 @@ void ALtHands::Filming()
 }
 void ALtHands::Caught(int32 W, int32 H, const TArray<FColor>& Px)
 {
-	const int32 K = FMath::Max(1, W / FLtReel::W); if (W != FLtReel::W * K || H != FLtReel::H * K) { UE_LOG(LogTemp, Error, TEXT("LT FAILED: a film needs a window of %d by %d times something, not %d by %d"), FLtReel::W, FLtReel::H, W, H); ToFilm.Reset(); Quit(); return; }
+	const int32 K = FMath::Max(1, W / FLtReel::W); if (W != FLtReel::W * K || H != FLtReel::H * K) { LT_SAY(Error, TEXT("LT FAILED: a film needs a window of %d by %d times something, not %d by %d"), FLtReel::W, FLtReel::H, W, H); ToFilm.Reset(); Quit(); return; }
 	TArray<FColor>& S = Strip.AddDefaulted_GetRef(); S.SetNumUninitialized(FLtReel::W * FLtReel::H);
 	for (int32 Y = 0; Y < FLtReel::H; Y++) for (int32 X = 0; X < FLtReel::W; X++)
 	{
@@ -58,7 +59,7 @@ void ALtHands::Cut()
 		bRehearsed = true; bRolling = false; return;
 	}
 	bRehearsed = false; const FString Name = Title(ToFilm[0]); const int32 N = Strip.Num() - Melt, Want = FMath::RoundToInt32(ToFilm[0].Secs * FLtReel::Rate); TArray<TArray64<uint8>> Film; int64 Size = 0;
-	if (Strip.Num() != Want) UE_LOG(LogTemp, Error, TEXT("LT FAILED: %s has %d pictures, not %d"), *Name, Strip.Num(), Want);
+	if (Strip.Num() != Want) LT_SAY(Error, TEXT("LT FAILED: %s has %d pictures, not %d"), *Name, Strip.Num(), Want);
 	for (int32 I = 0; I < N; I++)
 	{
 		if (I < Melt) { TArray<FColor>& A = Strip[I]; const TArray<FColor>& B = Strip[N + I]; const int32 K = (I + 1) * 256 / (Melt + 1); const auto Mix = [K](uint8 P, uint8 Q) { return uint8((P * (256 - K) + Q * K) >> 8); }; for (int32 Q = 0; Q < A.Num(); Q++) A[Q] = FColor(Mix(B[Q].R, A[Q].R), Mix(B[Q].G, A[Q].G), Mix(B[Q].B, A[Q].B), 255); } // the end melts into the beginning
@@ -68,7 +69,7 @@ void ALtHands::Cut()
 	{
 		constexpr int32 Sw = FLtReel::W, Sh = FLtReel::H; const int32 A = FMath::RoundToInt32(FCString::Atod(*MoA) * FLtReel::Rate), B = FMath::RoundToInt32(FCString::Atod(*MoB) * FLtReel::Rate); TArray<FColor> Sheet; Sheet.SetNumZeroed(Sw * 4 * Sh * 4);
 		for (int32 I = 0; I < 16; I++) { const TArray<FColor>& S = Strip[FMath::Clamp(A + I * (B - A) / 15, 0, N - 1)]; for (int32 Y = 0; Y < Sh; Y++) FMemory::Memcpy(&Sheet[((I >> 2) * Sh + Y) * Sw * 4 + (I & 3) * Sw], &S[Y * Sw], Sw * sizeof(FColor)); }
-		FFileHelper::SaveArrayToFile(Pack(Sheet, Sw * 4, Sh * 4, 90), *(FPaths::ProjectSavedDir() / TEXT("Film") / TEXT("moment_") + Name + TEXT(".jpg"))); UE_LOG(LogTemp, Display, TEXT("LT moment of %s"), *Name);
+		FFileHelper::SaveArrayToFile(Pack(Sheet, Sw * 4, Sh * 4, 90), *(FPaths::ProjectSavedDir() / TEXT("Film") / TEXT("moment_") + Name + TEXT(".jpg"))); LT_SAY(Display, TEXT("LT moment of %s"), *Name);
 		ToFilm.RemoveAt(0); bRolling = false; if (ToFilm.IsEmpty()) Quit(); return;
 	}
 	const bool bOk = N > 0 && FLtReel::Save(Name, Film);
@@ -77,5 +78,5 @@ void ALtHands::Cut()
 		constexpr int32 Sw = FLtReel::W / 2, Sh = FLtReel::H / 2; TArray<FColor> Sheet; Sheet.SetNumZeroed(Sw * 4 * Sh * 2); for (int32 I = 0; I < 8; I++) { const TArray<FColor>& S = Strip[I * N / 8]; for (int32 Y = 0; Y < Sh; Y++) for (int32 X = 0; X < Sw; X++) Sheet[((I >> 2) * Sh + Y) * Sw * 4 + (I & 3) * Sw + X] = S[Y * 2 * FLtReel::W + X * 2]; }
 		const TArray64<uint8> J = Pack(Sheet, Sw * 4, Sh * 2, 92); FFileHelper::SaveArrayToFile(J, *(FPaths::ProjectSavedDir() / TEXT("Film") / TEXT("clip_") + Name + TEXT(".jpg")));
 	}
-	UE_LOG(LogTemp, Display, TEXT("LT film %s: %d pictures, %lld KB, %s"), *Name, N, Size / 1024, bOk ? TEXT("saved") : TEXT("NOT SAVED")); ToFilm.RemoveAt(0); bRolling = false; if (ToFilm.IsEmpty()) { UE_LOG(LogTemp, Display, TEXT("LT all films done")); Quit(); }
+	LT_SAY(Display, TEXT("LT film %s: %d pictures, %lld KB, %s"), *Name, N, Size / 1024, bOk ? TEXT("saved") : TEXT("NOT SAVED")); ToFilm.RemoveAt(0); bRolling = false; if (ToFilm.IsEmpty()) { LT_SAY(Display, TEXT("LT all films done")); Quit(); }
 }

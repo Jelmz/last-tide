@@ -1,0 +1,37 @@
+LAST TIDE  -  test version
+
+To start
+  1. Take the whole "Last Tide" folder out of the zip first (right-click the zip, Extract All).
+  2. Open "Last Tide.exe".
+  3. Windows may say "Windows protected your PC", because the game is not signed by a company.
+     If you got this from someone you trust, click "More info" and then "Run anyway".
+
+The very first start takes a little longer. The game also looks at your graphics card then and
+picks a fitting picture. You can change it any time under Settings, Graphics.
+
+You need
+  Windows 10 or 11 (64-bit), and a graphics card that can do DirectX 12, with up-to-date drivers.
+  Nothing has to be installed.
+
+Controls (change them under Settings, Keys)
+  Hold left mouse        run
+  Right mouse            use your right skill
+  Shift + left mouse     use your left skill
+  Q W E R A              choose the right skill
+  1 to 5                 choose the left skill
+  Esc                    leave, or change fighter in the practice room
+  M  sound on/off        F3  frames a second
+
+Playing together
+  Find a match           plays online with whoever is there. Bots fill the empty places.
+  Private room           makes a room with a code. Send your friends the code.
+  Practice room          a dummy that never dies, to try the skills on.
+
+If it runs badly
+  Settings, Graphics, Quality: go one step down. Close other games.
+
+If it will not start
+  Update your graphics driver first. That fixes most of it.
+
+This version does not update itself. When there is a new one, delete this folder and take the new zip.
+Your name and settings are kept in %LOCALAPPDATA%\LastTide, so they stay.

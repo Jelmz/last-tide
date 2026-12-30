@@ -1,4 +1,5 @@
 #include "LtLine.h"
+#include "LtSay.h"
 #include "HttpModule.h"
 #include "Interfaces/IHttpRequest.h"
 #include "Interfaces/IHttpResponse.h"
@@ -25,8 +26,8 @@ void FLtLine::Dial()
 	bKnocking = false; Sock = FModuleManager::LoadModuleChecked<FWebSocketsModule>("WebSockets").CreateWebSocket(To, FString()); const TWeakPtr<bool> W = Alive;
 	Sock->OnConnected().AddLambda([this, W]() { if (!W.IsValid()) return; bEver = true; Say(First); });
 	Sock->OnMessage().AddLambda([this, W](const FString& M) { if (!W.IsValid()) return; const FTCHARToUTF8 U(*M); Heard.Emplace(U.Get(), U.Length()); });
-	Sock->OnConnectionError().AddLambda([this, W](const FString& Why) { if (!W.IsValid()) return; UE_LOG(LogTemp, Display, TEXT("LT no line: %s"), *Why); bLost = true; });
-	Sock->OnClosed().AddLambda([this, W](int32 Code, const FString& Why, bool) { if (!W.IsValid()) return; UE_LOG(LogTemp, Display, TEXT("LT line closed: %d %s"), Code, *Why); bLost = true; });
+	Sock->OnConnectionError().AddLambda([this, W](const FString& Why) { if (!W.IsValid()) return; LT_SAY(Display, TEXT("LT no line: %s"), *Why); bLost = true; });
+	Sock->OnClosed().AddLambda([this, W](int32 Code, const FString& Why, bool) { if (!W.IsValid()) return; LT_SAY(Display, TEXT("LT line closed: %d %s"), Code, *Why); bLost = true; });
 	Sock->Connect();
 }
 void FLtLine::Close()

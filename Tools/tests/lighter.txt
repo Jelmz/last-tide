@@ -1,0 +1,53 @@
+# Settings compared side by side on one still view, each twice, so that another program on the graphics card spoils them alike. Run with quality=0 for the lightest level
+until menu
+wait .5
+click practice
+until play
+stand 0 6
+wait 3
+measure all_1 2.5
+do r.Shadow.Virtual.Clipmap.FirstLevel 8
+do r.Shadow.Virtual.Clipmap.LastLevel 15
+wait .5
+measure layers_1 2.5
+do r.Shadow.Virtual.PageMarkingPixelStrideX 2
+do r.Shadow.Virtual.PageMarkingPixelStrideY 2
+wait .5
+measure stride_1 2.5
+do sg.AntiAliasingQuality 0
+wait .5
+measure smoothing_1 2.5
+do r.ScreenPercentage 66.7
+wait .5
+measure lines720_1 2.5
+do r.Shadow.Virtual.Enable 0
+wait 1
+measure oldshadow_1 2.5
+shot oldshadow
+do r.Shadow.Virtual.Enable 1
+do r.ScreenPercentage 83.3
+do sg.AntiAliasingQuality 3
+do r.Shadow.Virtual.PageMarkingPixelStrideX 1
+do r.Shadow.Virtual.PageMarkingPixelStrideY 1
+do r.Shadow.Virtual.Clipmap.FirstLevel 6
+do r.Shadow.Virtual.Clipmap.LastLevel 22
+wait 1
+measure all_2 2.5
+shot all
+do r.Shadow.Virtual.Clipmap.FirstLevel 8
+do r.Shadow.Virtual.Clipmap.LastLevel 15
+wait .5
+measure layers_2 2.5
+do r.Shadow.Virtual.PageMarkingPixelStrideX 2
+do r.Shadow.Virtual.PageMarkingPixelStrideY 2
+wait .5
+measure stride_2 2.5
+shot stride
+do sg.AntiAliasingQuality 0
+wait .5
+measure smoothing_2 2.5
+do r.ScreenPercentage 66.7
+wait .5
+measure lines720_2 2.5
+shot lines720
+quit

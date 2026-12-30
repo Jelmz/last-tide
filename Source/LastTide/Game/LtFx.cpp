@@ -1,4 +1,5 @@
 #include "LtFx.h"
+#include "LtSay.h"
 #include "LtBody.h"
 #include "LtFighter.h"
 #include "Animation/AnimSequence.h"
@@ -48,7 +49,7 @@ ALtFx::ALtFx()
 template <class T> static T* Fetch(TMap<FName, TObjectPtr<UObject>>& Have, const FString& Path)
 {
 	const FName K(*Path); if (const TObjectPtr<UObject>* F = Have.Find(K)) return Cast<T>(F->Get());
-	T* O = LoadObject<T>(nullptr, *Path); if (!O) UE_LOG(LogTemp, Error, TEXT("LT missing %s"), *Path); Have.Add(K, O); return O;
+	T* O = LoadObject<T>(nullptr, *Path); if (!O) LT_SAY(Error, TEXT("LT missing %s"), *Path); Have.Add(K, O); return O;
 }
 
 void ALtFx::Ready()

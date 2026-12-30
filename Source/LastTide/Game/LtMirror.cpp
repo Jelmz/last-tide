@@ -1,4 +1,5 @@
 #include "LtMirror.h"
+#include "LtSay.h"
 #include "LtHands.h"
 #include "LtPools.h"
 #include "Components/SceneCaptureComponent2D.h"
@@ -30,7 +31,7 @@ void ALtMirror::BeginPlay()
 {
 	Super::BeginPlay();
 	Picture = LoadObject<UTextureRenderTarget2D>(nullptr, TEXT("/Game/Look/Mirror.Mirror")); World = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/Look/World.World")); Lens->TextureTarget = Picture;
-	if (!Picture) { UE_LOG(LogTemp, Warning, TEXT("LT no picture for the mirror to paint on")); return; }
+	if (!Picture) { LT_SAY(Warning, TEXT("LT no picture for the mirror to paint on")); return; }
 	// Seen from below, the ground would hide everything. The water must not see itself, and it paints its own sky. Grass is too fine to matter.
 	static const TCHAR* Not[] = { TEXT("earth"), TEXT("flags"), TEXT("pools"), TEXT("sea"), TEXT("dome"), TEXT("fallen") };
 	int32 N = 0; for (TActorIterator<AActor> It(GetWorld()); It; ++It)
@@ -41,7 +42,7 @@ void ALtMirror::BeginPlay()
 			const FString Name = M->GetName().ToLower(); bool bOut = Name.StartsWith(TEXT("tuft")); for (const TCHAR* Q : Not) bOut |= Name == Q; if (bOut) { Lens->HideComponent(C); N++; }
 		}
 	}
-	UE_LOG(LogTemp, Display, TEXT("LT the mirror leaves out %d pieces of ground and water"), N);
+	LT_SAY(Display, TEXT("LT the mirror leaves out %d pieces of ground and water"), N);
 }
 bool ALtMirror::Wet(const FLtEye& Eye, double Tide) const
 {

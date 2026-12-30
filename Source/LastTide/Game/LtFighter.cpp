@@ -1,4 +1,5 @@
 #include "LtFighter.h"
+#include "LtSay.h"
 #include "GameFramework/PlayerController.h"
 #include "Camera/PlayerCameraManager.h"
 #include "LtBody.h"
@@ -44,7 +45,7 @@ void ALtFighter::Setup(Cls InKind, int32 InSide, bool bInDummy)
 	{
 		// The straw man: one painted body with a mark to aim at, front and back. It has no movements of its own; it rocks on its foot (ShowDummy).
 		Body->SetSkeletalMeshAsset(LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Heroes/dummy/dummy/SkeletalMeshes/dummy.dummy"))); Body->SetRelativeScale3D(FVector(LtLook::Size));
-		if (!Body->GetSkeletalMeshAsset()) UE_LOG(LogTemp, Error, TEXT("LT no body for the dummy"));
+		if (!Body->GetSkeletalMeshAsset()) LT_SAY(Error, TEXT("LT no body for the dummy"));
 	}
 	else
 	{
@@ -58,7 +59,7 @@ void ALtFighter::Setup(Cls InKind, int32 InSide, bool bInDummy)
 				if (UAnimSequence* A = LoadObject<UAnimSequence>(nullptr, *Load(C2), nullptr, LOAD_NoWarn | LOAD_Quiet)) B->Clips.Add(C2, A);
 			B->Play(NIdle, 1, 0, true); B->At = FMath::FRand() * B->Long();
 		}
-		else UE_LOG(LogTemp, Error, TEXT("LT no body for %s"), *N);
+		else LT_SAY(Error, TEXT("LT no body for %s"), *N);
 	}
 	Number(0, C.R); Number(1, C.G); Number(2, C.B);
 	// Lamps light the ground and the walls (channel 0). Bodies are lit by the sun and the sky alone (channel 1), so nobody burns out under a lamp.

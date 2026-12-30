@@ -1,4 +1,5 @@
 #include "LtHands.h"
+#include "LtSay.h"
 #include "LtFighter.h"
 #include "LtFx.h"
 #include "LtMirror.h"
@@ -26,6 +27,8 @@
 #include "Materials/MaterialParameterCollection.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+#include "DynamicRHI.h"
+#include "RHIStats.h"
 #pragma warning(disable : 4305 4244) // numbers are worked out in double and handed over in float
 
 using namespace lt;
@@ -40,7 +43,7 @@ namespace
 	double Toward(double A, double B, double D) { return A < B ? FMath::Min(B, A + D) : FMath::Max(B, A - D); }
 	const FLinearColor Bone(FColor(0xff, 0xf3, 0xdf));
 	const Random Rnd = []() { return double(FMath::FRand()) * .999999; };
-	void Set(const TCHAR* Name, double V) { if (IConsoleVariable* C = IConsoleManager::Get().FindConsoleVariable(Name)) C->Set(*FString::SanitizeFloat(V, 0), ECVF_SetByConsole); else UE_LOG(LogTemp, Warning, TEXT("LT no setting %s"), Name); }
+	void Set(const TCHAR* Name, double V) { if (IConsoleVariable* C = IConsoleManager::Get().FindConsoleVariable(Name)) C->Set(*FString::SanitizeFloat(V, 0), ECVF_SetByConsole); else LT_SAY(Warning, TEXT("LT no setting %s"), Name); }
 }
 
 ALtMode::ALtMode() { PlayerControllerClass = ALtHands::StaticClass(); DefaultPawnClass = nullptr; SpectatorClass = nullptr; HUDClass = nullptr; }
@@ -81,7 +84,7 @@ void ALtHands::BeginPlay()
 	TestBegin(); Apply();
 	FString Try; if (FParse::Value(FCommandLine::Get(), TEXT("-ltset="), Try, false)) // -ltset=name:value,name:value, to compare settings without building again
 	{
-		TArray<FString> P; Try.ParseIntoArray(P, TEXT(",")); for (const FString& Q : P) { FString K, V; if (Q.Split(TEXT(":"), &K, &V)) { Set(*K, FCString::Atod(*V)); UE_LOG(LogTemp, Display, TEXT("LT set %s to %s"), *K, *V); } }
+		TArray<FString> P; Try.ParseIntoArray(P, TEXT(",")); for (const FString& Q : P) { FString K, V; if (Q.Split(TEXT(":"), &K, &V)) { Set(*K, FCString::Atod(*V)); LT_SAY(Display, TEXT("LT set %s to %s"), *K, *V); } }
 	}
 	if (Queue.Num()) { const Cls K = Queue[0]; Queue.RemoveAt(0); if (FParse::Param(FCommandLine::Get(), TEXT("ltbots"))) StartBots(K); else StartRoom(K); } else ToMenu();
 }
@@ -93,6 +96,18 @@ void ALtHands::EndPlay(const EEndPlayReason::Type Why)
 void ALtHands::Quit() { FLtPrefs::Get().Save(); Line.Close(); ConsoleCommand(TEXT("quit")); }
 
 // ---- Settings ----
+// The first start on a computer. The menu is drawn like the match and is nearly as heavy, so timing it for a moment tells which level will keep a fight smooth. Whoever chooses a level first is left alone.
+void ALtHands::Suit(double Raw)
+{
+	FLtPrefs& F = FLtPrefs::Get(); static double Watched = 0; static TArray<double> Readings; static const bool bTry = FParse::Param(FCommandLine::Get(), TEXT("ltsuit"));
+	if (F.bSuited || F.Quality != 3 || Stage != ELtStage::Menu || (bScript && !bTry)) return;
+	if (Watched == 0) { Set(TEXT("r.VSync"), 0); Set(TEXT("t.MaxFPS"), 0); } // a held-back card looks like a weak one
+	Watched += FMath::Min(Raw, .25); if (Watched < 4) return; const double Card = FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles(0)); Readings.Add(Card > .1 ? Card : Raw * 1000); if (Watched < 6 || Readings.Num() < 8) return;
+	Readings.Sort(); const double Mid = Readings[Readings.Num() / 8]; // the quicker frames, because other programs only ever make it slower
+	 static const double Heavier[4] = { .6, 1, 1.35, 1.65 }; int32 Q = 3; while (Q > 0 && Mid * Heavier[Q] > 13) Q--; // a busy fight at each level next to this menu at the highest (Tools/tests/levels.txt), and 13 ms is about 75 frames a second
+	F.bSuited = true; F.Quality = Q; F.Save(); if (!bScript) { Set(TEXT("r.VSync"), F.VSync); Set(TEXT("t.MaxFPS"), F.MaxFps); }
+	LT_SAY(Display, TEXT("LT the menu takes this card %.1f ms, so the picture is set to level %d"), Mid, Q); if (Q != 3) Apply();
+}
 void ALtHands::Levels()
 {
 	const FLtPrefs& F = FLtPrefs::Get(); Noise->Master = F.bMute ? 0 : F.Master; Noise->Tune = F.Music; Noise->Fight = F.Sfx;
@@ -101,9 +116,10 @@ void ALtHands::Levels()
 void ALtHands::Apply()
 {
 	const FLtPrefs& F = FLtPrefs::Get(); Levels(); Held = -1; Drawn = 0;
-	const int32 Q = F.Quality; static const double Bias[4] = { .5, -.5, -1.25, -2 };
+	const int32 Q = F.Quality; static const double Bias[4] = { 0, -.5, -1.25, -2 };
 	Set(TEXT("r.Shadow.Virtual.ResolutionLodBiasDirectional"), Bias[Q]); Set(TEXT("r.Shadow.Virtual.ResolutionLodBiasDirectionalMoving"), Bias[Q]);
 	Set(TEXT("r.DynamicGlobalIlluminationMethod"), Q ? 1 : 0); Set(TEXT("r.ReflectionMethod"), Q ? 1 : 2); Set(TEXT("r.VolumetricFog"), Q ? 1 : 0); Set(TEXT("r.Nanite.MaxPixelsPerEdge"), Q > 1 ? 1 : Q ? 1.5 : 2);
+	Set(TEXT("sg.AntiAliasingQuality"), Q ? 3 : 0); Set(TEXT("r.Shadow.Virtual.PageMarkingPixelStrideX"), Q ? 1 : 2); Set(TEXT("r.Shadow.Virtual.PageMarkingPixelStrideY"), Q ? 1 : 2);
 	if (bScript || IsRunningCommandlet()) return; // a test chooses its own window and speed
 	Set(TEXT("r.VSync"), F.VSync); Set(TEXT("t.MaxFPS"), F.MaxFps);
 	if (UGameUserSettings* S = GEngine ? GEngine->GetGameUserSettings() : nullptr; S && Windowed != F.Window && !FParse::Param(FCommandLine::Get(), TEXT("RenderOffscreen")))
@@ -119,7 +135,7 @@ void ALtHands::Pointers()
 	const double Want = S.Y / 1080 * 62; int32 Best = 48; for (int32 Z : { 62, 83, 124 }) if (FMath::Abs(Z - Want) < FMath::Abs(Best - Want)) Best = Z;
 	if (Best == Pointer) return; Pointer = Best;
 	const struct { EMouseCursor::Type K; const TCHAR* N; double Tip; } All[] = { { EMouseCursor::Default, TEXT("arrow"), 34. / 128 }, { EMouseCursor::Hand, TEXT("arrow"), 34. / 128 }, { EMouseCursor::Crosshairs, TEXT("enemy"), 34. / 128 }, { EMouseCursor::GrabHandClosed, TEXT("locked"), 34. / 128 }, { EMouseCursor::TextEditBeam, TEXT("text"), .5 } };
-	for (const auto& Q : All) if (!V->SetHardwareCursor(Q.K, *FString::Printf(TEXT("Cursors/%s_%d"), Q.N, Best), FVector2D(Q.Tip))) UE_LOG(LogTemp, Warning, TEXT("LT no pointer picture %s"), Q.N);
+	for (const auto& Q : All) if (!V->SetHardwareCursor(Q.K, *FString::Printf(TEXT("Cursors/%s_%d"), Q.N, Best), FVector2D(Q.Tip))) LT_SAY(Warning, TEXT("LT no pointer picture %s"), Q.N);
 }
 void ALtHands::Hold()
 {
@@ -179,7 +195,7 @@ void ALtHands::Hear()
 	{
 		const Json M = Json::Parse(Text); const std::string& T = M["t"].S; Heard++;
 		if (T == "s") { Snapshot S; if (Stage == ELtStage::Play && ReadSnapshot(M, S)) { if (bScript) for (size_t I = 0; I < S.U.size() && I < Game.Latest.U.size() && I < 8; I++) if (std::hypot(S.U[I].X - Game.Latest.U[I].X, S.U[I].Y - Game.Latest.U[I].Y) > 2.5) Leapt[I] = Now; const lt::Snapshot Old = bScript ? Game.Latest : lt::Snapshot(); Game.Take(S, M["ack"].Int(), Now); if (Game.LastCorrection > .02) { Fixes++; BigFixes += Game.LastCorrection > .5; WorstFix = FMath::Max(WorstFix, Game.LastCorrection); if (bScript && Game.LastCorrection > .5 && Game.Me >= 0) { FString W; for (const lt::Event& E : S.Events) if (E.A == Game.Me || E.B == Game.Me) W +=  FString::Printf(TEXT(" %d(%d,%d,%.0f)"), int32(E.E), E.A, E.B, E.Amt); W += TEXT(", just teleported:"); for (int32 I = 0; I < 8; I++) if (Now - Leapt[I] < .5) W += FString::Printf(TEXT(" %d%s"), I, I == Game.Me ? TEXT(" (me)") : TEXT("")); const lt::UnitRow& U = S.U[Game.Me]; const lt::Unit& P = *Game.Own(); double Least = 1e9, Moved = 0; int32 By = -1; for (int32 I = 0; I < int32(S.U.size()); I++) if (I != Game.Me) { const double D = std::hypot(S.U[I].X - P.X, S.U[I].Y - P.Y); if (D < Least) { Least = D; By = I; Moved = I < int32(Old.U.size()) ? std::hypot(S.U[I].X - Old.U[I].X, S.U[I].Y - Old.U[I].Y) : 0; } }
-				UE_LOG(LogTemp, Display, TEXT("LT corrected %.2f tiles at %.2f, health %.0f, flags %d, lock %d, slot %d, events%s | now %.2f from where the server has me and %.2f from fighter %d, who moved %.2f in this update | %d inputs on the way"), Game.LastCorrection, S.K, U.Hp, U.Flags, U.Lock, Game.Use.Right, *W, std::hypot(P.X - U.X, P.Y - U.Y), Least, By, Moved, Game.Seq - M["ack"].Int()); } } } }
+				LT_SAY(Display, TEXT("LT corrected %.2f tiles at %.2f, health %.0f, flags %d, lock %d, slot %d, events%s | now %.2f from where the server has me and %.2f from fighter %d, who moved %.2f in this update | %d inputs on the way"), Game.LastCorrection, S.K, U.Hp, U.Flags, U.Lock, Game.Use.Right, *W, std::hypot(P.X - U.X, P.Y - U.Y), Least, By, Moved, Game.Seq - M["ack"].Int()); } } } }
 		else if (T == "begin")
 		{
 			const Opening O = ReadOpening(M); if (O.Roster.empty() || O.You >= int32(O.Roster.size())) continue;
@@ -254,11 +270,12 @@ void ALtHands::PlayerTick(float Dt)
 {
 	Super::PlayerTick(Dt); if (Dt > 0) Fps = FMath::Lerp(Fps, 1. / Dt, .05); Dt = FMath::Min(Dt, .1f);
 	const double Clock = FPlatformTime::Seconds(), Raw = Clock - Wall; Wall = Clock; Now += bNet ? Raw : Dt; // the server does not wait for a slow frame
+	Suit(Raw);
 	int32 W = 1920, H = 1080; GetViewportSize(W, H);
-	static const float Lines[4] = { 900, 1080, 1260, 1440 };
+	static const float Lines[4] = { 720, 1080, 1260, 1440 };
 	if (H != Drawn && H > 0) // Every pixel is drawn up to 1440 lines; above that the picture is drawn at 1440 and built up over a few frames. The window only has its real size once the game is running.
 	{
-		Drawn = H; float Part = FMath::Clamp(Lines[FLtPrefs::Get().Quality] * 100 / H, 50.f, 100.f); FParse::Value(FCommandLine::Get(), TEXT("-ltscale="), Part); Set(TEXT("r.ScreenPercentage"), Part); UE_LOG(LogTemp, Display, TEXT("LT window %d by %d, drawn at %.0f%%"), W, H, Part);
+		Drawn = H; float Part = FMath::Clamp(Lines[FLtPrefs::Get().Quality] * 100 / H, 50.f, 100.f); FParse::Value(FCommandLine::Get(), TEXT("-ltscale="), Part); Set(TEXT("r.ScreenPercentage"), Part); LT_SAY(Display, TEXT("LT window %d by %d, drawn at %.0f%%"), W, H, Part);
 	}
 	Eye.Wide = 1080. * W / FMath::Max(1, H); double X, Y; if ((!bScript || bReal) && GetMousePosition(X, Y)) Mouse = FVector2D(X, Y) * (1080. / FMath::Max(1, H));
 	const bool bTaken = Menu->Binding(), bPages = Paged(); if (bScript) Test(Dt); if (!bScript || bReal) Keys();

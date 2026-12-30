@@ -55,6 +55,7 @@ public:
 	void Say(const std::string& Text) { Line.Say(Text); }
 	void Sound(const TCHAR* Name, float Db);
 	void Apply(); // the settings
+	void Suit(double Raw);
 	void Levels(); // the ones that change while you drag
 
 	// ---- Read by the screen and the menu ----

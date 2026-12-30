@@ -1,4 +1,5 @@
 #include "LtNoise.h"
+#include "LtSay.h"
 #include "LtFighter.h"
 #include "Components/AudioComponent.h"
 #include "Engine/World.h"
@@ -13,7 +14,7 @@ static float Lin(float Db) { return FMath::Pow(10.f, Db / 20); }
 USoundBase* ULtNoise::Get(const FString& Name)
 {
 	if (const TObjectPtr<USoundBase>* F = Have.Find(Name)) return *F;
-	USoundBase* S = LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("/Game/Sound/s_%s.s_%s"), *Name, *Name)); if (!S) UE_LOG(LogTemp, Error, TEXT("LT missing sound %s"), *Name); Have.Add(Name, S); return S;
+	USoundBase* S = LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("/Game/Sound/s_%s.s_%s"), *Name, *Name)); if (!S) LT_SAY(Error, TEXT("LT missing sound %s"), *Name); Have.Add(Name, S); return S;
 }
 void ULtNoise::Begin(UWorld* InWorld)
 {
