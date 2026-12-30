@@ -82,7 +82,20 @@ Every step is judged on pictures from the same three views as the Godot baseline
 |---|---|
 | Launcher and updater | Built, not live yet: see "The launcher" below |
 
-Different on purpose: the first start copies the name, player id and fighter from the Godot game's settings, so the leaderboard place carries over. The Godot file is only read.
+Gone through once more on December 30, part by part: settings, keys, sounds, effects, messages, pages. Every sound plays for the same event at the same strength, and every key is there. That found three gaps, now filled but **not yet run in Unreal**: eleven separate graphics options with a Custom quality (`FLtPrefs::Gfx`, tried one by one by `Tools/tests/parts.txt`), the nine tips (now under the lobby's buttons), and a message for a server address that does not work.
+
+What stays different:
+
+| In the Godot game | In Unreal | Why |
+|---|---|---|
+| Capes and skirts as simulated cloth, or simple | Strands of bones that swing, always | It costs very little, also on slower computers. It moves less freely than the simulated cloth did |
+| "Surface detail and shine", "Texture filtering" | Model detail; filtering is left to the engine | The painted look has no such layer to switch off |
+| Vertical sync: Adaptive | Off or On | Unreal has no such mode on DirectX 12 |
+| Render resolution in per cent | In lines, 720p to 1440p, or Full | The picture is built up to the screen's size from there |
+| Mist: Off, On, High | Off, On | The blue of the distance is painted into the materials |
+| Tips while the island loads | Tips in the lobby | There is no loading page to read them on |
+
+Also on purpose: the first start copies the name, player id and fighter from the Godot game's settings, so the leaderboard place carries over. The Godot file is only read.
 
 The main menu is new: whoever you pick stands among red lilies on the west shore, between the wrecks and a lit chapel, with a painted sun behind them (`X_Sun`, `LtDusk` in `Shaders/LtNight.ush`). The tide comes and goes inside the letters of the name, the choices sit on strokes of paint, and the five best of the leaderboard are always in sight, with your own place under them. Pointing at a skill puts its film there instead. The whole leaderboard has a podium for the first three. The art is made by `Tools/look/menu_art.py`; the films by `LtFilm.cpp` from the scenes in `Rules/LtReels.h`, which `Tools/reels.cpp` checks: every skill must land in its film.
 
@@ -115,7 +128,9 @@ The sea and the pools show the island upside down: `ALtMirror` draws the scene o
 
 ## Still weak
 
-A big enemy wave smears a little at its edge while the camera pans fast. The Millwright is a bit pale from the match camera. When four enemies cast at one spot, their red water hides who stands in it.
+A big enemy wave smears a little at its edge while the camera pans fast. The Millwright is a bit pale from the match camera. When four enemies cast at one spot, their red water used to hide who stands in it; it now parts in front of you and whoever you aim at (`LtParted`), which has only been seen in the viewer so far.
+
+To measure when the card is free: whether bounced light still changes the picture at all, since the night's blue is painted and the lamps and the sun give none. If not, turning it off everywhere is speed for nothing.
 
 Speed on the RTX 4090 at 4K, drawn at 1440 lines and sharpened up: 150 to 175 frames a second in four-against-four fights with the card otherwise free, 102 to 118 with another game taking nearly half of it. Target 120. One or two frames in a five-second stretch still take 15 to 25 ms. Not measured on a weaker card. Low draws 720 lines with coarser shadows and smoothing, and asks for 40 to 55% of what Ultra does.
 

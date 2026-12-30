@@ -111,6 +111,12 @@ void ALtHands::Steps(float Dt)
 	}
 	else if (C == TEXT("zoom")) { Zoom = FCString::Atod(*A); Next(); return; } // .3 is close by
 	else if (C == TEXT("mirror")) { if (Mirror) Mirror->bAllowed = A != TEXT("off"); Next(); return; }
+	else if (C == TEXT("gfx")) // gfx shadows 0: one part of the picture; gfx quality 3: all of them at once
+	{
+		FString K, V; FLtPrefs& F = FLtPrefs::Get(); if (!A.Split(TEXT(" "), &K, &V)) { Fail(TEXT("which part, and how much?")); return; }
+		bool bKnown = K == TEXT("quality"); if (bKnown) F.Quality = FMath::Clamp(FCString::Atoi(*V), 0, 4); for (int32 I = 0; I < LtGfx::Count; I++) if (K == FLtPrefs::Gfx()[I].Id) { F.Choose(I, FCString::Atoi(*V)); bKnown = true; }
+		if (!bKnown) { Fail(TEXT("no such part")); return; } Apply(); Next(); return;
+	}
 	else if (C == TEXT("do")) { ConsoleCommand(A); Next(); return; }
 	else if (C == TEXT("measure")) // measure NAME SECONDS: how long a frame takes, on average and at worst
 	{

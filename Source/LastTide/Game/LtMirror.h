@@ -18,7 +18,7 @@ public:
 	ALtMirror();
 	virtual void BeginPlay() override;
 	// Once a frame, after the camera has moved. Lines: how high the main picture is drawn. Costs nothing while no water is in sight.
-	void Look(const FLtEye& Eye, double Tide, int32 Quality, double Lines);
+	void Look(const FLtEye& Eye, double Tide, int32 Finest, double Lines); // Finest: 0 off, 1 low, 2 high, 3 as fine as the picture itself
 	bool bAllowed = true; // the tests turn it off to see what it costs
 
 private:

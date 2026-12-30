@@ -1,0 +1,87 @@
+# Every part of the picture on its own: a picture of what it does and what it saves. The menu stands still and has everything in it: water, lamps, grass, a body. Run with -ltwatch.
+until menu
+gfx quality 3
+wait 4
+measure as_it_is 1.5
+shot 00_ultra
+gfx quality 3
+gfx lines 0
+wait 1
+measure lines_0 1.5
+shot 01_lines_0
+gfx quality 3
+gfx lines 5
+wait 1
+measure lines_5 1.5
+shot 02_lines_5
+gfx quality 3
+gfx edges 0
+wait 1
+measure edges_0 1.5
+shot 03_edges_0
+gfx quality 3
+gfx edges 1
+wait 1
+measure edges_1 1.5
+shot 04_edges_1
+gfx quality 3
+gfx edges 2
+wait 1
+measure edges_2 1.5
+shot 05_edges_2
+gfx quality 3
+gfx shadows 0
+wait 1
+measure shadows_0 1.5
+shot 06_shadows_0
+gfx quality 3
+gfx lamps 1
+wait 1
+measure lamps_1 1.5
+shot 07_lamps_1
+gfx quality 3
+gfx bounce 0
+wait 1
+measure bounce_0 1.5
+shot 08_bounce_0
+gfx quality 3
+gfx mirror 0
+wait 1
+measure mirror_0 1.5
+shot 09_mirror_0
+gfx quality 3
+gfx mirror 3
+wait 1
+measure mirror_3 1.5
+shot 10_mirror_3
+gfx quality 3
+gfx mist 0
+wait 1
+measure mist_0 1.5
+shot 11_mist_0
+gfx quality 3
+gfx bloom 0
+wait 1
+measure bloom_0 1.5
+shot 12_bloom_0
+gfx quality 3
+gfx outline 0
+wait 1
+measure outline_0 1.5
+shot 13_outline_0
+gfx quality 3
+gfx growth 0
+wait 1
+measure growth_0 1.5
+shot 14_growth_0
+gfx quality 3
+gfx model 0
+wait 1
+measure model_0 1.5
+shot 15_model_0
+gfx quality 0
+wait 1
+measure low 1.5
+shot 20_low
+gfx quality 3
+quit

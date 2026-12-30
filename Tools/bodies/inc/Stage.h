@@ -69,8 +69,9 @@ struct UPrimitiveComponent : USceneComponent
 	bool bAffectDynamicIndirectLighting = true; float BoundsScale = 1; void SetCollisionEnabled(ECollisionEnabled) {} void SetGenerateOverlapEvents(bool) {} void SetCustomPrimitiveDataFloat(int32 I, float V) { D[I] = V; } void SetLightingChannels(bool, bool, bool) {} bool bVisibleInRayTracing = true; void SetCustomPrimitiveDataVector3(int32, const FVector&) {} void SetCustomPrimitiveDataVector4(int32, const FVector4&) {}
 	void SetMaterial(int32, UMaterialInterface*) {} void SetCastShadow(bool) {} float D[40] = {};
 };
-struct UStaticMeshComponent : UPrimitiveComponent { bool SetStaticMesh(UStaticMesh*) { return true; } UStaticMesh* GetStaticMesh() const { return nullptr; } };
-struct USkeletalMeshComponent : UPrimitiveComponent
+struct UMeshComponent : UPrimitiveComponent { void SetOverlayMaterialMaxDrawDistance(float) {} };
+struct UStaticMeshComponent : UMeshComponent { bool SetStaticMesh(UStaticMesh*) { return true; } UStaticMesh* GetStaticMesh() const { return nullptr; } };
+struct USkeletalMeshComponent : UMeshComponent
 {
 	EVisibilityBasedAnimTickOption VisibilityBasedAnimTickOption; UAnimInstance* I = nullptr; USkeletalMesh* M = nullptr; UAnimInstance* GetAnimInstance() const { return I; } void SetAnimInstanceClass(std::function<UAnimInstance*()> F) { I = F(); I->Proxy = I->CreateAnimInstanceProxy(); }
 	void SetSkeletalMeshAsset(USkeletalMesh* m) { M = m; } USkeletalMesh* GetSkeletalMeshAsset() const { return M; } void SetForcedLOD(int32) {} int32 GetBoneIndex(const FName&) const { return -1; } FTransform GetBoneTransform(const FName&) const { return {}; }

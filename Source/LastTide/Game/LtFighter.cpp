@@ -1,5 +1,6 @@
 #include "LtFighter.h"
 #include "LtSay.h"
+#include "LtPrefs.h"
 #include "GameFramework/PlayerController.h"
 #include "Camera/PlayerCameraManager.h"
 #include "LtBody.h"
@@ -62,6 +63,7 @@ void ALtFighter::Setup(Cls InKind, int32 InSide, bool bInDummy)
 		else LT_SAY(Error, TEXT("LT no body for %s"), *N);
 	}
 	Number(0, C.R); Number(1, C.G); Number(2, C.B);
+	FLtPrefs::Outlined(Body);
 	// Lamps light the ground and the walls (channel 0). Bodies are lit by the sun and the sky alone (channel 1), so nobody burns out under a lamp.
 	Body->SetLightingChannels(false, true, false);
 	// A soft haze of the crew's colour behind the body. Nothing is drawn under anybody's feet.

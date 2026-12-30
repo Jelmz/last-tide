@@ -4,7 +4,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.abspath(HERE +
 def build(name, read):
     D = B + '/' + name; shutil.rmtree(D, ignore_errors=True); os.makedirs(D + '/Game'); os.makedirs(D + '/Rules')
     for f in ('LtFighter.h', 'LtFighter.cpp', 'LtBody.h', 'LtBody.cpp'):
-        s = read('Source/LastTide/Game/' + f); s = re.sub(r'#include "\w+\.generated\.h"\n', '', s); s = s.replace('SetAnimInstanceClass(ULtBody::StaticClass())', 'SetAnimInstanceClass([]() -> UAnimInstance* { return new ULtBody(); })').replace('::Cast<', 'Cast<').replace('Clip.Get()', 'Clip'); open(D + '/Game/' + f, 'w').write(s)
+        s = read('Source/LastTide/Game/' + f); s = re.sub(r'#include "\w+\.generated\.h"\n', '', s); s = s.replace('#include "LtPrefs.h"\n', 'struct FLtPrefs { static void Outlined(UMeshComponent*) {} };\n'); s = s.replace('SetAnimInstanceClass(ULtBody::StaticClass())', 'SetAnimInstanceClass([]() -> UAnimInstance* { return new ULtBody(); })').replace('::Cast<', 'Cast<').replace('Clip.Get()', 'Clip'); open(D + '/Game/' + f, 'w').write(s)
     for f in ('LtRules.h', 'LtRules.cpp', 'LtClient.h', 'LtClient.cpp', 'LtData.h', 'LtMelt.h'):
         try: open(D + '/Rules/' + f, 'w').write(read('Source/LastTide/Rules/' + f))
         except Exception: pass

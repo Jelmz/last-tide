@@ -14,7 +14,7 @@ s = s[:i] + '''void FLtMenu::Ask()
 	for (int I = 0; I < 14; I++) { FLtRow R; R.Rank = I + 1; R.Name = N[I]; R.C = lt::Cls(I * 5 % 4); R.Kills = 412 / (I + 1) + 14 - I; R.Damage = R.Kills * 5213ll; R.bYou = I == 6; Rows.Add(R); } bMine = bMineShown = true;''' + s[j:]
 s = re.sub(r'void FLtMenu::News\(\)\n\{.*?\n\}\n', 'void FLtMenu::News() {}\n', s, flags=re.S)
 open(B + '/src/Game/LtMenu.cpp', 'w', encoding='utf-8').write(s)
-p = open(G + 'LtPrefs.cpp', encoding='utf-8').read(); p = p[p.index('FLtPrefs& FLtPrefs::Get()'):p.index('FString FLtPrefs::Called')]
+p = open(G + 'LtPrefs.cpp', encoding='utf-8').read(); p = p[p.index('FLtPrefs& FLtPrefs::Get()'):p.index('FString FLtPrefs::Called')]; p = re.sub(r'void FLtPrefs::Outlined.*\n', '', p)
 open(B + '/src/Game/LtPrefs.cpp', 'w', encoding='utf-8').write('#include "LtPrefs.h"\nusing namespace lt;\n' + re.sub(r'EKeys::(\w+)', lambda m: 'FKey("%s")' % ('' if m[1] == 'Invalid' else m[1]), p) + '''
 FString FLtPrefs::Called(const FKey& K) { if (!K.IsValid()) return "None"; std::string n = K.N; if (n == "LeftMouseButton") return "Left click"; if (n == "RightMouseButton") return "Right click"; if (n == "LeftShift") return "Shift"; const char* W[] = { "One", "Two", "Three", "Four", "Five" }; for (int i = 0; i < 5; i++) if (n == W[i]) return FString::FromInt(i + 1); return FString(n); }
 void FLtPrefs::KeysBack() { Keys.Reset(); for (const FLtAct& A : Acts()) Keys.Add(A.Id, A.Key); }

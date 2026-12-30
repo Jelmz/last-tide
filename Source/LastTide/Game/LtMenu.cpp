@@ -333,6 +333,7 @@ void FLtMenu::PrivatePage()
 }
 
 // ---- Lobby ----
+static const TArray<FString> Tips = { TEXT("Hold a skill on an enemy to lock on. The pointer gains a ring while you are locked."), TEXT("Teleport carries you out of hit recovery, always at the same speed."), TEXT("A teleport ends your lock. Keep the mouse on yourself and click them again to follow."), TEXT("A locked teleport always lands right behind them."), TEXT("Leviathan's body stops an Undertow."), TEXT("A swirl over an enemy's head means every hit holds them longer."), TEXT("Buildings and wrecks stop shots. Fight from behind them."), TEXT("Storm lamps go out if you travel too far away."), TEXT("A waterbomb lands sooner the closer you throw it.") };
 void FLtMenu::LobbyPage()
 {
 	const Room& R = H.Lobby; if (R.Members.empty()) return; const Member* Me = &R.Members[0]; int32 Ready = 0; for (const Member& M : R.Members) { if (M.You) Me = &M; Ready += M.Ready; } const bool bHost = R.Members[0].You; const int32 All = int32(R.Members.size());
@@ -357,7 +358,9 @@ void FLtMenu::LobbyPage()
 	if (bHost && !R.Public) if (Foot(TEXT("bots"), bBots ? TEXT("Bots: on") : TEXT("Bots: off"), false, 120)) Then([this, bBots] { H.Say(bBots ? "{\"t\":\"bots\",\"on\":false}" : "{\"t\":\"bots\",\"on\":true}"); });
 	if (Foot(TEXT("team"), TEXT("Switch crew"), false, 140)) Then([this] { H.Say("{\"t\":\"team\"}"); });
 	if (!R.Public) if (Foot(TEXT("copy"), TEXT("Copy the code"), false, 156)) Then([this, C = Str(R.Code)] { FPlatformApplicationMisc::ClipboardCopy(*C); });
-	if (Foot(TEXT("leave"), TEXT("Leave"), false, 110)) Then([this] { H.ToMenu(); }); Y += 58; Done(); if (P) P->A = 1;
+	if (Foot(TEXT("leave"), TEXT("Leave"), false, 110)) Then([this] { H.ToMenu(); }); Y += 58 + 34;
+	if (P) { const double At = Clock / 8, Part = FMath::Frac(At), Was = P->A; P->A *= FMath::Clamp(FMath::Min(Part, 1 - Part) * 14, 0., 1.); const double Lead = FLtPen::Long(ELtFace::Bold, TEXT("Tip"), 17); P->Text(ELtFace::Bold, { SheetX + 2, Y - 8 }, TEXT("Tip"), 17, Brass, 0, 0); P->Text(ELtFace::Body, { SheetX + 14 + Lead, Y - 8 }, Tips[int32(At) % Tips.Num()], 17, Dim, 0, 0); P->A = Was; } // something to read while the others get ready
+	Done(); if (P) P->A = 1;
 }
 
 // ---- Esc ----
@@ -440,8 +443,11 @@ void FLtMenu::SettingsPage()
 	{
 		Pick(TEXT("window"), TEXT("Window"), { TEXT("Fullscreen"), TEXT("Borderless fullscreen"), TEXT("Window") }, F.Window); Pick(TEXT("vsync"), TEXT("Vertical sync"), On, F.VSync);
 		static const TArray<int32> Caps = { 0, 60, 120, 144, 165, 240 }; int32 At = FMath::Max(0, Caps.Find(F.MaxFps)); const int32 Was = At; Pick(TEXT("max_fps"), TEXT("Frame rate limit"), { TEXT("None"), TEXT("60"), TEXT("120"), TEXT("144"), TEXT("165"), TEXT("240") }, At); if (At != Was) F.MaxFps = Caps[At];
-		Pick(TEXT("quality"), TEXT("Quality"), { TEXT("Low"), TEXT("Medium"), TEXT("High"), TEXT("Ultra") }, F.Quality); Level(TEXT("bright"), TEXT("Brightness"), F.Bright, .6, 1.6);
-		Y += 6; Para(SheetX + 6, SheetW - 40, TEXT("Quality sets how finely the picture is drawn, and how much shadow detail it has. The water mirrors the island from Medium up. Low is meant for older graphics cards."), 17, Dim);
+		Level(TEXT("bright"), TEXT("Brightness"), F.Bright, .6, 1.6); const auto Look = [this] { FLtPrefs::Get().Save(); H.Apply(); };
+		Label(TEXT("Quality")); if (const int32 N = Choice(TEXT("quality"), Cx, Y, Cw, { TEXT("Low"), TEXT("Medium"), TEXT("High"), TEXT("Ultra"), TEXT("Custom") }, F.Quality); N >= 0) { if (N == 4) F.Mine(); else F.Quality = N; Then(Look); } Y += 50;
+		if (P) P->Rect(SheetX + 6, Y + 5, SheetW - 26, 1, Hex(0xfff3df, .14)); Y += 14;
+		for (int32 I = 0; I < LtGfx::Count; I++) { const FLtGfx& Q = FLtPrefs::Gfx()[I]; Label(Q.Label); if (const int32 N = Choice(FString(TEXT("gfx_")) + Q.Id, Cx, Y, Cw, Q.Of, F.Has(I)); N >= 0) { F.Choose(I, N); Then(Look); } Y += 50; }
+		Y += 6; Para(SheetX + 6, SheetW - 40, TEXT("Quality sets everything below it at once. Change one of them by itself and Quality becomes Custom. If fights are not smooth, lower Render resolution first, then Shadows."), 17, Dim);
 	}
 	else if (Tab == 1)
 	{

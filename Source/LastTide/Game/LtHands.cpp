@@ -16,6 +16,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
+#include "Engine/ExponentialHeightFog.h"
 #include "Engine/PointLight.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/Texture2D.h"
@@ -73,8 +74,7 @@ void ALtHands::BeginPlay()
 		Sun->SetWorldTransform(FTransform(FRotationMatrix::MakeFromXY(R, -U).ToQuat(), StandFrom + (F - R * .03 * T * 16 / 9 - U * .02 * T) * 26000, FVector(176)));
 	}
 	for (TActorIterator<APointLight> It(GetWorld()); It; ++It) if (UPointLightComponent* L = Cast<UPointLightComponent>(It->GetLightComponent())) { Lamps.Add(L); Lit.Add(L->Intensity); }
-	float Lampish = 1; if (FParse::Value(FCommandLine::Get(), TEXT("-ltlamps="), Lampish)) for (float& Q : Lit) Q *= Lampish; // -ltlamps=3 to try them brighter, -ltlampshade to try them without shadows
-	if (FParse::Param(FCommandLine::Get(), TEXT("ltlampshade"))) for (UPointLightComponent* L : Lamps) L->SetCastShadows(false);
+	float Lampish = 1; if (FParse::Value(FCommandLine::Get(), TEXT("-ltlamps="), Lampish)) for (float& Q : Lit) Q *= Lampish; // -ltlamps=3 to try them brighter
 	Mirror = GetWorld()->SpawnActor<ALtMirror>(); Fx = GetWorld()->SpawnActor<ALtFx>(); Fx->Ready(); Noise = NewObject<ULtNoise>(this); Noise->Begin(GetWorld());
 	for (const char* S : SkillIds) { const FString N(S); if (UTexture2D* T = LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/Screen/i_%s.i_%s"), *N, *N))) Icons.Add(N, T); }
 	for (const TCHAR* N : { TEXT("logo"), TEXT("logo_wet"), TEXT("logo_foam"), TEXT("stroke"), TEXT("swash"), TEXT("rule") }) if (UTexture2D* T = LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/Screen/i_%s.i_%s"), N, N))) Icons.Add(N, T);
@@ -122,15 +122,23 @@ void ALtHands::Suit(double Raw)
 void ALtHands::Levels()
 {
 	const FLtPrefs& F = FLtPrefs::Get(); Noise->Master = F.bMute ? 0 : F.Master; Noise->Tune = F.Music; Noise->Fight = F.Sfx;
-	FPostProcessSettings& P = Cam->GetCameraComponent()->PostProcessSettings; P.bOverride_AutoExposureBias = true; P.AutoExposureBias = FMath::Log2(F.Bright);
+	FPostProcessSettings& P = Cam->GetCameraComponent()->PostProcessSettings; P.bOverride_AutoExposureBias = true; P.AutoExposureBias = FMath::Log2(F.Bright); P.bOverride_BloomIntensity = !F.Has(LtGfx::Bloom); P.BloomIntensity = 0;
 }
 void ALtHands::Apply()
 {
 	const FLtPrefs& F = FLtPrefs::Get(); Levels(); Held = -1; Drawn = 0;
-	const int32 Q = F.Quality; static const double Bias[4] = { 0, -.5, -1.25, -2 };
-	Set(TEXT("r.Shadow.Virtual.ResolutionLodBiasDirectional"), Bias[Q]); Set(TEXT("r.Shadow.Virtual.ResolutionLodBiasDirectionalMoving"), Bias[Q]);
-	Set(TEXT("r.DynamicGlobalIlluminationMethod"), Q ? 1 : 0); Set(TEXT("r.ReflectionMethod"), Q ? 1 : 2); Set(TEXT("r.VolumetricFog"), Q ? 1 : 0); Set(TEXT("r.Nanite.MaxPixelsPerEdge"), Q > 1 ? 1 : Q ? 1.5 : 2);
-	Set(TEXT("sg.AntiAliasingQuality"), Q ? 3 : 0); Set(TEXT("r.Shadow.Virtual.PageMarkingPixelStrideX"), Q ? 1 : 2); Set(TEXT("r.Shadow.Virtual.PageMarkingPixelStrideY"), Q ? 1 : 2);
+	const int32 Sh = F.Has(LtGfx::Shadows), Ed = F.Has(LtGfx::Edges), Mo = F.Has(LtGfx::Model); const bool bBounce = F.Has(LtGfx::Bounce) > 0; static const double Bias[5] = { 0, 0, -.5, -1.25, -2 }; static const int32 Way[5] = { 0, 1, 2, 4, 4 };
+	Set(TEXT("r.ShadowQuality"), Sh ? 5 : 0); Set(TEXT("r.Shadow.Virtual.ResolutionLodBiasDirectional"), Bias[Sh]); Set(TEXT("r.Shadow.Virtual.ResolutionLodBiasDirectionalMoving"), Bias[Sh]); Set(TEXT("r.Shadow.Virtual.PageMarkingPixelStrideX"), Sh > 1 ? 1 : 2); Set(TEXT("r.Shadow.Virtual.PageMarkingPixelStrideY"), Sh > 1 ? 1 : 2);
+	Set(TEXT("r.DynamicGlobalIlluminationMethod"), bBounce ? 1 : 0); Set(TEXT("r.ReflectionMethod"), bBounce ? 1 : 2); Set(TEXT("r.VolumetricFog"), bBounce ? 1 : 0); Set(TEXT("r.Nanite.MaxPixelsPerEdge"), Mo > 1 ? 1 : Mo ? 1.5 : 2);
+	Set(TEXT("sg.AntiAliasingQuality"), Ed == 3 ? 0 : 3); Set(TEXT("r.AntiAliasingMethod"), Way[Ed]); for (UPointLightComponent* Lamp : Lamps) if (Lamp) Lamp->SetCastShadows(F.Has(LtGfx::Lamps) > 0);
+	for (TActorIterator<AExponentialHeightFog> It(GetWorld()); It; ++It) It->SetActorHiddenInGame(!F.Has(LtGfx::Mist));
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+	{
+		TInlineComponentArray<UMeshComponent*> All(*It); // what belongs to a part that can be left out is known by its name
+		for (UMeshComponent* M : All)
+			if (const UStaticMeshComponent* S = Cast<UStaticMeshComponent>(M)) { const FString N = S->GetStaticMesh() ? S->GetStaticMesh()->GetName().ToLower() : FString(); if (N.EndsWith(TEXT("_ink"))) M->SetVisibility(F.Has(LtGfx::Outline) > 0); else if (N.StartsWith(TEXT("tuft_"))) M->SetVisibility(FCString::Atoi(*N.Mid(5)) <= F.Has(LtGfx::Growth)); }
+			else FLtPrefs::Outlined(M);
+	}
 	if (bScript || IsRunningCommandlet()) return; // a test chooses its own window and speed
 	Set(TEXT("r.VSync"), F.VSync); Set(TEXT("t.MaxFPS"), F.MaxFps);
 	if (UGameUserSettings* S = GEngine ? GEngine->GetGameUserSettings() : nullptr; S && Windowed != F.Window && !FParse::Param(FCommandLine::Get(), TEXT("RenderOffscreen")))
@@ -226,7 +234,7 @@ void ALtHands::Hear()
 			Stage = ELtStage::Lobby; bRoom = false; Menu->Note.Reset(); Menu->Fresh(); if (Fighters.Num() != 1) StageUp(FLtPrefs::Get().Kind);
 		}
 	}
-	if (Line.bLost) ToMenu(Line.bEver ? TEXT("Lost the connection to the server.") : TEXT("Could not reach the game server. Try again in a minute."));
+	if (Line.bLost) ToMenu(Line.bEver ? TEXT("Lost the connection to the server.") : FLtPrefs::Get().OwnServer() ? TEXT("Could not reach that game server. Check its address in Settings, under Game.") : TEXT("Could not reach the game server. Try again in a minute."));
 }
 void ALtHands::Finish(const Ending& E) { Last = E; for (int32 I = 0; I < 2; I++) Wins[Game.TeamOf(I)] = E.Wins[I]; bFinished = true; NextAt = E.Final ? 0 : Now + E.Wait; Chime = Now + 1.6; }
 
@@ -283,10 +291,10 @@ void ALtHands::PlayerTick(float Dt)
 	const double Clock = FPlatformTime::Seconds(), Raw = Clock - Wall; Wall = Clock; Now += bNet ? Raw : Dt; // the server does not wait for a slow frame
 	Suit(Raw);
 	int32 W = 1920, H = 1080; GetViewportSize(W, H);
-	static const float Lines[4] = { 720, 1080, 1260, 1440 };
-	if (H != Drawn && H > 0) // Every pixel is drawn up to 1440 lines; above that the picture is drawn at 1440 and built up over a few frames. The window only has its real size once the game is running.
+	const double Fineness = FLtPrefs::Get().Drawn(FMath::Max(1, H));
+	if (H != Drawn && H > 0) // At Ultra every pixel is drawn up to 1440 lines; above that the picture is drawn at 1440 and built up over a few frames. The window only has its real size once the game is running.
 	{
-		Drawn = H; float Part = FMath::Clamp(Lines[FLtPrefs::Get().Quality] * 100 / H, 50.f, 100.f); FParse::Value(FCommandLine::Get(), TEXT("-ltscale="), Part); Set(TEXT("r.ScreenPercentage"), Part); LT_SAY(Display, TEXT("LT window %d by %d, drawn at %.0f%%"), W, H, Part);
+		Drawn = H; float Part = Fineness * 100 / H; FParse::Value(FCommandLine::Get(), TEXT("-ltscale="), Part); Set(TEXT("r.ScreenPercentage"), Part); LT_SAY(Display, TEXT("LT window %d by %d, drawn at %.0f%%"), W, H, Part);
 	}
 	Eye.Wide = 1080. * W / FMath::Max(1, H); double X, Y; if ((!bScript || bReal) && GetMousePosition(X, Y)) Mouse = FVector2D(X, Y) * (1080. / FMath::Max(1, H));
 	const bool bTaken = Menu->Binding(), bPages = Paged(); if (bScript) Test(Dt); if (!bScript || bReal) Keys();
@@ -296,7 +304,7 @@ void ALtHands::PlayerTick(float Dt)
 	Hold(); if (bNet) Hear();
 	Noise->Breathe(Dt, Stage == ELtStage::Menu, Stage == ELtStage::Play);
 	if (Stage == ELtStage::Play) Play(Dt, Raw); else Idle(Dt);
-	if (Mirror) Mirror->Look(Eye, Sea, FLtPrefs::Get().Quality, FMath::Min(double(H), double(Lines[FLtPrefs::Get().Quality])));
+	if (Mirror) Mirror->Look(Eye, Sea, FLtPrefs::Get().Has(LtGfx::Mirror), Fineness);
 	Spent += FPlatformTime::ToMilliseconds64(FPlatformTime::Cycles64() - T0); Frames++;
 }
 void ALtHands::Play(float Dt, double Raw)
