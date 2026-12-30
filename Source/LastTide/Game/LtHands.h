@@ -100,7 +100,7 @@ private:
 	UPROPERTY() TObjectPtr<ACameraActor> Cam;
 	UPROPERTY() TObjectPtr<UPointLightComponent> Hero;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Sun; // the low one behind whoever stands in the menu
-	UPROPERTY() TArray<TObjectPtr<UPointLightComponent>> Lamps; TArray<float> Lit; // every flame on the island, and how bright it burns when steady
+	UPROPERTY() TArray<TObjectPtr<UPointLightComponent>> Lamps; void Warmth(); TArray<float> Lit; // every flame on the island, and how bright it burns when steady
 	UPROPERTY() TObjectPtr<UMaterialParameterCollection> World;
 	TSharedPtr<SLtScreen> Screen;
 	FLtLine Line;
@@ -121,7 +121,7 @@ private:
 	bool bScript = false, bReal = false, bPress = false, bGrip = false; FKey Lift; double From = 0, Spent = 0; int32 Frames = 0, Jumps = 0; double Dealt[5] = {}; int32 Turn = -1; FString Out;
 	TArray<double> Shots, Left; TArray<lt::Cls> Queue;
 	double Gpu = 0, Cpu = 0, Pace = 0, Real = 0, Slow = 0, WorstGap = 0; int32 Seen = 0; FVector2D LastPos = FVector2D::ZeroVector;
-	TArray<FString> Do; int32 DoAt = 0; double DoFrom = -1, FightAt = 0; bool bFighting = false; int32 Heard = 0, Steps_ = 0, Fixes = 0, BigFixes = 0; double WorstFix = 0; double Leapt[8] = { -9, -9, -9, -9, -9, -9, -9, -9 };
+	TArray<FString> Do; int32 DoAt = 0; double DoFrom = -1, FightAt = 0; bool bFighting = false; int32 Heard = 0, Steps_ = 0, Fixes = 0, BigFixes = 0; double WorstFix = 0; double Zoom = 1, MeasGpu = 0, MeasCpu = 0, MeasWall = 0, MeasWorst = 0; int32 MeasN = 0; double Leapt[8] = { -9, -9, -9, -9, -9, -9, -9, -9 };
 };
 
 UCLASS()

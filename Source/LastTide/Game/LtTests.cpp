@@ -98,6 +98,17 @@ void ALtHands::Steps(float Dt)
 		int32 W = 1, H = 1; GetViewportSize(W, H); double Off = 0; for (int32 I = 0; I < 9; I++) { const FVector At = Focus + FVector((I % 3 - 1) * 700, (I / 3 - 1) * 700, 0); if (((At - Eye.P) | Eye.F) < 200) continue; /* behind the camera */ FVector2D S; if (ProjectWorldLocationToScreen(At, S)) Off = FMath::Max(Off, FVector2D::Distance(S * (1080. / H), Eye.Screen(At))); else Off = 1e9; }
 		UE_LOG(LogTemp, Display, TEXT("LT %s, %d by %d: aim is off by %.2f points at most"), *A, W, H, Off); if (Off > 2) { Fail(TEXT("the mouse would miss")); return; } Next(); return;
 	}
+	else if (C == TEXT("stand")) { FString Dx, Dy; A.Split(TEXT(" "), &Dx, &Dy); if (Local && Local->Game) { Local->Game->Units[0].X = FCString::Atod(*Dx); Local->Game->Units[0].Y = FCString::Atod(*Dy); } if (Been > .1) Next(); return; } // practice room only
+	else if (C == TEXT("bots")) { StartBots(Cls(FMath::Clamp(FCString::Atoi(*A), 0, 3))); Next(); return; }
+	else if (C == TEXT("zoom")) { Zoom = FCString::Atod(*A); Next(); return; } // .3 is close by
+	else if (C == TEXT("do")) { ConsoleCommand(A); Next(); return; }
+	else if (C == TEXT("measure")) // measure NAME SECONDS: how long a frame takes, on average and at worst
+	{
+		FString Name, For; if (!A.Split(TEXT(" "), &Name, &For)) { Name = A; For = TEXT("3"); } static double Tick = 0; const double Real_ = FPlatformTime::Seconds();
+		if (Been <= 0) { MeasGpu = MeasCpu = MeasWall = MeasWorst = 0; MeasN = 0; Tick = Real_; return; }
+		MeasGpu += FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles(0)); MeasCpu += FPlatformTime::ToMilliseconds(FMath::Max(GGameThreadTime, GRenderThreadTime)); MeasWall += Real_ - Tick; MeasWorst = FMath::Max(MeasWorst, Real_ - Tick); Tick = Real_; MeasN++;
+		if (Been > FCString::Atod(*For)) { UE_LOG(LogTemp, Display, TEXT("LT speed %-22s %5.1f frames a second, graphics %5.2f ms, processor %5.2f ms, slowest frame %4.0f ms"), *Name, MeasN / FMath::Max(.001, MeasWall), MeasGpu / MeasN, MeasCpu / MeasN, MeasWorst * 1000); Next(); } return;
+	}
 	else if (C == TEXT("spots")) { UE_LOG(LogTemp, Display, TEXT("LT buttons: %s"), *Menu->Said()); Next(); return; }
 	else if (C == TEXT("me")) { const TCHAR* Over[] = { TEXT("no page"), TEXT("Esc page"), TEXT("private"), TEXT("board"), TEXT("settings"), TEXT("result") }; const FVector2D P = Game.Shown.U.empty() ? FVector2D::ZeroVector : FVector2D(Game.Shown.U[0].X, Game.Shown.U[0].Y); UE_LOG(LogTemp, Display, TEXT("LT %s | at %.1f %.1f, %d teleports, damage %.0f, slots %d %d, locked %d, %s, name '%s', mouse %.0f %.0f, sound %s"), *A, P.X, P.Y, Jumps, Tally.Sum, Game.Use.Left, Game.Use.Right, Game.Locked, Over[int32(Menu->Over)], *FLtPrefs::Get().Name, Mouse.X, Mouse.Y, FLtPrefs::Get().bMute ? TEXT("off") : TEXT("on")); Next(); return; }
 	else if (C == TEXT("quit")) { UE_LOG(LogTemp, Display, TEXT("LT all %d steps done"), Do.Num()); DoAt = Do.Num(); Quit(); return; }

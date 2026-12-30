@@ -22,7 +22,7 @@ namespace
 		{ 34, .70f, 65, 3, 10, -19, .10f, .30f, { .72f, .008f, .035f }, { .36f, 0, .02f }, {}, 0, true, false },
 		{ 7, .45f, 80, .8f, 3, -2, .5f, 1.2f, { .62f, .012f, .04f }, { .30f, 0, .02f }, {}, 2, false, false },
 		{ 110, 1, 85, 3, 13, -20, .12f, .42f, { .75f, .008f, .035f }, { .34f, 0, .02f }, {}, 0, true, false },
-		{ 16, .85f, 88, 1.5f, 6, .6f, .6f, 1.6f, { .147f, .107f, .214f }, { .047f, .033f, .107f }, {}, 2, false, false },
+		{ 11, .70f, 88, 1.5f, 6, .6f, .45f, 1.15f, { .33f, .255f, .235f }, { .19f, .145f, .165f }, {}, 2, false, false },
 		{ 22, .45f, 80, 4, 13, -9, .16f, .42f, { 1, 1, 1 }, { 1, 1, 1 }, {}, 1, false, false },
 		{ 26, .80f, 60, .4f, 2.8f, 2.4f, .08f, .22f, { 1, 1, 1 }, { 1, 1, 1 }, {}, 1, false, false },
 		{ 26, .75f, 75, 2, 9, -14, .10f, .36f, { .75f, .95f, 1 }, { .22f, .55f, .75f }, {}, 0, true, false },
@@ -174,7 +174,7 @@ void ALtFx::Frame(const View& V, const Client& C, const TArray<TObjectPtr<ALtFig
 		FThing& N = Keep(Key(KPet, Q.Id), Q.Team); const FVector P = At(Q.X, Q.Y);
 		if (!N.bKnown)
 		{
-			USkeletalMeshComponent* B = NewObject<USkeletalMeshComponent>(this); B->SetupAttachment(N.Root); B->SetSkeletalMeshAsset(Fetch<USkeletalMesh>(Loaded, TEXT("/Game/Fighters/levi/levi/SkeletalMeshes/levi.levi"))); B->SetCollisionEnabled(ECollisionEnabled::NoCollision); B->SetRelativeScale3D(FVector(1.25)); B->SetAnimInstanceClass(ULtBody::StaticClass()); B->RegisterComponent(); N.Parts.Add(B);
+			USkeletalMeshComponent* B = NewObject<USkeletalMeshComponent>(this); B->SetupAttachment(N.Root); B->SetSkeletalMeshAsset(Fetch<USkeletalMesh>(Loaded, TEXT("/Game/Fighters/levi/levi/SkeletalMeshes/levi.levi"))); B->SetLightingChannels(false, true, false); B->SetForcedLOD(2); B->SetCollisionEnabled(ECollisionEnabled::NoCollision); B->SetRelativeScale3D(FVector(1.25)); B->SetAnimInstanceClass(ULtBody::StaticClass()); B->RegisterComponent(); N.Parts.Add(B);
 			if (ULtBody* A = Cast<ULtBody>(B->GetAnimInstance())) { for (const TCHAR* S : { TEXT("idle"), TEXT("bite") }) A->Clips.Add(S, Fetch<UAnimSequence>(Loaded, FString::Printf(TEXT("/Game/Fighters/levi/levi/SkeletalMeshes/levi%s.levi%s"), S, S))); A->bSwings = false; A->Play("idle", 1, 0, true); A->At = FMath::FRand(); }
 			const FLinearColor K = LtLook::Side(Q.Team); B->SetCustomPrimitiveDataFloat(0, K.R); B->SetCustomPrimitiveDataFloat(1, K.G); B->SetCustomPrimitiveDataFloat(2, K.B);
 			UStaticMeshComponent* W = Model(N, TEXT("g_flat"), TEXT("X_Basin"), Q.Team, 1); W->SetUsingAbsoluteRotation(true); W->SetRelativeLocation(FVector(0, 0, 9)); Shine(N, Q.Team, 1.4, 5, 3.6); Puff(ELtPuff::Spray, P + FVector(0, 0, 40)); N.Was = P; // it rises out of its own patch of deep water
@@ -183,7 +183,7 @@ void ALtFx::Frame(const View& V, const Client& C, const TArray<TObjectPtr<ALtFig
 		if (Gap > 600 && N.Up >= 1) { N.Up = .3; Puff(ELtPuff::Spray, P + FVector(0, 0, 50)); Puff(ELtPuff::Dust, P); }
 		if (Gap > 2 && Gap < 400) N.Root->SetWorldRotation(FQuat::Slerp(N.Root->GetComponentQuat(), FRotator(0, D.Rotation().Yaw - 90, 0).Quaternion(), FMath::Min(1., Dt * 9.)));
 		N.Was = P; N.Root->SetWorldLocation(P); N.Parts[0]->SetRelativeLocation(FVector(0, 0, (-1 - (1 - N.Up) * (1 - N.Up) * 4 + .07 * FMath::Sin(T * 1.7)) * 100)); N.Parts[1]->SetRelativeScale3D(FVector(5.2 * FMath::Clamp(.2 + N.Up, .2, 1.)));
-		N.Parts[0]->SetCustomPrimitiveDataFloat(6, 1 - Q.Hp); N.Parts[0]->SetCustomPrimitiveDataFloat(7, 0); if (Gap > 1 && FMath::FRand() < Dt * 12) Puff(ELtPuff::Spray, P + FVector(Bell() * 80, Bell() * 80, 10));
+		N.Parts[0]->SetCustomPrimitiveDataFloat(6, (1 - Q.Hp) * .8); N.Parts[0]->SetCustomPrimitiveDataFloat(7, 0); if (Gap > 1 && FMath::FRand() < Dt * 12) Puff(ELtPuff::Spray, P + FVector(Bell() * 80, Bell() * 80, 10));
 		if (ULtBody* A = Cast<ULtBody>(Cast<USkeletalMeshComponent>(N.Parts[0])->GetAnimInstance())) { if (A->Playing == "bite" && A->At >= A->Long() - .001) A->Play("idle", 1, .15f, true); A->Advance(Dt); }
 	}
 	for (int32 I = 0; I < int32(V.U.size()); I++)
@@ -341,7 +341,7 @@ void ALtFx::Event(const lt::Event& E, const Snapshot& S, const Client& C, const 
 	}
 	case Ev::Land:
 	{
-		const FLinearColor K = LtLook::Side(TeamOf(E.A)); Burst(6, At(E.X, E.Y, .14), 34, K, .5); Burst(Ring, At(E.X, E.Y, .12), E.Amt * 2.6, FMath::Lerp(K, White, .25f), .42); Glow(At(E.X, E.Y, 1), K, 5, 8, .3); Puff(ELtPuff::Dust, At(E.X, E.Y, .2)); Puff(ELtPuff::Chips, At(E.X, E.Y, .2));
+		const FLinearColor K = LtLook::Side(TeamOf(E.A)); Burst(6, At(E.X, E.Y, .14), 34, K, .42); Burst(Ring, At(E.X, E.Y, .12), E.Amt * 2.6, FMath::Lerp(K, White, .25f), .42); Glow(At(E.X, E.Y, 1), K, 5, 8, .3); Puff(ELtPuff::Dust, At(E.X, E.Y, .2)); Puff(ELtPuff::Chips, At(E.X, E.Y, .2));
 		for (int32 I = 0; I < 6; I++) { const double A = I * TWO_PI / 6; Puff(ELtPuff::Drops, At(E.X + FMath::Cos(A) * 1.4, E.Y + FMath::Sin(A) * 1.4, .2), White, FVector(FMath::Cos(A), FMath::Sin(A), .8)); } break;
 	}
 	case Ev::Zap: { const FLinearColor K = LtLook::Side(C.TeamOf(E.A)); Bolt(At(E.X, E.Y, 1.7), At(E.X2, E.Y2, 1.2), K); Glow(At(E.X2, E.Y2, 1.4), K, 3, 5, .16); Puff(ELtPuff::Spark, At(E.X2, E.Y2, 1.2), K); break; }

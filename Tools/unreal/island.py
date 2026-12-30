@@ -28,6 +28,7 @@ def mesh(file, part):
 S = lambda n: lib.load_asset('/Game/Look/Surfaces/' + n)
 def scatter(owner, m, at, mat=None, shadow=True, far=0): return unreal.LtTools.scatter(owner, m, at, mat, None, shadow, far) if m and at else None
 
+BOTH = unreal.LightingChannels(channel0=True, channel1=True, channel2=True) # 0 is the island, 1 is whoever walks on it, 2 is the lamp posts
 # ---- Light: a low sun from the left, a violet sky for the shade, mist over the water
 import_sun = unreal.Vector(-.62, .42, .52)
 world = lib.load_asset('/Game/Look/World')
@@ -36,12 +37,12 @@ for v in world.get_editor_property('vector_parameters'):
 aim = unreal.MathLibrary.make_rot_from_x(unreal.Vector(-import_sun.x, -import_sun.y, -import_sun.z))
 sun = spawn(unreal.DirectionalLight, 'Sun', (0, 0, 3000)); sun.set_actor_rotation(aim, False); c = sun.get_component_by_class(unreal.DirectionalLightComponent)
 c.set_mobility(unreal.ComponentMobility.MOVABLE)
-for k, v in dict(intensity=5.6, light_color=unreal.Color(r=255, g=217, b=180), light_source_angle=.18, dynamic_shadow_distance_movable_light=12000, atmosphere_sun_light=False, volumetric_scattering_intensity=1.6, indirect_lighting_intensity=1.2).items(): c.set_editor_property(k, v)
+for k, v in dict(intensity=5.6, light_color=unreal.Color(r=255, g=217, b=180), light_source_angle=.18, dynamic_shadow_distance_movable_light=12000, atmosphere_sun_light=False, volumetric_scattering_intensity=1.6, indirect_lighting_intensity=1.2, lighting_channels=BOTH).items(): c.set_editor_property(k, v)
 # The shade is lit too: a broad violet light from the player's side, with no shadow of its own.
 fill = spawn(unreal.DirectionalLight, 'Shade', (0, 0, 2800)); fill.set_actor_rotation(unreal.MathLibrary.make_rot_from_x(unreal.Vector(-.40, -.62, -.68)), False); c = fill.get_component_by_class(unreal.DirectionalLightComponent); c.set_mobility(unreal.ComponentMobility.MOVABLE)
-for k, v in dict(intensity=.85, light_color=unreal.Color(r=172, g=150, b=255), cast_shadows=False, atmosphere_sun_light=False, volumetric_scattering_intensity=0., specular_scale=0., forward_shading_priority=-1).items(): c.set_editor_property(k, v)
+for k, v in dict(intensity=.80, light_color=unreal.Color(r=164, g=164, b=246), cast_shadows=False, atmosphere_sun_light=False, volumetric_scattering_intensity=0., specular_scale=0., forward_shading_priority=-1, lighting_channels=BOTH).items(): c.set_editor_property(k, v)
 sky = spawn(unreal.SkyLight, 'Sky light'); c = sky.get_component_by_class(unreal.SkyLightComponent); c.set_mobility(unreal.ComponentMobility.MOVABLE)
-for k, v in dict(real_time_capture=True, intensity=.90, light_color=unreal.Color(r=205, g=195, b=255), lower_hemisphere_is_black=False).items(): c.set_editor_property(k, v)
+for k, v in dict(real_time_capture=True, intensity=.88, light_color=unreal.Color(r=200, g=204, b=250), lower_hemisphere_is_black=False).items(): c.set_editor_property(k, v)
 fog = spawn(unreal.ExponentialHeightFog, 'Mist', (0, 0, -100)); c = fog.get_component_by_class(unreal.ExponentialHeightFogComponent)
 for k, v in dict(fog_density=.016, fog_height_falloff=.12, fog_inscattering_luminance=unreal.LinearColor(.52, .22, .28, 1), start_distance=4500, fog_max_opacity=.80, fog_cutoff_distance=200000., directional_inscattering_exponent=6., directional_inscattering_luminance=unreal.LinearColor(.45, .20, .12, 1), enable_volumetric_fog=True, volumetric_fog_distance=9000, volumetric_fog_extinction_scale=.45, volumetric_fog_scattering_distribution=.35, volumetric_fog_albedo=unreal.Color(r=235, g=205, b=235)).items():
     try: c.set_editor_property(k, v)
@@ -64,7 +65,9 @@ for key, ts in data['models'].items():
     if kind not in owner: owner[kind] = spawn(unreal.Actor, kind.capitalize(), folder='Island')
     at = [place(t) for t in ts]
     if file.startswith('tree'): pass
-    if scatter(owner[kind], mesh(file, part), at): n += len(at)
+    c = scatter(owner[kind], mesh(file, part), at)
+    if c: n += len(at)
+    if c and kind == 'street': c.set_lighting_channels(False, False, True) # a post stands outside its own light, or it would throw a hard strip on the ground beside it
 say('models', n)
 plants = spawn(unreal.Actor, 'Plants', folder='Growth'); g = data['plants']
 half = lambda ts, k: [place([c * (1.0 if i > 8 else .92) for i, c in enumerate(t)]) for i_, t in enumerate(ts) if i_ % 2 == k]
@@ -85,10 +88,10 @@ crown = scatter(leaves, lib.load_asset('/Engine/BasicShapes/Sphere'), [unreal.Tr
 crown.set_editor_property('cast_hidden_shadow', True); crown.set_visibility(False); crown.set_editor_property('hidden_in_game', True)
 scatter(leaves, mesh('leaves', 'fallen'), [unreal.Transform(V(t[9], .02, t[11]), unreal.Rotator(roll=rnd.uniform(-9, 9), pitch=rnd.uniform(-9, 9), yaw=rnd.uniform(0, 360)), unreal.Vector(*[rnd.uniform(.10, .17)] * 3)) for t in g['fallen_leaves']], S('I_leaf'), False, 6000)
 
+data['lights'] = [l for l in data['lights'] if l['at'] != [0, 0, 0]] # thirteen of them are the Godot game's spare lights for skills, all waiting switched off at the middle of the map
 for i, l in enumerate(data['lights']):
-    if l['at'][1] < 2 and math.hypot(l['at'][0], l['at'][2]) < 1.5: l['at'][1] = 5.0; l['energy'] *= .5 # the light over the compass
     out = .34 if l['street'] else 0. # a street lamp's light hangs just outside the post, on the side you see, or the post would shut it in
-    h = l['color']; a = spawn(unreal.PointLight, 'Lamp %d' % i, [(l['at'][0] + out) * 100, (l['at'][2] + out) * 100, (l['at'][1] - out) * 100], folder='Lamps'); c = a.get_component_by_class(unreal.PointLightComponent); c.set_mobility(unreal.ComponentMobility.MOVABLE)
-    street = l['street']; own = .90 if street else .62; h = ''.join('%02x' % round(int(h[i:i + 2], 16) * own + 255 * (1 - own)) for i in (0, 2, 4)) # a lamp lights a wall paler than its flame
-    for k, v in dict(use_inverse_squared_falloff=False, light_falloff_exponent=4.2 if street else 3., max_draw_distance=6800., max_distance_fade_range=1000., intensity=l['energy'] * (3.0 if street else 1.5), light_color=unreal.Color(r=int(h[0:2], 16), g=int(h[2:4], 16), b=int(h[4:6], 16)), attenuation_radius=l['range'] * 105, source_radius=3., cast_shadows=street or l['energy'] > 2.5, volumetric_scattering_intensity=1.5 if street else .8).items(): c.set_editor_property(k, v)
+    h = 'ffa552' if l['street'] else l['color'].replace('ff8533', 'ff9a48'); a = spawn(unreal.PointLight, 'Lamp %d' % i, [(l['at'][0] + out) * 100, (l['at'][2] + out) * 100, (l['at'][1] - out) * 100], folder='Lamps'); c = a.get_component_by_class(unreal.PointLightComponent); c.set_mobility(unreal.ComponentMobility.MOVABLE)
+    street = l['street']; own = .80 if street else .62; h = ''.join('%02x' % round(int(h[i:i + 2], 16) * own + 255 * (1 - own)) for i in (0, 2, 4)) # a lamp lights a wall paler than its flame
+    for k, v in dict(use_inverse_squared_falloff=False, light_falloff_exponent=2.6 if street else 3., max_draw_distance=6800., max_distance_fade_range=1000., intensity=l['energy'] * (1.35 if street else 1.3), light_color=unreal.Color(r=int(h[0:2], 16), g=int(h[2:4], 16), b=int(h[4:6], 16)), attenuation_radius=l['range'] * (95 if street else 105), source_radius=3., cast_shadows=street or l['energy'] > 2.5, volumetric_scattering_intensity=1.5 if street else .8).items(): c.set_editor_property(k, v)
 w = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world(); ok = unreal.EditorLoadingAndSavingUtils.save_map(w, MAP); say('FILE saved' if ok else 'FILE NOT SAVED', w.get_path_name()); say('actors', len(actors.get_all_level_actors())); say('finished')

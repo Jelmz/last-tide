@@ -4,7 +4,10 @@
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
+#include "LODUtilities.h"
+#include "Rendering/SkeletalMeshRenderData.h"
 #include "Engine/ToonProfile.h"
 #include "GameFramework/Actor.h"
 #include "Misc/PackageName.h"
@@ -50,12 +53,22 @@ UInstancedStaticMeshComponent* ULtTools::Scatter(AActor* Owner, UStaticMesh* Mes
 	const bool bNanite = Mesh->IsNaniteEnabled(); // Nanite sorts its own copies; anything else needs the tree of clusters
 	UInstancedStaticMeshComponent* C = bNanite ? NewObject<UInstancedStaticMeshComponent>(Owner, NAME_None, RF_Transactional) : NewObject<UHierarchicalInstancedStaticMeshComponent>(Owner, NAME_None, RF_Transactional);
 	C->SetStaticMesh(Mesh); C->SetMobility(EComponentMobility::Static); C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetGenerateOverlapEvents(false);
-	C->SetCastShadow(bShadow); if (Far > 0) C->SetCullDistances(int32(Far * .8f), int32(Far));
+	C->SetCastShadow(bShadow); C->ShadowCacheInvalidationBehavior = EShadowCacheInvalidationBehavior::Rigid; /* a shadow that does not sway costs nothing after the first frame */ if (Far > 0) C->SetCullDistances(int32(Far * .8f), int32(Far));
 	if (Material) for (int32 I = 0; I < C->GetNumMaterials(); I++) C->SetMaterial(I, Material);
 	if (Overlay) C->SetOverlayMaterial(Overlay);
 	Owner->AddInstanceComponent(C); if (Owner->GetRootComponent()) C->SetupAttachment(Owner->GetRootComponent()); else Owner->SetRootComponent(C);
 	C->RegisterComponent(); C->AddInstances(At, false, true); Owner->MarkPackageDirty();
 	return C;
+}
+
+int32 ULtTools::Simpler(USkeletalMesh* M, float Share)
+{
+	if (!M) return 0;
+	if (M->GetLODNum() < 2) FLODUtilities::RegenerateLOD(M, nullptr, 2, false, false);
+	FSkeletalMeshLODInfo* Info = M->GetLODInfo(1); if (!Info) return 0;
+	Info->ReductionSettings.TerminationCriterion = SMTC_NumOfTriangles; Info->ReductionSettings.NumOfTrianglesPercentage = Share; Info->ReductionSettings.BaseLOD = 0; Info->ReductionSettings.bLockEdges = false; Info->ScreenSize = .3f;
+	FLODUtilities::RegenerateLOD(M, nullptr, 0, true, false); M->MarkPackageDirty();
+	const FSkeletalMeshRenderData* R = M->GetResourceForRendering(); return R && R->LODRenderData.Num() > 1 ? R->LODRenderData[1].GetTotalFaces() : -1;
 }
 
 void ULtTools::Pose(USkeletalMeshComponent* Body, UAnimSequence* Clip, float At)

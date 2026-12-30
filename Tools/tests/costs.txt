@@ -1,0 +1,9 @@
+# What each part of the picture costs in the thick of a bot fight (start with -ltwatch), then python Tools/costs.py
+until menu
+wait 1
+bots 0
+until play
+wait 11
+do ProfileGPU
+wait 1
+quit
