@@ -49,9 +49,16 @@ def world():
     path = L + 'World'; c = lib.load_asset(path) if lib.does_asset_exist(path) else tools.create_asset('World', L[:-1], unreal.MaterialParameterCollection, unreal.MaterialParameterCollectionFactoryNew()); vec, sc = [], []; had = {str(v.get_editor_property('parameter_name')): v for v in c.get_editor_property('vector_parameters')}
     for n, v in (('ToSun', (-.55, -.72, .42, 0)), ('Hero', (0, 0, -99999, 0)), ('RimWarm', (1.0, .52, .26, 0)), ('RimCool', (.18, .55, .85, 0))): q = had.get(n) or unreal.CollectionVectorParameter(); q.set_editor_property('parameter_name', n); q.set_editor_property('default_value', unreal.LinearColor(*v)); vec.append(q)
     c.set_editor_property('vector_parameters', vec)
-    if not c.get_editor_property('scalar_parameters'): q = unreal.CollectionScalarParameter(); q.set_editor_property('parameter_name', 'Tide'); q.set_editor_property('default_value', 106.); c.set_editor_property('scalar_parameters', [q])
+    has = {str(v.get_editor_property('parameter_name')): v for v in c.get_editor_property('scalar_parameters')}
+    for n, v in (('Tide', 106.), ('Mirror', 0.)): q = has.get(n) or unreal.CollectionScalarParameter(); q.set_editor_property('parameter_name', n); q.set_editor_property('default_value', v); sc.append(q)
+    c.set_editor_property('scalar_parameters', sc)
     lib.save_loaded_asset(c, False); return c
 WORLD = world()
+def mirror(): # what the camera under the water paints on. The game gives it its real size.
+    if lib.does_asset_exist(L + 'Mirror'): return lib.load_asset(L + 'Mirror')
+    r = tools.create_asset('Mirror', L[:-1], unreal.TextureRenderTarget2D, unreal.TextureRenderTargetFactoryNew()); [r.set_editor_property(k, v) for k, v in dict(render_target_format=unreal.TextureRenderTargetFormat.RTF_RGBA16F, size_x=960, size_y=540, clear_color=unreal.LinearColor(0, 0, 0, 0), auto_generate_mips=False, address_x=unreal.TextureAddress.TA_CLAMP, address_y=unreal.TextureAddress.TA_CLAMP).items()]
+    lib.save_loaded_asset(r, False); return r
+MIRROR = mirror()
 class Mat:
     """A few short words for drawing a material's graph."""
     def __init__(s, name, **props):
@@ -100,13 +107,14 @@ UNLIT = dict(shading_model=unreal.MaterialShadingModel.MSM_UNLIT)
 SURF = dict(Rough='FLOAT1', Spec='FLOAT1', Norm='FLOAT3', Glow='FLOAT3'); GIVE = 'Rough = s.rough; Spec = s.spec; Norm = s.normal; Glow = s.glow + LtAir(s.color, s.normal); return s.color;'
 
 if 'masters' in only:
+    seen = lambda m: dict(Scr=m.add('ScreenPosition'), Show=m.know('Mirror'), Mirror=m.obj('Mirror', MIRROR)) # the mirror, where this spot is on the screen, and whether there is one
     BR = lambda m: m.obj('Brush', T('brush')); W = lambda m: m.add('WorldPosition'); NV = lambda m: m.add('VertexNormalWS'); UV = lambda m, i=0: m.add('TextureCoordinate', coordinate_index=i); VC = 'float4 vc = float4(A, B); float3 wp = WP * .01; '
     m = Mat('N_Baked'); p = m.pic('Paint', T('crypt_0'), uv=UV(m)); m.surface(color=p, rough=m.num('Rough', .75), spec=m.num('Specular', .35), glow=m.code('return LtAir(C, normalize(N));', C=p, N=NV(m))).done()
     m = Mat('N_Ink', **UNLIT); m.surface(glow=m.code('return LtHex(0x06050e);')).done()
     m = Mat('N_Glow', **UNLIT); m.surface(glow=m.code('float f = 1 - saturate(dot(normalize(N), Parameters.CameraVector)); return lerp(Core, Edge, smoothstep(.1, .8, f)) * K * (.94 + .06 * sin(View.GameTime * 7 + WP.x));', N=NV(m), WP=W(m), Core=m.col('Core', lin('d8fff0')), Edge=m.col('Edge', lin('18d8c0')), K=m.num('Glow', 9))).done()
-    for name, call, more in (('N_Flags', 'float sh = Shade.Sample(S, wp.xy / 260 + .5).r; LtSurf s = LtFlags(wp, normalize(N), vc, sh, Brush, S); ', dict(Shade='shade')), ('N_Earth', 'float2 q = wp.xy / 260 + .5; LtSurf s = LtEarth(wp, normalize(N), vc, Map.Sample(S, q).rgb, Shade.Sample(S, q).r, Brush, S); ', dict(Shade='shade', Map='map')), ('N_Pool', 'LtSurf s = LtPool(wp, vc, Parameters.CameraVector, normalize(Sun), View.GameTime, Brush, S); ', {})):
-        m = Mat(name, tangent_space_normal=False); g = m.code(VC + call + GIVE, more=SURF, A=UV(m), B=UV(m, 1), WP=W(m), N=NV(m), Brush=BR(m), Sun=m.know('ToSun'), **{k: m.obj(k, T(v)) for k, v in more.items()}); m.surface(color=g, rough=(g, 'Rough'), spec=(g, 'Spec'), normal=(g, 'Norm'), glow=(g, 'Glow')).done()
-    m = Mat('N_Sea', tangent_space_normal=False, blend_mode=unreal.BlendMode.BLEND_MASKED); g = m.code('float3 wp = WP * .01; float cut; LtSurf s = LtSeaPaint(wp, Parameters.CameraVector, normalize(Sun), View.GameTime, Tide, cut, Brush, S); Cut = cut; float far_ = smoothstep(180, 1300, length(WP.xy - Cam.xy) * .01); Rough = s.rough; Spec = s.spec * (1 - far_); Norm = s.normal; Glow = lerp(s.glow + LtAir(s.color, s.normal), LtNightSky(float3(normalize(WP.xy - Cam.xy), .01), normalize(Sun), View.GameTime, Brush, S), far_); return s.color * (1 - far_);', more=dict(SURF, Cut='FLOAT1'), WP=W(m), Tide=m.know('Tide'), Cam=m.add('CameraPositionWS'), Brush=BR(m), Sun=m.know('ToSun'))
+    for name, call, more in (('N_Flags', 'float sh = Shade.Sample(S, wp.xy / 260 + .5).r; LtSurf s = LtFlags(wp, normalize(N), vc, sh, Brush, S); ', dict(Shade='shade')), ('N_Earth', 'float2 q = wp.xy / 260 + .5; LtSurf s = LtEarth(wp, normalize(N), vc, Map.Sample(S, q).rgb, Shade.Sample(S, q).r, Brush, S); ', dict(Shade='shade', Map='map')), ('N_Pool', 'LtSurf s = LtPool(wp, vc, Parameters.CameraVector, normalize(Sun), View.GameTime, float3(Scr.x, 1 - Scr.y, Show), Mirror, Brush, S); ', {})):
+        m = Mat(name, tangent_space_normal=False); g = m.code(VC + call + GIVE, more=SURF, A=UV(m), B=UV(m, 1), WP=W(m), N=NV(m), Brush=BR(m), Sun=m.know('ToSun'), **{k: m.obj(k, T(v)) for k, v in more.items()}, **(seen(m) if name == 'N_Pool' else {})); m.surface(color=g, rough=(g, 'Rough'), spec=(g, 'Spec'), normal=(g, 'Norm'), glow=(g, 'Glow')).done()
+    m = Mat('N_Sea', tangent_space_normal=False, blend_mode=unreal.BlendMode.BLEND_MASKED); g = m.code('float3 wp = WP * .01; float cut; LtSurf s = LtSeaPaint(wp, Parameters.CameraVector, normalize(Sun), View.GameTime, Tide, cut, float3(Scr.x, 1 - Scr.y, Show), Mirror, Brush, S); Cut = cut; float far_ = smoothstep(180, 1300, length(WP.xy - Cam.xy) * .01); Rough = s.rough; Spec = s.spec * (1 - far_); Norm = s.normal; Glow = lerp(s.glow + LtAir(s.color, s.normal), LtNightSky(float3(normalize(WP.xy - Cam.xy), .01), normalize(Sun), View.GameTime, Brush, S), far_); return s.color * (1 - far_);', more=dict(SURF, Cut='FLOAT1'), WP=W(m), Tide=m.know('Tide'), Cam=m.add('CameraPositionWS'), Brush=BR(m), Sun=m.know('ToSun'), **seen(m))
     m.surface(color=g, rough=(g, 'Rough'), spec=(g, 'Spec'), normal=(g, 'Norm'), glow=(g, 'Glow'), cut=(g, 'Cut'), move=m.code('return LtSeaMove(WP, View.GameTime, Tide);', WP=W(m), Tide=m.know('Tide'))).done()
     # Plants: lit as if they all faced the sky, so a meadow reads as one painted shape and not as a thousand blades.
     for name, call, own, sway in (('N_Grass', 'LtGrassy(U.x, R, WP * .01, Brush, S)', 'c * .10', .20), ('N_Lily', 'LtLilied(U.x)', 'c * smoothstep(.4, 1, U.x) * .55', .10), ('N_Leaf', 'LtLeafy(U.x > 0 ? U.x : R * .7)', 'c * .14', 0)):

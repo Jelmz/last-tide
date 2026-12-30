@@ -14,6 +14,7 @@
 class ACameraActor;
 class ALtFighter;
 class ALtFx;
+class ALtMirror;
 class SLtScreen;
 class ULtNoise;
 class UMaterialParameterCollection;
@@ -98,6 +99,7 @@ private:
 
 	UPROPERTY() TArray<TObjectPtr<ALtFighter>> Fighters; // in a match, or the one who stands in the menu
 	UPROPERTY() TObjectPtr<ALtFx> Fx;
+	UPROPERTY() TObjectPtr<ALtMirror> Mirror; double Sea = 106; // what the water shows, and how far from the middle the sea stands
 	UPROPERTY() TObjectPtr<ULtNoise> Noise;
 	UPROPERTY() TObjectPtr<ACameraActor> Cam;
 	UPROPERTY() TObjectPtr<UPointLightComponent> Hero;

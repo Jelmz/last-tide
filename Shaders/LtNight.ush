@@ -38,8 +38,18 @@ LtSurf LtEarth(float3 wp, float3 n, float4 vc, float3 map, float shade, Texture2
 	LtSurf o; o.color = c * shade; o.rough = lerp(.82, .38, saturate(vc.r * 2 + shore * .5 * smoothstep(.4, .7, far_.b))); o.spec = .30; o.glow = 0;
 	float2 e = float2(.010, 0), d = float2(Brush.Sample(S, LtTurn(wp.xy, .8) * .17 + .5 + e).a - dab.a, Brush.Sample(S, LtTurn(wp.xy, .8) * .17 + .5 + e.yx).a - dab.a) * .16; o.normal = normalize(n - float3(LtTurn(d, -.8), 0)); return o;
 }
+// ---- What the water gives back. Mirror is the island seen by a second camera, turned over at the water's face: its light, and in a how far away it is (cm).
+// scr: where this spot is on the screen, and how much of the mirror to show. a, b: the water's own brushstrokes, which bend and break the picture as a painter would.
+void LtMirrored(inout LtSurf o, float3 scr, float a, float b, float3 v, Texture2D Mirror, SamplerState S)
+{
+	if (scr.z <= 0) return;
+	float2 q = clamp(scr.xy + float2((a - .5) * .010 + (b - .5) * .003, (a - .5) * .020 + (b - .5) * .009), .002, .998); float4 m = Mirror.SampleLevel(S, q, 0), l = Mirror.SampleLevel(S, clamp(scr.xy + float2((b - .5) * .006, (a - .5) * .090), .002, .998), 0);
+	m.rgb = min(m.rgb, 5); l.rgb = min(l.rgb, 5); float solid = step(m.a, 60000), there = max(solid, saturate(dot(m.rgb, .5)) * .8); // spells have light but no depth
+	float whole = smoothstep(.30, .40, b * .8 + a * .2), k = there * lerp(.55, 1, whole) * lerp(.95, .74, saturate(v.z)) * scr.z; float3 c = m.rgb * float3(.74, .92, 1.0) + LtHex(0x16405a) * .10 * solid, streak = max(l.rgb - .8, 0) * whole;
+	o.color *= 1 - k * .85; o.glow = o.glow * (1 - k * .75) + c * k + streak * .14 * scr.z; // bright things leave a long streak
+}
 // ---- Still water: night in it, a few long brushstrokes of sky and sun, a thin bright line where it meets the land
-LtSurf LtPool(float3 wp, float4 vc, float3 v, float3 toSun, float t, Texture2D Brush, SamplerState S)
+LtSurf LtPool(float3 wp, float4 vc, float3 v, float3 toSun, float t, float3 scr, Texture2D Mirror, Texture2D Brush, SamplerState S)
 {
 	float2 along = LtTurn(wp.xy, .785); // strokes lie across the picture
 	float a = Brush.Sample(S, along * float2(.045, .11) + float2(t * .006, t * .010)).r, b = Brush.Sample(S, along * float2(.12, .30) - float2(t * .013, t * .006) + a * .05).r, w = Brush.Sample(S, wp.xy * .05).g;
@@ -47,11 +57,11 @@ LtSurf LtPool(float3 wp, float4 vc, float3 v, float3 toSun, float t, Texture2D B
 	float sky = smoothstep(.60, .66, a) * .55 + smoothstep(.80, .84, b) * .45, sun = smoothstep(.90, .93, b) * smoothstep(.42, .60, a) * smoothstep(.35, .6, w);
 	float3 glow = LtHex(0x1d6f86) * sky * .42 * lerp(.45, 1, deep) + LtHex(0xff9a58) * sun * .75;
 	float line_ = smoothstep(.13, .07, abs(vc.g - .16 - (b - .5) * .10)) * smoothstep(.02, .06, vc.g); glow += LtHex(0x8fd8d0) * line_ * .30 * smoothstep(.25, .6, a);
-	LtSurf o; o.color = c; o.rough = .07; o.spec = .8; o.glow = glow; o.normal = normalize(float3((a - .5) * .10, (b - .5) * .10, 1)); return o;
+	LtSurf o; o.color = c; o.rough = .07; o.spec = .8; o.glow = glow; o.normal = normalize(float3((a - .5) * .10, (b - .5) * .10, 1)); LtMirrored(o, scr, a, b, v, Mirror, S); return o;
 }
 // ---- The sea, and the tide coming in. Its torn front stands exactly where the rules say the water is.
 float LtTideAt(float2 p, float t, float tide, Texture2D Brush, SamplerState S) { float a = atan2(p.y, p.x); return tide + (Brush.SampleLevel(S, p * .045 + t * .008, 0).g - .5) * 1.7 + (Brush.SampleLevel(S, p * .16 - t * .010, 0).g - .5) * .6 + sin(t * .8 + a * 9) * .3; }
-LtSurf LtSeaPaint(float3 wp, float3 v, float3 toSun, float t, float tide, out float cut, Texture2D Brush, SamplerState S)
+LtSurf LtSeaPaint(float3 wp, float3 v, float3 toSun, float t, float tide, out float cut, float3 scr, Texture2D Mirror, Texture2D Brush, SamplerState S)
 {
 	float2 p = wp.xy, along = LtTurn(p, .785); float in_ = length(p) - LtTideAt(p, t, tide, Brush, S), far_ = smoothstep(60, 260, length(p)); cut = step(0, in_);
 	float a = Brush.Sample(S, along * float2(.030, .075) + float2(t * .008, t * .012)).r, b = Brush.Sample(S, along * float2(.085, .22) - float2(t * .016, t * .010) + a * .06).r, w = Brush.Sample(S, p * .035 - t * .003).g, lace = Brush.Sample(S, p * .20 + float2(t * .010, -t * .008)).g, fine = Brush.Sample(S, p * .47 - t * .012).b;
@@ -60,7 +70,7 @@ LtSurf LtSeaPaint(float3 wp, float3 v, float3 toSun, float t, float tide, out fl
 	float foam = step(in_, .40 + 1.3 * lace + .5 * fine); // the torn front, then what the last few waves left behind
 	for (int i = 0; i < 3; i++) { float at = 2.4 + i * 2.7 + (.9 + i * .3) * sin(t * (.62 - i * .1) + atan2(p.y, p.x) * (13 - i * 3) + i * 2) + (Brush.Sample(S, p * (.055 - i * .010) + i * .37).g - .5) * 4.0; foam = max(foam, step(abs(in_ - at), .06 + .22 * lace) * step(.42 + i * .07, Brush.Sample(S, p * .10 + i * .21).b * .6 + w * .4)); }
 	foam = max(foam, step(.972, b) * step(.58, w) * smoothstep(6, 14, in_) * (1 - far_)); // caps out at sea
-	LtSurf o; o.color = lerp(c, LtHex(0xb8d8d4), foam); o.glow = lerp(glow, LtHex(0x5fc8c4) * .16, foam); o.rough = lerp(.09, .7, foam); o.spec = lerp(.7, .2, foam); o.normal = normalize(float3((a - .5) * .16, (b - .5) * .16, 1)); return o;
+	LtSurf o; o.color = lerp(c, LtHex(0xb8d8d4), foam); o.glow = lerp(glow, LtHex(0x5fc8c4) * .16, foam); o.rough = lerp(.09, .7, foam); o.spec = lerp(.7, .2, foam); o.normal = normalize(float3((a - .5) * .16, (b - .5) * .16, 1)); LtMirrored(o, float3(scr.xy, scr.z * (1 - foam) * smoothstep(0, 1.5, in_) * (1 - far_)), a, b, v, Mirror, S); return o;
 }
 // ---- What grows. t runs from root to tip, r is the plant's own number
 float3 LtGrassy(float t, float r, float3 wp, Texture2D Brush, SamplerState S)

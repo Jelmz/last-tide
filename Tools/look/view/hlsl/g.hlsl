@@ -1,8 +1,8 @@
 // The viewer's own wrapper: each KIND is one of the game's materials.
 #include "LtNight.ush"
 cbuffer Params : register(b0) { float4 P[24]; }
-Texture2D Paint : register(t1); Texture2D Brush : register(t2); Texture2D Map : register(t3); Texture2D Shade : register(t4); SamplerState S : register(s0);
-struct In { float3 wp : TEXCOORD0; float3 n : TEXCOORD1; float2 uv : TEXCOORD2; float4 vc : TEXCOORD3; float4 ob : TEXCOORD4; bool front : SV_IsFrontFace; };
+Texture2D Paint : register(t1); Texture2D Brush : register(t2); Texture2D Map : register(t3); Texture2D Shade : register(t4); Texture2D Mirror : register(t5); SamplerState S : register(s0);
+struct In { float3 wp : TEXCOORD0; float3 n : TEXCOORD1; float2 uv : TEXCOORD2; float4 vc : TEXCOORD3; float4 ob : TEXCOORD4; float4 sv : SV_Position; bool front : SV_IsFrontFace; };
 struct Out { float4 a : SV_Target0; float4 b : SV_Target1; float4 c : SV_Target2; };
 Out main(In i)
 {
@@ -14,9 +14,9 @@ Out main(In i)
 #elif KIND == 2
 	float4 mp = Map.Sample(S, m); LtSurf s = LtEarth(i.wp, n, i.vc, mp.rgb, sh, Brush, S); col = s.color; n = s.normal; rough = s.rough; spec = s.spec;
 #elif KIND == 3
-	LtSurf s = LtPool(i.wp, i.vc, v, sun, t, Brush, S); col = s.color; n = s.normal; rough = s.rough; spec = s.spec; glow = s.glow;
+	LtSurf s = LtPool(i.wp, i.vc, v, sun, t, float3(i.sv.xy * P[20].xy, P[20].z), Mirror, Brush, S); col = s.color; n = s.normal; rough = s.rough; spec = s.spec; glow = s.glow;
 #elif KIND == 10
-	float cut; LtSurf s = LtSeaPaint(i.wp, v, sun, t, P[2].x, cut, Brush, S); if (cut < .5) discard; col = s.color; n = s.normal; rough = s.rough; spec = s.spec; glow = s.glow;
+	float cut; LtSurf s = LtSeaPaint(i.wp, v, sun, t, P[2].x, cut, float3(i.sv.xy * P[20].xy, P[20].z), Mirror, Brush, S); if (cut < .5) discard; col = s.color; n = s.normal; rough = s.rough; spec = s.spec; glow = s.glow;
 #elif KIND == 4
 	if (!i.front) n = -n; col = LtGrassy(i.vc.r, i.ob.w, i.wp, Brush, S); n = normalize(n * .45 + float3(0, 0, 1)); glow = col * .10; spec = .1;
 #elif KIND == 5

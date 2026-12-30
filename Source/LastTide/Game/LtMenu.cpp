@@ -421,7 +421,7 @@ void FLtMenu::SettingsPage()
 		Pick(TEXT("window"), TEXT("Window"), { TEXT("Fullscreen"), TEXT("Borderless fullscreen"), TEXT("Window") }, F.Window); Pick(TEXT("vsync"), TEXT("Vertical sync"), On, F.VSync);
 		static const TArray<int32> Caps = { 0, 60, 120, 144, 165, 240 }; int32 At = FMath::Max(0, Caps.Find(F.MaxFps)); const int32 Was = At; Pick(TEXT("max_fps"), TEXT("Frame rate limit"), { TEXT("None"), TEXT("60"), TEXT("120"), TEXT("144"), TEXT("165"), TEXT("240") }, At); if (At != Was) F.MaxFps = Caps[At];
 		Pick(TEXT("quality"), TEXT("Quality"), { TEXT("Low"), TEXT("Medium"), TEXT("High"), TEXT("Ultra") }, F.Quality); Level(TEXT("bright"), TEXT("Brightness"), F.Bright, .6, 1.6);
-		Y += 6; Para(SheetX + 6, SheetW - 40, TEXT("Quality sets how finely the picture is drawn, and how much bounced light, mist and shadow detail it has. Low is meant for older graphics cards."), 17, Dim);
+		Y += 6; Para(SheetX + 6, SheetW - 40, TEXT("Quality sets how finely the picture is drawn, and how much shadow detail it has. The water mirrors the island from Medium up. Low is meant for older graphics cards."), 17, Dim);
 	}
 	else if (Tab == 1)
 	{

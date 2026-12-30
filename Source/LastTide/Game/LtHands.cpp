@@ -1,6 +1,7 @@
 #include "LtHands.h"
 #include "LtFighter.h"
 #include "LtFx.h"
+#include "LtMirror.h"
 #include "LtNoise.h"
 #include "LtPrefs.h"
 #include "LtScreen.h"
@@ -68,7 +69,7 @@ void ALtHands::BeginPlay()
 	for (TActorIterator<APointLight> It(GetWorld()); It; ++It) if (UPointLightComponent* L = Cast<UPointLightComponent>(It->GetLightComponent())) { Lamps.Add(L); Lit.Add(L->Intensity); }
 	float Lampish = 1; if (FParse::Value(FCommandLine::Get(), TEXT("-ltlamps="), Lampish)) for (float& Q : Lit) Q *= Lampish; // -ltlamps=3 to try them brighter, -ltlampshade to try them without shadows
 	if (FParse::Param(FCommandLine::Get(), TEXT("ltlampshade"))) for (UPointLightComponent* L : Lamps) L->SetCastShadows(false);
-	Fx = GetWorld()->SpawnActor<ALtFx>(); Noise = NewObject<ULtNoise>(this); Noise->Begin(GetWorld());
+	Mirror = GetWorld()->SpawnActor<ALtMirror>(); Fx = GetWorld()->SpawnActor<ALtFx>(); Noise = NewObject<ULtNoise>(this); Noise->Begin(GetWorld());
 	for (const char* S : SkillIds) { const FString N(S); if (UTexture2D* T = LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/Screen/i_%s.i_%s"), *N, *N))) Icons.Add(N, T); }
 	for (const TCHAR* N : { TEXT("logo"), TEXT("logo_wet"), TEXT("logo_foam"), TEXT("stroke"), TEXT("swash"), TEXT("rule") }) if (UTexture2D* T = LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/Screen/i_%s.i_%s"), N, N))) Icons.Add(N, T);
 	for (const char* S : ClsIds) { const FString N = FString(TEXT("card_")) + S; if (UTexture2D* T = LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/Screen/i_%s.i_%s"), *N, *N))) Icons.Add(N, T); }
@@ -143,7 +144,8 @@ void ALtHands::ToMenu(const FString& Note)
 }
 void ALtHands::StageUp(Cls Kind)
 {
-	static const uint32 Tint[4] = { 0xc8324a, 0x2f7ae0, 0x17a09a, 0x8a4a6e }; Clear(); // how the light round the sun leans ALtFighter* A = GetWorld()->SpawnActor<ALtFighter>(); A->Setup(Kind, 0, false); A->FollowTick(this); Fighters.Add(A); StageT = 0; SunAt = Now;
+	static const uint32 Tint[4] = { 0xc8324a, 0x2f7ae0, 0x17a09a, 0x8a4a6e }; Clear(); // Tint: how the light round the sun leans
+	ALtFighter* A = GetWorld()->SpawnActor<ALtFighter>(); A->Setup(Kind, 0, false); A->FollowTick(this); Fighters.Add(A); StageT = 0; SunAt = Now;
 	const FLinearColor C(FColor(Tint[int(Kind)] >> 16 & 255, Tint[int(Kind)] >> 8 & 255, Tint[int(Kind)] & 255)); Sun->SetCustomPrimitiveDataVector3(0, FVector(C.R, C.G, C.B)); Sun->SetVisibility(true); Pan = FVector::ZeroVector;
 }
 void ALtHands::Present(Cls Kind, bool bNew) { if (Stage == ELtStage::Play) return; if (bNew || Fighters.IsEmpty()) StageUp(Kind); if (Fighters.Num() && Fighters[0]) Fighters[0]->Flourish(); }
@@ -252,9 +254,10 @@ void ALtHands::PlayerTick(float Dt)
 	Super::PlayerTick(Dt); if (Dt > 0) Fps = FMath::Lerp(Fps, 1. / Dt, .05); Dt = FMath::Min(Dt, .1f);
 	const double Clock = FPlatformTime::Seconds(), Raw = Clock - Wall; Wall = Clock; Now += bNet ? Raw : Dt; // the server does not wait for a slow frame
 	int32 W = 1920, H = 1080; GetViewportSize(W, H);
+	static const float Lines[4] = { 900, 1080, 1260, 1440 };
 	if (H != Drawn && H > 0) // Every pixel is drawn up to 1440 lines; above that the picture is drawn at 1440 and built up over a few frames. The window only has its real size once the game is running.
 	{
-		static const float Lines[4] = { 900, 1080, 1260, 1440 }; Drawn = H; float Part = FMath::Clamp(Lines[FLtPrefs::Get().Quality] * 100 / H, 50.f, 100.f); FParse::Value(FCommandLine::Get(), TEXT("-ltscale="), Part); Set(TEXT("r.ScreenPercentage"), Part); UE_LOG(LogTemp, Display, TEXT("LT window %d by %d, drawn at %.0f%%"), W, H, Part);
+		Drawn = H; float Part = FMath::Clamp(Lines[FLtPrefs::Get().Quality] * 100 / H, 50.f, 100.f); FParse::Value(FCommandLine::Get(), TEXT("-ltscale="), Part); Set(TEXT("r.ScreenPercentage"), Part); UE_LOG(LogTemp, Display, TEXT("LT window %d by %d, drawn at %.0f%%"), W, H, Part);
 	}
 	Eye.Wide = 1080. * W / FMath::Max(1, H); double X, Y; if ((!bScript || bReal) && GetMousePosition(X, Y)) Mouse = FVector2D(X, Y) * (1080. / FMath::Max(1, H));
 	const bool bTaken = Menu->Binding(), bPages = Paged(); if (bScript) Test(Dt); if (!bScript || bReal) Keys();
@@ -264,6 +267,7 @@ void ALtHands::PlayerTick(float Dt)
 	Hold(); if (bNet) Hear();
 	Noise->Breathe(Dt, Stage == ELtStage::Menu, Stage == ELtStage::Play);
 	if (Stage == ELtStage::Play) Play(Dt, Raw); else Idle(Dt);
+	if (Mirror) Mirror->Look(Eye, Sea, FLtPrefs::Get().Quality, FMath::Min(double(H), Lines[FLtPrefs::Get().Quality]));
 	Spent += FPlatformTime::ToMilliseconds64(FPlatformTime::Cycles64() - T0); Frames++;
 }
 void ALtHands::Play(float Dt, double Raw)
@@ -304,7 +308,7 @@ void ALtHands::Frame(float Dt)
 	const View& V = Game.Shown; for (int32 I = 0; I < Fighters.Num() && I < int32(V.U.size()); I++) if (Fighters[I]) Fighters[I]->Show(V.U[I], Dt);
 	Watching(Dt); Fx->Frame(V, Game, Fighters, Dt, Eye.P, Focus); Noise->Frame(V, Dt, Eye.P, Focus); Flames(); Warmth();
 	Hover = Game.bOwn && !Paged() ? PickAt(Mouse) : -1; CurrentMouseCursor = Paged() ? (Menu->Pointing() ? EMouseCursor::Hand : EMouseCursor::Default) : Game.Locked >= 0 ? EMouseCursor::GrabHandClosed : Hover >= 0 ? EMouseCursor::Crosshairs : EMouseCursor::Default; Words(Dt); // red over an enemy, with a ring once locked on
-	if (World) { UKismetMaterialLibrary::SetVectorParameterValue(this, World, TEXT("Hero"), FLinearColor(Focus.X, Focus.Y, Game.bOwn ? Focus.Z : -99999, 0)); UKismetMaterialLibrary::SetScalarParameterValue(this, World, TEXT("Tide"), bRoom ? Arena + 1.5 : TideRadius(V.K) + (V.K > Tide::Start ? 0 : 1.5)); }
+	Sea = bRoom ? Arena + 1.5 : TideRadius(V.K) + (V.K > Tide::Start ? 0 : 1.5); if (World) { UKismetMaterialLibrary::SetVectorParameterValue(this, World, TEXT("Hero"), FLinearColor(Focus.X, Focus.Y, Game.bOwn ? Focus.Z : -99999, 0)); UKismetMaterialLibrary::SetScalarParameterValue(this, World, TEXT("Tide"), Sea); }
 }
 // Behind the menu and the lobby: whoever you picked, on the shore, with the sun low behind them. In a lobby they stand to the left of the page.
 void ALtHands::Idle(float Dt)
@@ -315,7 +319,7 @@ void ALtHands::Idle(float Dt)
 	const double Far = Fighters.Num() && Fighters[0] ? Back[int(Fighters[0]->Who())] * 100 : 0;
 	Look(StandTo + Sway * .3 + FVector(0, 0, Far * .16) + R * (115 * FMath::SmoothStep(0., 1., Aside)), StandFrom + Sway - (StandTo - StandFrom).GetSafeNormal2D() * Far); Fx->Frame(Nothing, Game, Fighters, Dt, Eye.P, Focus); Noise->Frame(Nothing, Dt, Eye.P, Focus); Flames(); Warmth();
 	Hover = -1; CurrentMouseCursor = Menu->Pointing() ? EMouseCursor::Hand : EMouseCursor::Default; Veil = Toward(Veil, 0, Dt * 2.2);
-	if (World) { UKismetMaterialLibrary::SetVectorParameterValue(this, World, TEXT("Hero"), FLinearColor(0, 0, -99999, 0)); UKismetMaterialLibrary::SetScalarParameterValue(this, World, TEXT("Tide"), Arena + 1.5); }
+	Sea = Arena + 1.5; if (World) { UKismetMaterialLibrary::SetVectorParameterValue(this, World, TEXT("Hero"), FLinearColor(0, 0, -99999, 0)); UKismetMaterialLibrary::SetScalarParameterValue(this, World, TEXT("Tide"), Sea); }
 }
 void ALtHands::FilmLens() // the whole scene of a film, from where the match is seen
 {
