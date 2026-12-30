@@ -80,7 +80,7 @@ Every step is judged on pictures from the same three views as the Godot baseline
 
 | In the Godot game | In Unreal |
 |---|---|
-| Launcher and updater | Built, not live yet: see "The launcher" below |
+| Launcher and updater | Live since December 30, with build 2: see "The launcher" below |
 
 Gone through once more on December 30, part by part: settings, keys, sounds, effects, messages, pages. Every sound plays for the same event at the same strength, and every key is there. That found three gaps, now filled but **not yet run in Unreal**: ten separate graphics options with a Custom quality (`FLtPrefs::Gfx`, tried one by one by `Tools/tests/parts.txt`), the nine tips (now under the lobby's buttons), and a message for a server address that does not work.
 
@@ -155,7 +155,7 @@ On the first start the game times the menu for two seconds and picks a graphics 
 
 `Tools/launcher` is a small Windows program (C#, nothing to install) that players open instead of the game. It asks which build is the newest, fetches what is missing, and only then offers **Enter game**.
 
-- **The list** is `manifest.json` on the `unreal-live` branch, which holds nothing else. Changing it is what puts a build live; pushing to `unreal` never does. It names the first full zip, one update file for each build since, and every file's size and sum.
+- **The list** is `manifest.json` on the `unreal-live` branch. Launchers and the game read only that file; the rest of the branch is a copy of `unreal` from the day it was made, and the `manifest.json` on `unreal` counts for nothing. Changing the one on `unreal-live` is what puts a build live; pushing to `unreal` never does. It names the first full zip, one update file for each build since, and every file's size and sum.
 - **The files** are on GitHub releases marked as pre-releases, so the Godot launcher, which follows the newest ordinary release, never sees them.
 - **An update file** holds only what changed between two builds. `Make.exe patch` writes it and makes the new files from it once to be sure.
 - **Safe to cut off:** new files are made beside the old ones and checked against their sums. Only then are they swapped in, and an interrupted swap is finished on the next start. A download carries on where it stopped. A damaged game is fetched again whole.
@@ -173,7 +173,7 @@ python Tools/package/release.py "Releases/build 2/Last Tide" "Releases/build 3/L
 
 `rehearse.py` goes through a whole release on this computer: with small made-up builds, or with the real folders and the full zip as arguments, which is worth doing before anything is uploaded.
 
-Build 2 on December 30, with the real files on this computer: the update from test 1 is 10.6 MB, someone new fetches 781 MB, and the updated game matches the packaged one file for file. Started by the launcher's own code it went through every page, a whole online match, a private room and a dropped connection. Not tried yet: the launcher's window opened by hand, and a download from GitHub itself.
+Build 2 on December 30, with the real files on this computer: the update from test 1 is 10.6 MB, someone new fetches 781 MB, and the updated game matches the packaged one file for file. Started by the launcher's own code it went through every page, a whole online match, a private room and a dropped connection. With the live list and the files from GitHub, a copy of test 1 was brought to build 2 in 3 seconds and a whole new game in 12, both the same as the packaged one. Not tried yet: the launcher's window opened by hand.
 
 Upload the update file to a pre-release with that tag, check it arrived whole, then push the new `manifest.json` to `unreal-live`. Keep each build's folder: the next update is made from it.
 
