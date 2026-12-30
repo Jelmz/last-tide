@@ -1,0 +1,15 @@
+# A bot match, watched from the thick of it (start with -ltwatch): how fast it runs and how well it reads
+until menu
+wait 1
+bots 0
+until play
+wait 9
+measure fight_1 5
+shot 1
+measure fight_2 5
+shot 2
+measure fight_3 5
+shot 3
+measure fight_4 5
+shot 4
+quit

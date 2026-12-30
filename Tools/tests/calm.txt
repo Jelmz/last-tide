@@ -1,0 +1,10 @@
+# What one quiet frame costs, piece by piece: run with ProfileGPU's list and read it with Tools\costs.py
+until menu
+wait 2
+click practice
+until play
+stand -4.5 4.5
+wait 5
+do ProfileGPU
+wait 2
+quit
