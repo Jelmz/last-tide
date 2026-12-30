@@ -1,10 +1,13 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "adv.h"
+#ifdef LT_STRICT
+struct UTexture2D;
+#endif
 extern FILE* SVG; extern int Clips; 
 struct FSlateRenderTransform {}; struct FSlateLayoutTransform { double S = 1; FVector2D T; FSlateLayoutTransform() {} FSlateLayoutTransform(double s, FVector2D t) : S(s), T(t) {} FSlateLayoutTransform(FVector2D t) : T(t) {} };
 struct FPaintGeometry { FVector2D Size; double S = 1; FVector2D T; };
-struct FGeometry { FVector2D Sz{ 1920, 1080 }; FVector2D GetLocalSize() const { return Sz; } const FSlateRenderTransform& GetAccumulatedRenderTransform() const { static FSlateRenderTransform t; return t; } FPaintGeometry ToPaintGeometry() const { return {}; } FPaintGeometry ToPaintGeometry(FVector2D s, FSlateLayoutTransform t) const { return { s, t.S, t.T }; } };
+struct FGeometry { FVector2D Sz{ 1920, 1080 }; FVector2D GetLocalSize() const { return Sz; } FVector2D LocalToAbsolute(const FVector2D& p) const { return p; } const FSlateRenderTransform& GetAccumulatedRenderTransform() const { static FSlateRenderTransform t; return t; } FPaintGeometry ToPaintGeometry() const { return {}; } FPaintGeometry ToPaintGeometry(FVector2D s, FSlateLayoutTransform t) const { return { s, t.S, t.T }; } };
 struct FSlateRect {}; struct FWidgetStyle {}; struct FPaintArgs {};
 struct FSlateClippingZone { FPaintGeometry G; explicit FSlateClippingZone(FPaintGeometry g) : G(g) {} };
 struct FSlateWindowElementList { void PushClip(const FSlateClippingZone& z) { static int n = 0; n++; fprintf(SVG, "<clipPath id='c%d'><rect x='%g' y='%g' width='%g' height='%g'/></clipPath><g clip-path='url(#c%d)'>\n", n, z.G.T.X, z.G.T.Y, std::max(0., z.G.Size.X), std::max(0., z.G.Size.Y), n); } void PopClip() { fprintf(SVG, "</g>\n"); } };
@@ -14,8 +17,12 @@ enum class ESlateDrawEffect { None }; enum class ESlateBrushDrawType { Image }; 
 enum class EFontHinting { Default }; enum class EFontLoadingPolicy { LazyLoad }; struct FTypeface { void AppendFont(const char*, const FString&, EFontHinting, EFontLoadingPolicy) {} }; struct FCompositeFont { FTypeface DefaultTypeface; int N = 0; }; struct FStandaloneCompositeFont : FCompositeFont { FStandaloneCompositeFont() { static int n = 0; N = n++ % 3; } };
 struct FFontOutlineSettings { int O = 0; FLinearColor C; FFontOutlineSettings(int o = 0, FLinearColor c = {}) : O(o), C(c) {} }; struct FSlateFontInfo { TSharedPtr<const FCompositeFont> F; float Size; FFontOutlineSettings O; FSlateFontInfo(TSharedPtr<const FCompositeFont> f, float s, const char*, FFontOutlineSettings o) : F(f), Size(s), O(o) {} double Px() const { return Size / .75; } };
 struct FSlateFontMeasure { FVector2D Measure(const FString& T, const FSlateFontInfo& F, float = 1) { double w = 0; for (size_t i = 0; i < T.S.size(); i++) { uint8 c = T.S[i]; if (c >= 0xC0) w += .45; else if (c < 128) w += ADV[F.F->N][c]; } return { w * F.Px(), F.Px() * 1.2 }; } double GetMaxCharacterHeight(const FSlateFontInfo& F, float) { return F.Px() * 1.2; } double GetBaseline(const FSlateFontInfo& F, float) { return -F.Px() * .3; } };
-struct FSlateRenderer { TSharedRef<FSlateFontMeasure> GetFontMeasureService() { static TSharedRef<FSlateFontMeasure> m = MakeShared<FSlateFontMeasure>(); return m; } FSlateResourceHandle GetResourceHandle(const FSlateBrush& b) { return { b.Id }; } }; struct FSlateApplication { static FSlateApplication& Get() { static FSlateApplication a; return a; } FSlateRenderer* GetRenderer() { static FSlateRenderer r; return &r; } };
-struct FCoreStyle { static FCoreStyle& Get() { static FCoreStyle s; return s; } const FSlateBrush* GetBrush(const char*) { static FSlateBrush b; return &b; } }; struct FPaths { static FString ProjectContentDir() { return ""; } };
+struct FSlateRenderer { TSharedRef<FSlateFontMeasure> GetFontMeasureService() { static TSharedRef<FSlateFontMeasure> m = MakeShared<FSlateFontMeasure>(); return m; } FSlateResourceHandle GetResourceHandle(const FSlateBrush& b) { return { b.Id }; } }; struct FSlateApplication { static FSlateApplication& Get() { static FSlateApplication a; return a; } FSlateRenderer* GetRenderer() { static FSlateRenderer r; return &r; }
+#ifdef LT_STRICT
+ static bool IsInitialized() { return true; } static constexpr uint32 CursorPointerIndex = 10; FVector2D GetCursorPos() const { return {}; } void SetCursorPos(const FVector2D&) {} void SetKeyboardFocus(const TSharedPtr<class SWidget>&) {} void SetAllUserFocusToGameViewport() {} bool ProcessMouseMoveEvent(const struct FPointerEvent&, bool = false) { return true; } bool ProcessMouseButtonDownEvent(const TSharedPtr<struct FGenericWindow>&, const struct FPointerEvent&) { return true; } bool ProcessMouseButtonUpEvent(const struct FPointerEvent&) { return true; } bool ProcessKeyDownEvent(const struct FKeyEvent&) { return true; } bool ProcessKeyUpEvent(const struct FKeyEvent&) { return true; } bool ProcessKeyCharEvent(const struct FCharacterEvent&) { return true; }
+#endif
+ };
+struct FCoreStyle { static FCoreStyle& Get() { static FCoreStyle s; return s; } const FSlateBrush* GetBrush(const char*) { static FSlateBrush b; return &b; } }; struct FPaths { static FString ProjectContentDir() { return ""; } static FString ProjectSavedDir() { return ""; } static FString ProjectDir() { return ""; } static bool FileExists(const FString&) { return false; } };
 inline FString operator/(const FString& a, const FString& b) { return a + b; } 
 struct FSlateDrawElement {
  static std::string Col(FColor c) { char b[64]; snprintf(b, 64, "rgb(%d,%d,%d)' fill-opacity='%.3f", c.R, c.G, c.B, c.A / 255.); return b; }

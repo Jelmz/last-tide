@@ -25,11 +25,11 @@ struct FQuat
 	static FQuat Slerp(const FQuat& A, const FQuat& B, double K) { FQuat D = B * A.Inverse(); return MakeFromRotationVector(D.ToRotationVector() * K) * A; }
 };
 inline const FQuat FQuat::Identity;
-struct FRotator { double Pitch = 0, Yaw = 0, Roll = 0; static const FRotator ZeroRotator; FRotator() {} FRotator(double P, double Y, double R) : Pitch(P), Yaw(Y), Roll(R) {} FQuat Quaternion() const { return FQuat(FVector(0, 0, 1), Yaw * PI / 180); } operator FQuat() const { return Quaternion(); } };
-inline const FRotator FRotator::ZeroRotator;
+struct FRotator { double Pitch = 0, Yaw = 0, Roll = 0; static const FRotator ZeroRotator; FRotator() {} explicit FRotator(const FQuat&) {} FRotator(double P, double Y, double R) : Pitch(P), Yaw(Y), Roll(R) {} FQuat Quaternion() const { return FQuat(FVector(0, 0, 1), Yaw * PI / 180); } operator FQuat() const { return Quaternion(); } };
+inline const FRotator FRotator::ZeroRotator; inline FRotator FVector::Rotation() const { return { 0, std::atan2(Y, X) * 180 / PI, 0 }; } struct FVector4 { double X, Y, Z, W; FVector4(double x, double y, double z, double w) : X(x), Y(y), Z(z), W(w) {} };
 struct FTransform
 {
-	FQuat Q; FVector P, S = FVector(1, 1, 1); const FQuat& GetRotation() const { return Q; } const FVector& GetTranslation() const { return P; } const FVector& GetLocation() const { return P; } const FVector& GetScale3D() const { return S; } void SetRotation(const FQuat& R) { Q = R; } void SetTranslation(const FVector& T) { P = T; } void AddToTranslation(const FVector& T) { P = P + T; }
+	FQuat Q; FVector P, S = FVector(1, 1, 1); FTransform() {} FTransform(const FQuat& q, const FVector& p, const FVector& s = FVector(1, 1, 1)) : Q(q), P(p), S(s) {} const FQuat& GetRotation() const { return Q; } const FVector& GetTranslation() const { return P; } const FVector& GetLocation() const { return P; } const FVector& GetScale3D() const { return S; } void SetRotation(const FQuat& R) { Q = R; } void SetTranslation(const FVector& T) { P = T; } void AddToTranslation(const FVector& T) { P = P + T; }
 	FTransform operator*(const FTransform& O) const { FTransform R; R.Q = O.Q * Q; R.S = S * O.S; R.P = O.TransformPosition(P); return R; } FVector TransformPosition(const FVector& V) const { return Q.RotateVector(V * S) + P; }
 	FTransform GetRelativeTransform(const FTransform& O) const { FTransform R; R.Q = O.Q.Inverse() * Q; R.P = O.Q.Inverse().RotateVector(P - O.P); return R; }
 };
@@ -41,6 +41,9 @@ struct FPoseContext { FCompactPose Pose; void ResetToRefPose() { for (FTransform
 struct FAnimationPoseData { FPoseContext& C; explicit FAnimationPoseData(FPoseContext& c) : C(c) {} };
 struct FAnimExtractContext { double T; FAnimExtractContext(double t, bool) : T(t) {} };
 struct UAnimSequence
+#ifdef LT_STRICT
+	: UObject
+#endif
 {
 	float L = 1; int32 N = 0; std::vector<FTransform> K; float GetPlayLength() const { return L; } inline static int Reads = 0;
 	void GetAnimationPose(FAnimationPoseData& D, const FAnimExtractContext& X) const // thirty drawn poses a second with straight lines between, as the engine plays them
@@ -53,26 +56,35 @@ struct AActor; struct USceneComponent; struct UAnimInstance;
 struct FAnimInstanceProxy { UAnimInstance* Of = nullptr; FTransform World; FAnimInstanceProxy() {} explicit FAnimInstanceProxy(UAnimInstance* I) : Of(I) {} virtual ~FAnimInstanceProxy() {} virtual void PreUpdate(UAnimInstance*, float) {} virtual bool Evaluate(FPoseContext&) { return false; } const FTransform& GetComponentTransform() const { return World; } };
 struct UAnimInstance { virtual ~UAnimInstance() {} FAnimInstanceProxy* Proxy = nullptr; virtual FAnimInstanceProxy* CreateAnimInstanceProxy() { return nullptr; } };
 template<class T, class F> T* CastChecked(F* P) { return static_cast<T*>(P); } template<class T, class F> T* Cast(F* P) { return dynamic_cast<T*>(P); }
-struct UWorld; struct UStaticMesh {}; struct UMaterialInterface {}; struct USkeletalMesh { std::string Id; };
-struct FTick { bool bCanEverTick = false; void AddPrerequisite(AActor*, FTick&) {} };
-struct USceneComponent { virtual ~USceneComponent() {} FTick PrimaryComponentTick; FQuat Q; FVector P, S = FVector(1, 1, 1); bool bSeen = true; void SetupAttachment(USceneComponent*) {} void SetRelativeScale3D(const FVector& V) { S = V; } void SetRelativeLocationAndRotation(const FVector& V, const FQuat& R) { P = V; Q = R; } };
+struct UWorld;
+#ifdef LT_STRICT
+struct UStaticMesh; struct UMaterialInterface; struct USkeletalMesh;
+#else
+struct UStaticMesh {}; struct UMaterialInterface {}; struct USkeletalMesh { std::string Id; };
+#endif
+struct FTick { int TickGroup = 0; bool bCanEverTick = false; void AddPrerequisite(AActor*, FTick&) {} };
+struct USceneComponent { virtual ~USceneComponent() {} FTick PrimaryComponentTick; FQuat Q; FVector P, S = FVector(1, 1, 1); bool bSeen = true; void SetupAttachment(USceneComponent*) {} void DestroyComponent(bool = false) {} void RegisterComponent() {} void SetUsingAbsoluteLocation(bool) {} void SetUsingAbsoluteRotation(bool) {} void SetUsingAbsoluteScale(bool) {} void SetRelativeLocation(const FVector&) {} void SetRelativeRotation(const FRotator&) {} void SetRelativeRotation(const FQuat&) {} void SetWorldLocation(const FVector&) {} void SetWorldRotation(const FRotator&) {} void SetWorldRotation(const FQuat&) {} void SetWorldLocationAndRotation(const FVector&, const FRotator&) {} void SetWorldLocationAndRotation(const FVector&, const FQuat&) {} void SetWorldScale3D(const FVector&) {} void SetWorldTransform(const FTransform&) {} FVector GetComponentLocation() const { return P; } FQuat GetComponentQuat() const { return Q; } void UpdateBounds() {} void SetVisibility(bool b, bool = false) { bSeen = b; } bool IsVisible() const { return bSeen; } void SetRelativeScale3D(const FVector& V) { S = V; } void SetRelativeLocationAndRotation(const FVector& V, const FQuat& R) { P = V; Q = R; } };
 struct UPrimitiveComponent : USceneComponent
 {
-	bool bAffectDynamicIndirectLighting = true; float BoundsScale = 1; void SetCollisionEnabled(ECollisionEnabled) {} void SetGenerateOverlapEvents(bool) {} void SetCustomPrimitiveDataFloat(int32 I, float V) { D[I] = V; } void SetLightingChannels(bool, bool, bool) {} void SetUsingAbsoluteLocation(bool) {} void SetUsingAbsoluteRotation(bool) {} void SetUsingAbsoluteScale(bool) {}
-	void SetMaterial(int32, UMaterialInterface*) {} void SetCastShadow(bool) {} void SetWorldScale3D(const FVector&) {} void SetVisibility(bool b) { bSeen = b; } bool IsVisible() const { return bSeen; } void RegisterComponent() {} void SetWorldLocationAndRotation(const FVector&, const FRotator&) {} float D[40] = {};
+	bool bAffectDynamicIndirectLighting = true; float BoundsScale = 1; void SetCollisionEnabled(ECollisionEnabled) {} void SetGenerateOverlapEvents(bool) {} void SetCustomPrimitiveDataFloat(int32 I, float V) { D[I] = V; } void SetLightingChannels(bool, bool, bool) {} bool bVisibleInRayTracing = true; void SetCustomPrimitiveDataVector3(int32, const FVector&) {} void SetCustomPrimitiveDataVector4(int32, const FVector4&) {}
+	void SetMaterial(int32, UMaterialInterface*) {} void SetCastShadow(bool) {} float D[40] = {};
 };
-struct UStaticMeshComponent : UPrimitiveComponent { void SetStaticMesh(UStaticMesh*) {} };
+struct UStaticMeshComponent : UPrimitiveComponent { bool SetStaticMesh(UStaticMesh*) { return true; } UStaticMesh* GetStaticMesh() const { return nullptr; } };
 struct USkeletalMeshComponent : UPrimitiveComponent
 {
 	EVisibilityBasedAnimTickOption VisibilityBasedAnimTickOption; UAnimInstance* I = nullptr; USkeletalMesh* M = nullptr; UAnimInstance* GetAnimInstance() const { return I; } void SetAnimInstanceClass(std::function<UAnimInstance*()> F) { I = F(); I->Proxy = I->CreateAnimInstanceProxy(); }
 	void SetSkeletalMeshAsset(USkeletalMesh* m) { M = m; } USkeletalMesh* GetSkeletalMeshAsset() const { return M; } void SetForcedLOD(int32) {} int32 GetBoneIndex(const FName&) const { return -1; } FTransform GetBoneTransform(const FName&) const { return {}; }
 };
-struct APlayerCameraManager { FVector GetCameraLocation() const { return {}; } }; struct APlayerController { APlayerCameraManager* PlayerCameraManager = nullptr; };
-struct UWorld { APlayerController* GetFirstPlayerController() { return nullptr; } };
+struct APlayerCameraManager { FVector GetCameraLocation() const { return {}; } void SetGameCameraCutThisFrame() {} };
+#ifdef LT_STRICT
+struct APlayerController; struct AWorldSettings; struct UGameViewportClient; struct UWorld { APlayerController* GetFirstPlayerController() const { return nullptr; } AWorldSettings* GetWorldSettings() const { return nullptr; } UGameViewportClient* GetGameViewport() const { return nullptr; } double GetRealTimeSeconds() const { return 0; } float GetDeltaSeconds() const { return 0; } template<class T> T* SpawnActor() { return nullptr; } };
+#else
+struct APlayerController { APlayerCameraManager* PlayerCameraManager = nullptr; }; struct UWorld { APlayerController* GetFirstPlayerController() { return nullptr; } };
+#endif
 struct AActor
 {
-	virtual ~AActor() {} FTick PrimaryActorTick; USceneComponent* RootComponent = nullptr; FVector Loc; FQuat Rotn; bool bHid = false; UWorld* GetWorld() const { static UWorld W; return &W; } template<class T> T* CreateDefaultSubobject(const char*) { return new T(); }
+	virtual ~AActor() {} virtual void BeginPlay() {} bool Destroy() { return true; } FTick PrimaryActorTick; USceneComponent* RootComponent = nullptr; FVector Loc; FQuat Rotn; bool bHid = false; UWorld* GetWorld() const { static UWorld W; return &W; } template<class T> T* CreateDefaultSubobject(const char*) { return new T(); }
 	void SetActorLocationAndRotation(const FVector& V, const FQuat& R) { Loc = V; Rotn = R; } FVector GetActorLocation() const { return Loc; } void SetActorHiddenInGame(bool b) { bHid = b; }
 };
-template<class T> T* NewObject(void*) { return new T(); } struct FRotationMatrix { static FRotationMatrix MakeFromZX(const FVector&, const FVector&) { return {}; } FRotator Rotator() const { return {}; } };
+template<class T> T* NewObject(void*) { return new T(); } struct FRotationMatrix { static FRotationMatrix MakeFromZX(const FVector&, const FVector&) { return {}; } static FRotationMatrix MakeFromXY(const FVector&, const FVector&) { return {}; } static FRotationMatrix MakeFromXZ(const FVector&, const FVector&) { return {}; } static FRotationMatrix MakeFromX(const FVector&) { return {}; } FQuat ToQuat() const { return {}; } FRotator Rotator() const { return {}; } };
 template<class T> T* LoadObject(void*, const char* Path, void* = nullptr, int = 0);

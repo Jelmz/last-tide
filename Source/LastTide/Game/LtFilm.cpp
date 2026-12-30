@@ -33,7 +33,7 @@ void ALtHands::Filming()
 {
 	if (ToFilm.IsEmpty()) return; const Reel& R = ToFilm[0];
 	if (!bRolling) { bRolling = true; Rolled = -Lead; Strip.Reset(); StartRoom(R.C); Act.Open(R, *Local->Game, Game); return; }
-	if (++Rolled < 0) return; const int32 All = FMath::RoundToInt(R.Secs * FLtReel::Rate); Act.Tick(double(Rolled) / FLtReel::Rate, Game);
+	if (++Rolled < 0) return; const int32 All = FMath::RoundToInt32(R.Secs * FLtReel::Rate); Act.Tick(double(Rolled) / FLtReel::Rate, Game);
 	if (Rolled < All) FScreenshotRequest::RequestScreenshot(false); else if (Rolled > All) Cut(); // the last picture comes back at the end of its own frame
 }
 void ALtHands::Caught(int32 W, int32 H, const TArray<FColor>& Px)
@@ -47,14 +47,14 @@ void ALtHands::Caught(int32 W, int32 H, const TArray<FColor>& Px)
 }
 void ALtHands::Cut()
 {
-	const FString Name = Title(ToFilm[0]); const int32 N = Strip.Num() - Melt, Want = FMath::RoundToInt(ToFilm[0].Secs * FLtReel::Rate); TArray<TArray64<uint8>> Out; int64 Size = 0;
+	const FString Name = Title(ToFilm[0]); const int32 N = Strip.Num() - Melt, Want = FMath::RoundToInt32(ToFilm[0].Secs * FLtReel::Rate); TArray<TArray64<uint8>> Film; int64 Size = 0;
 	if (Strip.Num() != Want) UE_LOG(LogTemp, Error, TEXT("LT FAILED: %s has %d pictures, not %d"), *Name, Strip.Num(), Want);
 	for (int32 I = 0; I < N; I++)
 	{
 		if (I < Melt) { TArray<FColor>& A = Strip[I]; const TArray<FColor>& B = Strip[N + I]; const int32 K = (I + 1) * 256 / (Melt + 1); const auto Mix = [K](uint8 P, uint8 Q) { return uint8((P * (256 - K) + Q * K) >> 8); }; for (int32 Q = 0; Q < A.Num(); Q++) A[Q] = FColor(Mix(B[Q].R, A[Q].R), Mix(B[Q].G, A[Q].G), Mix(B[Q].B, A[Q].B), 255); } // the end melts into the beginning
-		Size += Out.Add_GetRef(Pack(Strip[I], FLtReel::W, FLtReel::H, 88)).Num();
+		Size += Film.Add_GetRef(Pack(Strip[I], FLtReel::W, FLtReel::H, 88)).Num();
 	}
-	const bool bOk = N > 0 && FLtReel::Save(Name, Out);
+	const bool bOk = N > 0 && FLtReel::Save(Name, Film);
 	if (N > 0) // eight moments of it, to look over
 	{
 		constexpr int32 Sw = FLtReel::W / 2, Sh = FLtReel::H / 2; TArray<FColor> Sheet; Sheet.SetNumZeroed(Sw * 4 * Sh * 2); for (int32 I = 0; I < 8; I++) { const TArray<FColor>& S = Strip[I * N / 8]; for (int32 Y = 0; Y < Sh; Y++) for (int32 X = 0; X < Sw; X++) Sheet[((I >> 2) * Sh + Y) * Sw * 4 + (I & 3) * Sw + X] = S[Y * 2 * FLtReel::W + X * 2]; }

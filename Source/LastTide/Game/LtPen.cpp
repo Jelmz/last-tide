@@ -100,7 +100,7 @@ void FLtPen::Bar(double X, double Y, double W, double H, double K, const FLinear
 void FLtPen::Text(ELtFace F, FVector2D P, const FString& T, double Size, FLinearColor C, int32 Align, double Border, FLinearColor Ring)
 {
 	C.A *= A; if (C.A <= .01 || T.IsEmpty()) return; P = Real(P); Ring.A *= C.A; const double Big = Scale * Z;
-	const int32 O = Border > 0 ? FMath::Max(1, FMath::RoundToInt(Border / 3.5 * Big)) : 0; const FSlateFontInfo Font = FontOf(F, Size, FFontOutlineSettings(O, Ring)), Bare = FontOf(F, Size); const TSharedRef<FSlateFontMeasure> M = Ruler();
+	const int32 O = Border > 0 ? FMath::Max(1, FMath::RoundToInt32(Border / 3.5 * Big)) : 0; const FSlateFontInfo Font = FontOf(F, Size, FFontOutlineSettings(O, Ring)), Bare = FontOf(F, Size); const TSharedRef<FSlateFontMeasure> M = Ruler();
 	const FVector2D Full(M->Measure(T, Bare, 1)); const double Rise = M->GetMaxCharacterHeight(Bare, 1) + M->GetBaseline(Bare, 1); // from the top of the box down to the line the letters stand on
 	FSlateDrawElement::MakeText(Out, Layer++, Geo.ToPaintGeometry(Full, FSlateLayoutTransform(float(Big), FVector2D(P.X - Full.X * Align / 2 * Big, P.Y - Rise * Big))), T, Font, ESlateDrawEffect::None, C);
 }

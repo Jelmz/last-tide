@@ -137,6 +137,8 @@ clang++ -std=c++20 -O2 -ffp-contract=off Tools/feel.cpp Source/LastTide/Rules/Lt
 python3 Tools/moves.py moves.bin && python3 Tools/bodies/make.py OUT moves.bin [COMMIT to compare with]     # the real bodies, moved by LtFighter and LtBody
 clang++ -std=c++20 -O2 Tools/moves.cpp -o moves && ./moves moves.bin     # one movement into the next, on its own
 python3 Tools/screens/make.py OUT GODOT_REPO && cd OUT && ./rig check     # every page at 4 sizes and 4 screen shapes, by mouse and by keyboard
+python3 Tools/compile/check.py OUT     # a compiler reads every file of the game against stand-ins for Unreal: wrong names, arguments, number sizes, unwritten functions
+python3 -B Tools/compile/looks.py OUT DXC LIBDXCOMPILER GODOT_REPO     # night.py and night_island.py against a pretend Unreal, every shader through Unreal's own compiler, every asset the code names
 ```
 
 In the game itself, `-ltdo=FILE` plays a list of steps from `Tools/tests` and saves pictures to `Saved/Film`. Always pass `-ltprefs=` a copy of `Tools/tests/settings.txt`, which points at a private server on this computer, so no test touches the real leaderboard or the player's own settings.

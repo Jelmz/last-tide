@@ -34,7 +34,7 @@ FVector ULtNoise::Place(double X, double Y, float& Gain) const
 void ULtNoise::Play(const TCHAR* Name, float Db) { if (Master * Fight > 0 && World) if (USoundBase* S = Get(Name)) UGameplayStatics::PlaySound2D(World, S, Lin(Db) * Master * Fight); }
 void ULtNoise::Breathe(float Dt, bool bSong, bool bAir)
 {
-	const auto One = [Dt](UAudioComponent* A, float& At, float Want, float Loud) { if (!A) return; At = At < Want ? FMath::Min(Want, At + Dt * .45f) : FMath::Max(Want, At - Dt * .45f); if (At > 0 && !A->IsPlaying()) A->Play(); else if (At <= 0 && A->IsPlaying()) A->Stop(); if (A->IsPlaying()) A->SetVolumeMultiplier(FMath::Max(.0001f, At * Loud)); };
+	const auto One = [Dt](UAudioComponent* A, float& At, float Want, float Full) { if (!A) return; At = At < Want ? FMath::Min(Want, At + Dt * .45f) : FMath::Max(Want, At - Dt * .45f); if (At > 0 && !A->IsPlaying()) A->Play(); else if (At <= 0 && A->IsPlaying()) A->Stop(); if (A->IsPlaying()) A->SetVolumeMultiplier(FMath::Max(.0001f, At * Full)); };
 	One(Song, SongAt, bSong ? .3f : 0, Master * Tune); One(Air, AirAt, bAir ? .5f : 0, Master * Fight); // the song is mastered loud
 }
 void ULtNoise::Out(const FString& Name, double X, double Y, float Db, int32 Many)

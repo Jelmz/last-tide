@@ -132,7 +132,7 @@ void ALtHands::Script(float Dt)
 	else if (S <= N) { if (S != Turn) { Turn = S; Game.StartRun(); } Aim = You + FVector2D(FMath::Cos(T * 1.6), FMath::Sin(T * 1.6)) * 6; }
 	else
 	{
-		FString D; for (int32 I = 0; I < N - 1; I++) D += FString::Printf(TEXT(" %s %d"), ANSI_TO_TCHAR(SkillIds[int(Classes[int(Mine)].S[I + 1].Id)]), FMath::RoundToInt(Dealt[I]));
+		FString D; for (int32 I = 0; I < N - 1; I++) D += FString::Printf(TEXT(" %s %d"), ANSI_TO_TCHAR(SkillIds[int(Classes[int(Mine)].S[I + 1].Id)]), FMath::RoundToInt32(Dealt[I]));
 		UE_LOG(LogTemp, Display, TEXT("LT played %s:%s | teleports %d | fastest step %.1f tiles a second | game code %.3f ms a frame"), ANSI_TO_TCHAR(ClsIds[int(Mine)]), *D, Jumps, WorstGap, Spent / Frames);
 		if (Seen) UE_LOG(LogTemp, Display, TEXT("LT speed: %.0f frames a second, graphics card %.2f ms, processor %.2f ms, slowest frame %.0f ms"), Seen / Pace, Gpu / Seen, Cpu / Seen, Slow * 1000); Seen = 0; Pace = Gpu = Cpu = Slow = Real = 0;
 		if (Queue.Num()) { const Cls K = Queue[0]; Queue.RemoveAt(0); From = Now; Left = Shots; Turn = -1; Jumps = 0; WorstGap = 0; LastPos = FVector2D::ZeroVector; for (double& Q : Dealt) Q = 0; StartRoom(K); } else ConsoleCommand(TEXT("quit"));

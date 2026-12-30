@@ -202,7 +202,7 @@ bool FLtMenu::Slide(const FString& Id, double X, double Yy, double W, double& Va
 	const double L = W - 74; if (Hot(Id, FBox2D(FVector2D(X, Yy), FVector2D(X + L, Yy + 42))) && !bKeys) Grab = Id;
 	if (!P) { Turns.Add(Id); if (Turn && Aim == Id) { Value = FMath::Clamp(FMath::RoundToDouble((Value + Turn * .05) * 20) / 20, Lo, Hi); FLtPrefs::Get().Save(); return true; } if (Grab != Id) return false; const double V = FMath::RoundToDouble(FMath::Lerp(Lo, Hi, FMath::Clamp((Pt.X - X - 8) / (L - 16), 0., 1.)) * 20) / 20; if (V == Value) return false; Value = V; return true; }
 	const double K = (Value - Lo) / (Hi - Lo), M = X + 8 + (L - 16) * K, G = FMath::Max(Lit(Id), Grab == Id ? 1. : 0.); P->Rect(X, Yy + 19, L, 4, Hex(0x2a2f42)); P->Rect(X, Yy + 19, M - X, 4, Mix(Hex(0xb3202f), Hex(0xe23c38), G)); P->Disc({ M, Yy + 21 }, 11 + 2 * G, Ink); P->Disc({ M, Yy + 21 }, 8 + 2 * G, Mix(Brass, Gold, G));
-	P->Text(ELtFace::Bold, { X + W, Yy + 27 }, FString::Printf(TEXT("%d%%"), FMath::RoundToInt(Value * 100)), 18, Bone, 2, 0); return false;
+	P->Text(ELtFace::Bold, { X + W, Yy + 27 }, FString::Printf(TEXT("%d%%"), FMath::RoundToInt32(Value * 100)), 18, Bone, 2, 0); return false;
 }
 
 // ---- Main menu ----
@@ -295,7 +295,7 @@ void FLtMenu::MainPage()
 	if (P)
 	{
 		P->A = In; P->Off = FVector2D(22 * (1 - Out(PickAge / .45, .3)), 0); const FString N = Str(D.Name); P->Text(ELtFace::Title, { X0 - 2, 652 }, N, 86, Bone, 0, 4, Shadow); P->Text(ELtFace::Bold, { X0, 686 }, Str(D.Role), 20, Mix(Tint[Me], FLinearColor::White, .42), 0, 3, Shadow);
-		P->Text(ELtFace::Body, { X0 + FLtPen::Long(ELtFace::Bold, Str(D.Role), 20) + 16, 686 }, FString::Printf(TEXT("Casts in %d frames"), FMath::RoundToInt(D.S[0].Cast * 25)), 19, Hex(0xb9ae98), 0, 3, Shadow);
+		P->Text(ELtFace::Body, { X0 + FLtPen::Long(ELtFace::Bold, Str(D.Role), 20) + 16, 686 }, FString::Printf(TEXT("Casts in %d frames"), FMath::RoundToInt32(D.S[0].Cast * 25)), 19, Hex(0xb9ae98), 0, 3, Shadow);
 		const TArray<FString> Bl = FLtPen::Wrap(ELtFace::Body, Str(D.Blurb), 21, W); for (int32 I = 0; I < Bl.Num(); I++) P->Text(ELtFace::Body, { X0, 717 + I * 26. }, Bl[I], 21, Hex(0xe9dfca), 0, 3, Shadow); P->A = 1; P->Off = FVector2D::ZeroVector;
 	}
 	for (int32 I = 0; I < D.Skills; I++)

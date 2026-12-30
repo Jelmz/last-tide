@@ -47,12 +47,12 @@ int32 SLtScreen::OnPaint(const FPaintArgs&, const FGeometry& Geo, const FSlateRe
 		{
 			const double Long = FMath::Max(300., FLtPen::Long(ELtFace::Title, H->Banner, 56) / 2 + 190), Top = By - 58, Hi = bNext ? 116 : 84; const FLinearColor Mid_ = Fade(Hex(0x05060f), .84 * A), None = Fade(Mid_, 0), Lit = Fade(Brass, .9 * A);
 			P.Shade(Bx - Long, Top, Long * .6, Hi, None, Mid_); P.Rect(Bx - Long * .4, Top, Long * .8, Hi, Mid_); P.Shade(Bx + Long * .4, Top, Long * .6, Hi, Mid_, None); for (const double Y : { Top, Top + Hi - 1.6 }) { P.Shade(Bx - Long, Y, Long, 1.6, Fade(Lit, 0), Lit); P.Shade(Bx, Y, Long, 1.6, Lit, Fade(Lit, 0)); }
-			P.Text(ELtFace::Title, { Bx, By }, H->Banner, 56, Fade(Bone, H->BannerA), 1, 0); if (bNext) P.Text(ELtFace::Body, { Bx, By + 36 }, FString::Printf(TEXT("%d \u2013 %d.  Next round in %d"), H->Wins[0], H->Wins[1], FMath::Max(0, FMath::CeilToInt(H->NextAt - H->Now))), 24, Hex(0xd9cdb6), 1, 0);
+			P.Text(ELtFace::Title, { Bx, By }, H->Banner, 56, Fade(Bone, H->BannerA), 1, 0); if (bNext) P.Text(ELtFace::Body, { Bx, By + 36 }, FString::Printf(TEXT("%d \u2013 %d.  Next round in %d"), H->Wins[0], H->Wins[1], FMath::Max(0, FMath::CeilToInt32(H->NextAt - H->Now))), 24, Hex(0xd9cdb6), 1, 0);
 		}
 		P.Zoom();
 	}
 	H->Menu->Paint(P);
-	P.Zoom(FLtPrefs::Get().UiScale, { 0, 1080 }); if (FLtPrefs::Get().bFps) P.Text(ELtFace::Bold, { 14, 1066 }, FString::Printf(TEXT("%d frames a second"), FMath::RoundToInt(H->Fps)), 16, Bone);
+	P.Zoom(FLtPrefs::Get().UiScale, { 0, 1080 }); if (FLtPrefs::Get().bFps) P.Text(ELtFace::Bold, { 14, 1066 }, FString::Printf(TEXT("%d frames a second"), FMath::RoundToInt32(H->Fps)), 16, Bone);
 	return P.Layer;
 }
 FLinearColor SLtScreen::Of(int32 I) const { const Client& C = Hands->Game; return I == C.Me ? Mine : C.TeamOf(C.Roster[I].Team) ? Hex(0xff4632) : Hex(0x2f86ff); }
@@ -86,7 +86,7 @@ void SLtScreen::Numbers(FLtPen& P) const
 	for (const FLtNumber& N : H->Numbers)
 	{
 		const double K = (H->Now - N.T) / N.D; if (K < 0 || K >= 1) continue;
-		const FVector2D At = H->Eye.Screen(N.W); P.Zoom(FLtPrefs::Get().UiScale, At); P.Text(ELtFace::Title, At + FVector2D(N.Off * (1 + K), -46 * (1 - FMath::Pow(1 - K, 2.5))), N.V, FMath::RoundToInt(N.Size * (1.35 - .35 * FMath::Min(1., K * 6))), Fade(N.C, 1 - K * K * K), 1, 11, Hex(0x0a0512, .95));
+		const FVector2D At = H->Eye.Screen(N.W); P.Zoom(FLtPrefs::Get().UiScale, At); P.Text(ELtFace::Title, At + FVector2D(N.Off * (1 + K), -46 * (1 - FMath::Pow(1 - K, 2.5))), N.V, FMath::RoundToInt32(N.Size * (1.35 - .35 * FMath::Min(1., K * 6))), Fade(N.C, 1 - K * K * K), 1, 11, Hex(0x0a0512, .95));
 	}
 	P.Zoom();
 }
@@ -100,8 +100,8 @@ void SLtScreen::Top(FLtPen& P) const
 		if (!T.N) { P.Text(ELtFace::Title, { C, 38 }, TEXT("Hit the dummy"), 34, Bone, 1, 0); P.Text(ELtFace::Body, { C, 60 }, TEXT("It never dies. Esc to change fighter or leave"), 16, Hex(0xb9ae98), 1, 0); }
 		else
 		{
-			P.Text(ELtFace::Title, { C, 38 }, FString::Printf(TEXT("%d a second"), FMath::RoundToInt(T.Sum / FMath::Max(1., T.Last - T.From))), 36, Bone, 1, 0);
-			P.Text(ELtFace::Body, { C, 60 }, FString::Printf(TEXT("%d damage in %d hit%s. Hardest %d"), FMath::RoundToInt(T.Sum), T.N, T.N == 1 ? TEXT("") : TEXT("s"), FMath::RoundToInt(T.Best)), 16, Hex(0xb9ae98), 1, 0);
+			P.Text(ELtFace::Title, { C, 38 }, FString::Printf(TEXT("%d a second"), FMath::RoundToInt32(T.Sum / FMath::Max(1., T.Last - T.From))), 36, Bone, 1, 0);
+			P.Text(ELtFace::Body, { C, 60 }, FString::Printf(TEXT("%d damage in %d hit%s. Hardest %d"), FMath::RoundToInt32(T.Sum), T.N, T.N == 1 ? TEXT("") : TEXT("s"), FMath::RoundToInt32(T.Best)), 16, Hex(0xb9ae98), 1, 0);
 		}
 		return;
 	}
@@ -137,12 +137,12 @@ void SLtScreen::Skills(FLtPen& P) const
 	{
 		const SkillDef& K = D.S[I]; const double X = X0 + I * (S + Gap); const bool L = G.Use.Left == I, R = G.Use.Right == I; const FString Id(SkillIds[int(K.Id)]); const TArray<FVector2D> Q = Slab(X, Y, S, Tall); const FLinearColor Edge = !bOwn ? Hex(0x3a3d4c) : R ? Gold : L ? Hex(0x8fdcff) : Hex(0x8c6f42);
 		const double Br = bOwn ? 1 : .10; if ((R || L) && bOwn) for (int32 J = 3; J > 0; J--) P.Path(Q, Fade(Edge, .13), 4 + J * 5, true); P.Path(Q, Ink, 7, true); P.Picture(Id, Q, { X + S / 2, Y + Tall / 2 }, S, FLinearColor(Br, Br, Br));
-		const double Cd = U.Cd[I]; if (K.Cd > 0 && Cd > 0) { P.Clip(X, Y, S, Tall * FMath::Min(1., Cd / K.Cd)); P.Fan(Q, FLinearColor(0, 0, .01, .78)); P.Unclip(); P.Text(ELtFace::Title, { X + S / 2, Y + Tall / 2 + 12 }, FString::FromInt(FMath::CeilToInt(Cd)), 44, Bone, 1, 6); }
+		const double Cd = U.Cd[I]; if (K.Cd > 0 && Cd > 0) { P.Clip(X, Y, S, Tall * FMath::Min(1., Cd / K.Cd)); P.Fan(Q, FLinearColor(0, 0, .01, .78)); P.Unclip(); P.Text(ELtFace::Title, { X + S / 2, Y + Tall / 2 + 12 }, FString::FromInt(FMath::CeilToInt32(Cd)), 44, Bone, 1, 6); }
 		const FLtPulse& B = H->Pulse[I]; const double J = 1 - (H->Now - B.T) / B.For; if (J > 0 && J <= 1) P.Fan(Q, Fade(B.C, .5 * J * J)); P.Path(Q, Edge, R || L ? 2.6 : 1.5, true);
 		FString Mark; FLinearColor Hot = Bone;
 		if (K.Id == Skill::Storm) { if (U.Storm > 0) Mark = FString::Printf(TEXT("%ds"), int32(U.Storm)); if (bOwn && U.Storm < 5) { Hot = Hex(0xff6a52); P.Path(Q, FLinearColor(1, .05, .03, .55 + .45 * FMath::Sin(H->Now * 8)), 5, true); } }
 		else if (K.Id == Skill::Lamp) { int32 N = 0; for (const LampRow& A : G.Shown.L) N += A.By == G.Me; Mark = FString::Printf(TEXT("%d/5"), N); }
-		else if (K.Id == Skill::Levi) for (const PetRow& A : G.Shown.M) if (A.By == G.Me) Mark = FString::Printf(TEXT("%d%%"), FMath::RoundToInt(A.Hp * 100));
+		else if (K.Id == Skill::Levi) for (const PetRow& A : G.Shown.M) if (A.By == G.Me) Mark = FString::Printf(TEXT("%d%%"), FMath::RoundToInt32(A.Hp * 100));
 		if (!Mark.IsEmpty()) P.Text(ELtFace::Bold, { X + S - 8, Y + 24 }, Mark, 18, Hot, 2, 5); if ((R || L) && bOwn) Mouse(P, { X + 28, Y + 19 }, L, R);
 		const FString Cap = FLtPrefs::Called(FLtPrefs::Get().Keys.FindRef(Names[I])); double Fs = 17; while (Fs > 9 && FLtPen::Long(ELtFace::Bold, Cap, Fs) > S - 26) Fs--; const double Cw = FMath::Max(27., FLtPen::Long(ELtFace::Bold, Cap, Fs) + 14), Cx = X + (S - Tall * .16 - Cw) / 2, Cy = Y + Tall - 14;
 		P.Rect(Cx - 2, Cy - 2, Cw + 4, 28, Ink); P.Rect(Cx, Cy, Cw, 24, Hex(0x1a2036)); P.Text(ELtFace::Bold, { Cx + Cw / 2, Cy + 17.8 }, Cap, Fs, !bOwn ? Hex(0x77727a) : R || L ? Edge : Bone, 1, 0);

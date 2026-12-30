@@ -158,7 +158,7 @@ void FLtBodyProxy::Swing(FCompactPose& Pose, float Dt)
 		const FCompactPoseBoneIndex C(I); const FCompactPoseBoneIndex P = Bones.GetParentBoneIndex(C);
 		At3[I] = Pose[C] * (P.IsValid() ? At3[P.GetInt()] : World);
 	}
-	const int32 Steps = FMath::Clamp(FMath::CeilToInt(Dt * 60 - .01f), 1, 6); const float H = FMath::Max(Dt / Steps, .0005f), R = H * 60;
+	const int32 Steps = FMath::Clamp(FMath::CeilToInt32(Dt * 60 - .01f), 1, 6); const float H = FMath::Max(Dt / Steps, .0005f), R = H * 60;
 	const float Keep = FMath::Pow(.55f, R);
 	const double ThighR = .085 * 100 * Size, CalfR = .065 * 100 * Size, LinkR = .03 * 100 * Size;
 	for (const FStrand& S : Strands)

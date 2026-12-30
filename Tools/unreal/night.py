@@ -133,6 +133,8 @@ if 'masters' in only:
     g = m.code('float3 n = normalize(N) * F, v = Parameters.CameraVector, b; float3 c = LtHeroSheet(WP * .01, n, v, Paint, Dark, Map, Team, Root * .01, Brush, S, b); c = LtStruck(c, WP, Root, Flash, Hurt, Map.g); Glow = c * Level + LtCrewed(n, v, Team) + LtSpell(n, v, Team, Charge, Left, Flash) + LtLampLit(n, v, b, Lamp, 1); return b * .38;', more=dict(Glow='FLOAT3'),
         N=m.add('VertexNormalWS'), F=m.add('TwoSidedSign'), WP=W(m), Root=m.add('ActorPositionWS'), Paint=m.pic('Paint', T('hero_mill'), uv=UV(m)), Dark=m.pic('Dark', T('hero_mill_s'), uv=UV(m)), Map=m.pic('Map', T('hero_mill_m'), 'LINEAR_COLOR', UV(m)), Level=m.num('Level', 1), Team=m.col('Team', lin('2f86ff'), 0), Brush=BR(m), Flash=m.num('Flash', 0, 4), Hurt=m.num('Hurt', 0, 6), Charge=m.num('Charge', 0, 5), Left=left, Lamp=m.col('Lamp', (1, 0, 0), 8))
     m.surface(color=g, rough=m.num('Rough', .9), spec=m.num('Specular', .05), glow=(g, 'Glow'), cut=m.code('return step(0, L);', 'FLOAT1', L=left)).done()
+    m = Mat('N_Lit', blend_mode=unreal.BlendMode.BLEND_MASKED, used_with_skeletal_mesh=True, used_with_nanite=False, **UNLIT); left = m.code('return LtMelted(WP, Root, Foot, Gone);', 'FLOAT1', WP=W(m), Root=m.add('ActorPositionWS'), Foot=m.num('Foot', 0, 7), Gone=m.num('Gone', 0, 3)) # flames, lanterns and eyes: they go up in steam with whoever carries them
+    m.surface(glow=m.code('float f = 1 - saturate(dot(normalize(N), Parameters.CameraVector)); return lerp(1, Edge, smoothstep(.1, .8, f)) * K * (.94 + .06 * sin(View.GameTime * 7 + Root.x));', N=NV(m), Root=m.add('ActorPositionWS'), Edge=m.col('Edge', lin('8ff6ff')), K=m.num('Glow', 5)), cut=m.code('return step(0, L);', 'FLOAT1', L=left)).done()
     m = Mat('X_Haze', two_sided=True, blend_mode=unreal.BlendMode.BLEND_ADDITIVE, used_with_nanite=False, **UNLIT); m.out(m.code('return LtHaze(UV, Team) * Seen;', UV=UV(m), Team=m.col('Team', lin('2f86ff'), 0), Seen=m.num('Seen', 0, 6)), 'EMISSIVE_COLOR'); m.done()
     # ---- Skills. The numbers in slots 0 to 7 are given by the game to each thing it draws; a seed below zero is the Sea Channeler's green water.
     def spell(name, draw, move=None, clear=False, slots=(), bright=1.2):
@@ -158,6 +160,7 @@ WEAR = json.load(open(HERE + 'wear.json')) if os.path.exists(HERE + 'wear.json')
 if 'instances' in only:
     for f in glob.glob(HERE + '*.jpg'): n = os.path.basename(f)[:-4]; inst('P_' + n, 'N_Baked', texs=dict(Paint=T(n)))
     inst('G_glow_t', 'N_Glow', dict(Glow=9.), dict(Core='d8fff0', Edge='18d8c0')); inst('G_glow_a', 'N_Glow', dict(Glow=15.), dict(Core='ffe2a0', Edge='ff7a1c'))
+    [inst('F_' + k, 'N_Lit', dict(Glow=g), dict(Edge=c)) for k, c, g in (('glow', '8ff6ff', 5.), ('glow_sea', '7dffe0', 4.), ('glow_flood', 'c78bff', 5.))]
     for k, (a, b) in WEAR.items(): # skin_mill gives both the skin and the face of the Millwright
         kind = 2. if k.startswith('hair') else 1. if k in ('gold', 'iron', 'steel', 'brass') else 0.
         if k.startswith('skin_'): inst('F_' + k, 'N_Hero', dict(Kind=0.), dict(Lit=a, Shade=b)); inst('F_face_' + k[5:], 'N_Hero', dict(Kind=3.), dict(Lit=a, Shade=b), dict(Face=T('face_' + k[5:])))

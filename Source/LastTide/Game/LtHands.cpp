@@ -268,7 +268,7 @@ void ALtHands::PlayerTick(float Dt)
 	Hold(); if (bNet) Hear();
 	Noise->Breathe(Dt, Stage == ELtStage::Menu, Stage == ELtStage::Play);
 	if (Stage == ELtStage::Play) Play(Dt, Raw); else Idle(Dt);
-	if (Mirror) Mirror->Look(Eye, Sea, FLtPrefs::Get().Quality, FMath::Min(double(H), Lines[FLtPrefs::Get().Quality]));
+	if (Mirror) Mirror->Look(Eye, Sea, FLtPrefs::Get().Quality, FMath::Min(double(H), double(Lines[FLtPrefs::Get().Quality])));
 	Spent += FPlatformTime::ToMilliseconds64(FPlatformTime::Cycles64() - T0); Frames++;
 }
 void ALtHands::Play(float Dt, double Raw)
@@ -360,8 +360,8 @@ void ALtHands::Happened(const lt::Event& E, const Snapshot& S)
 		if (ALtFighter* Q = F(E.A)) Q->Hit(E.Amt, bRoom || E.B < 0 || E.B >= int32(S.U.size()) ? Focus : LtLook::At(S.U[E.B].X, S.U[E.B].Y));
 		if (E.A == Me) Shake = FMath::Max(Shake, FMath::Clamp(E.Amt / 400, 0., .8)); // quick light hits do not pile up
 		if (bRoom && E.A != Me) { if (!Tally.N || Now - Tally.Last > 3) { Tally = {}; Tally.From = Now; } Tally.Last = Now; Tally.Sum += E.Amt; Tally.Best = FMath::Max(Tally.Best, E.Amt); Tally.N++; if (Turn >= 0 && Turn < 5) Dealt[Turn] += E.Amt; }
-		if (E.B == Me || E.A == Me) Numbers.Add({ Now, .8, W, FString::FromInt(FMath::RoundToInt(E.Amt)), 24 + FMath::Min(30., E.Amt / 9), E.A == Me ? Col(0xff6a52) : E.Amt >= 150 ? Col(0xffd070) : Col(0x8fe8ff), FMath::FRandRange(-14., 14.) }); break;
-	case Ev::PetHit: if (E.A == Me) Numbers.Add({ Now, .6, W, FString::FromInt(FMath::RoundToInt(E.Amt)), 18, Col(0x9fe0f0), FMath::FRandRange(-10., 10.) }); break;
+		if (E.B == Me || E.A == Me) Numbers.Add({ Now, .8, W, FString::FromInt(FMath::RoundToInt32(E.Amt)), 24 + FMath::Min(30., E.Amt / 9), E.A == Me ? Col(0xff6a52) : E.Amt >= 150 ? Col(0xffd070) : Col(0x8fe8ff), FMath::FRandRange(-14., 14.) }); break;
+	case Ev::PetHit: if (E.A == Me) Numbers.Add({ Now, .6, W, FString::FromInt(FMath::RoundToInt32(E.Amt)), 18, Col(0x9fe0f0), FMath::FRandRange(-10., 10.) }); break;
 	case Ev::Stun: if (E.A >= 0 && E.A < int32(S.U.size())) Numbers.Add({ Now, .9, LtLook::At(S.U[E.A].X, S.U[E.A].Y, 2.4), TEXT("Stunned"), 22, Col(0x9feaff), 0 }); break;
 	case Ev::Block: Numbers.Add({ Now, .6, W, TEXT("Blocked"), 20, Col(0xe6dcc4), 0 }); break;
 	case Ev::Kill:
@@ -384,7 +384,7 @@ void ALtHands::Words(float Dt)
 	FString B; const double K = V.K; const int32 Us = Game.Me >= 0 ? Game.Roster[Game.Me].Team : -1;
 	if (bFinished) { if (NextAt > 0) B = Last.Winner < 0 ? TEXT("Nobody takes the round") : Us < 0 ? TEXT("Round over") : Last.Winner == Us ? TEXT("Your crew takes the round") : TEXT("The round is lost"); }
 	else if (!Took.IsEmpty() && Now < TookTill) B = Took;
-	else if (bRoom) { if (K < 2.5) B = TEXT("Practice room"); } else if (K < 0) B = FString::Printf(TEXT("Round %d in %d"), Round, FMath::CeilToInt(-K)); else if (K < 1) B = TEXT("Fight");
+	else if (bRoom) { if (K < 2.5) B = TEXT("Practice room"); } else if (K < 0) B = FString::Printf(TEXT("Round %d in %d"), Round, FMath::CeilToInt32(-K)); else if (K < 1) B = TEXT("Fight");
 	else if (Us < 0) B = TEXT("Watching this one");
 	else if (Game.bOwn) { if (V.U[Game.Me].Is(Wet)) B = TEXT("Get out of the water"); else if (K < 4) B = Us ? TEXT("The enemy is far to the left") : TEXT("The enemy is far to the right"); else if (K > Tide::Start - 5 && K < Tide::Start + 2) B = TEXT("The tide is rising"); }
 	if (!B.IsEmpty()) Banner = B; BannerA = Toward(BannerA, B.IsEmpty() ? 0 : 1, Dt * (B.IsEmpty() ? 4 : 9)); Numbers.RemoveAll([&](const FLtNumber& N) { return Now - N.T >= N.D; });

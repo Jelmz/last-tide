@@ -57,7 +57,7 @@ void ALtMirror::Look(const FLtEye& Eye, double Tide, int32 Quality, double Lines
 	static const double Part[4] = { 0, .40, .50, .60 }; const bool bOn = Picture && Quality > 0 && Wet(Eye, Tide);
 	if (World && Shown != float(bOn)) { Shown = bOn; UKismetMaterialLibrary::SetScalarParameterValue(this, World, TEXT("Mirror"), Shown); }
 	if (!bOn) return;
-	const int32 H = FMath::Clamp(FMath::RoundToInt(Lines * Part[FMath::Clamp(Quality, 0, 3)]), 64, 1200), W = FMath::RoundToInt(H * Eye.Wide / 1080);
+	const int32 H = FMath::Clamp(FMath::RoundToInt32(Lines * Part[FMath::Clamp(Quality, 0, 3)]), 64, 1200), W = FMath::RoundToInt32(H * Eye.Wide / 1080);
 	if (Picture->SizeX != W || Picture->SizeY != H) Picture->ResizeTarget(W, H);
 	// Turned over, right stays right and up becomes down, so the water reads this picture upside down (see N_Pool and N_Sea).
 	const FVector Over(1, 1, -1), P = Eye.P * Over + FVector(0, 0, 2 * Face);
