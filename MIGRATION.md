@@ -151,8 +151,11 @@ To put a build out: raise `LtBuild::Number`, build and pack as above, then
 ```
 Tools/launcher/build.bat
 Intermediate/launcher/Tests.exe Intermediate/launcher
+python Tools/launcher/rehearse.py Intermediate
 python Tools/package/release.py "Releases/build 2/Last Tide" "Releases/build 3/Last Tide" "To upload/build 3" unreal-build-3 "What is new|on a few lines" LAST_MANIFEST.json
 ```
+
+`rehearse.py` goes through a whole release on this computer: with small made-up builds, or with the real folders and the full zip as arguments, which is worth doing before anything is uploaded.
 
 Upload the update file to a pre-release with that tag, check it arrived whole, then push the new `manifest.json` to `unreal-live`. Keep each build's folder: the next update is made from it.
 
