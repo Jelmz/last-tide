@@ -33,7 +33,7 @@ FReply SLtScreen::OnKeyChar(const FGeometry&, const FCharacterEvent& E) { ALtHan
 
 int32 SLtScreen::OnPaint(const FPaintArgs&, const FGeometry& Geo, const FSlateRect&, FSlateWindowElementList& Out, int32 Layer, const FWidgetStyle&, bool) const
 {
-	const ALtHands* H = Hands.Get(); const FVector2D Size(Geo.GetLocalSize()); if (!H || !H->Menu || Size.Y < 10 || H->bFilm) return Layer;
+	const ALtHands* H = Hands.Get(); const FVector2D Size(Geo.GetLocalSize()); if (!H || !H->Menu || Size.Y < 10 || H->bFilm || H->bBare) return Layer;
 	FLtPen P{ Geo, Out, Layer + 1, Size.Y / 1080, Size.X / Size.Y * 1080, FSlateApplication::Get().GetRenderer()->GetResourceHandle(*FCoreStyle::Get().GetBrush("WhiteBrush")) };
 	const bool bPlay = H->Stage == ELtStage::Play; const double V = H->Veil; if (V > 0) P.Rect(0, 0, P.Wide, 1080, Hex(0x120a26, V * V * (3 - 2 * V)));
 	if (bPlay && !H->Game.Shown.U.empty())

@@ -1,0 +1,11 @@
+# The launcher's backdrop: all four on the shore, with nothing in front of them
+until menu
+place 0 .55 0
+place 1 1.9 .7
+place 2 -.7 .8
+place 3 2.9 1.5
+zoom 1.35
+bare on
+wait 5
+shot shore
+quit

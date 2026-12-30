@@ -87,7 +87,7 @@ void ALtHands::Steps(float Dt)
 	else if (C == TEXT("until"))
 	{
 		FString W = A, Most; double Max = 60; if (A.Split(TEXT(" "), &W, &Most)) Max = FCString::Atod(*Most); bool bThere = false;
-		for (int32 I = 0; I < 3; I++) if (W == Places[I]) bThere = int32(Stage) == I; if (W == TEXT("over")) bThere = bFinished; else if (W == TEXT("fresh")) bThere = Stage == ELtStage::Play && !bFinished && Game.bAny; else if (W == TEXT("result")) bThere = Menu->Over == FLtMenu::EOver::Result; else if (W == TEXT("dead")) bThere = Stage == ELtStage::Play && Game.bAny && !Game.bOwn; else if (W == TEXT("fighting")) bThere = Stage == ELtStage::Play && Game.Shown.K > 1; else if (W == TEXT("note")) bThere = !Menu->Note.IsEmpty() && !Menu->Note.StartsWith(TEXT("Connecting"));
+		for (int32 I = 0; I < 3; I++) if (W == Places[I]) bThere = int32(Stage) == I; if (W == TEXT("over")) bThere = bFinished; else if (W == TEXT("newer")) bThere = Menu->Newer > 0; else if (W == TEXT("fresh")) bThere = Stage == ELtStage::Play && !bFinished && Game.bAny; else if (W == TEXT("result")) bThere = Menu->Over == FLtMenu::EOver::Result; else if (W == TEXT("dead")) bThere = Stage == ELtStage::Play && Game.bAny && !Game.bOwn; else if (W == TEXT("fighting")) bThere = Stage == ELtStage::Play && Game.Shown.K > 1; else if (W == TEXT("note")) bThere = !Menu->Note.IsEmpty() && !Menu->Note.StartsWith(TEXT("Connecting"));
 		if (bThere) { LT_SAY(Display, TEXT("LT reached %s after %.1f s"), *W, Been); Next(); } else if (Been > Max) Fail(TEXT("never happened"));
 	}
 	else if (C == TEXT("say"))
@@ -103,6 +103,12 @@ void ALtHands::Steps(float Dt)
 	}
 	else if (C == TEXT("stand")) { FString Dx, Dy; A.Split(TEXT(" "), &Dx, &Dy); if (Local && Local->Game) { Local->Game->Units[0].X = FCString::Atod(*Dx); Local->Game->Units[0].Y = FCString::Atod(*Dy); } if (Been > .1) Next(); return; } // practice room only
 	else if (C == TEXT("bots")) { StartBots(Cls(FMath::Clamp(FCString::Atoi(*A), 0, 3))); Next(); return; }
+	else if (C == TEXT("bare")) { bBare = A != TEXT("off"); Next(); return; } // no display, for a picture
+	else if (C == TEXT("place")) // place 1 .8 -.3: one more fighter on the menu's stage, so far to the right and so far back
+	{
+		TArray<FString> Q; A.ParseIntoArray(Q, TEXT(" ")); if (Q.Num() < 3) { Fail(TEXT("who, how far right, how far back?")); return; } const Cls K = Cls(FMath::Clamp(FCString::Atoi(*Q[0]), 0, 3));
+		if (Posed.IsEmpty()) StageUp(K); else { ALtFighter* N = GetWorld()->SpawnActor<ALtFighter>(); N->Setup(K, 0, false); N->FollowTick(this); Fighters.Add(N); } Posed.Add(FVector2D(FCString::Atod(*Q[1]), FCString::Atod(*Q[2]))); Next(); return;
+	}
 	else if (C == TEXT("zoom")) { Zoom = FCString::Atod(*A); Next(); return; } // .3 is close by
 	else if (C == TEXT("mirror")) { if (Mirror) Mirror->bAllowed = A != TEXT("off"); Next(); return; }
 	else if (C == TEXT("do")) { ConsoleCommand(A); Next(); return; }

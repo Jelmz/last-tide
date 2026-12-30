@@ -41,14 +41,31 @@ def mix(a, b, k): k = min(1, max(0, k)); return tuple(a[i] + (b[i] - a[i]) * k f
 
 menu = ROOT + '/Import/night/menu/'; dry, wet, foam = read(menu + 'logo.png'), read(menu + 'logo_wet.png'), read(menu + 'logo_foam.png')
 # ---- The icon: the T of the name against the low sun, up to its waist in the tide ----
-BOX = (146, 338, 366, 646)
+BOX = (140, 336, 372, 648)
+def alone(im, tone): # only the T: the next letter leans into it, so what is right of this line goes, and the T gets an edge of its own back
+    w, h, rows = im; edge = ((336, 362), (396, 362), (418, 350), (424, 332), (556, 332), (562, 353), (648, 353)); out = [bytearray(r) for r in rows]; core = set()
+    for y in range(BOX[1] - 4, BOX[3] + 4):
+        a, b = next(((p, q) for p, q in zip(edge, edge[1:]) if p[0] <= y <= q[0]), (edge[0], edge[0]) if y < 336 else (edge[-1], edge[-1])); x1 = a[1] + (b[1] - a[1]) * (y - a[0]) / max(1, b[0] - a[0])
+        for x in range(BOX[0] - 4, BOX[2] + 8):
+            i = x * 4; c = out[y][i:i + 4]
+            if x > x1: out[y][i:i + 4] = b'\0\0\0\0'
+            elif c[3] > 200 and max(c[:3]) > 70: core.add((x, y))
+    ring = [q for q in core if any((q[0] + i, q[1] + j) not in core for i, j in ((1, 0), (-1, 0), (0, 1), (0, -1)))]; near = {}
+    for x, y in ring:
+        for j in range(-8, 9):
+            for i in range(-8, 9):
+                q = (x + i, y + j); d = i * i + j * j
+                if d <= 64 and q not in core and d < near.get(q, 99): near[q] = d
+    for (x, y), d in near.items():
+        k = min(1, max(0, 7.5 - d ** .5)); i = x * 4
+        if y < h and out[y][i + 3] < 255 * k: out[y][i:i + 4] = bytes(tone + (round(255 * k),))
+    return w, h, out
+dry, wet = alone(dry, (2, 0, 8)), alone(wet, (2, 0, 8)); full = read(menu + 'logo.png'), read(menu + 'logo_wet.png')
 def icon(Z):
     import math
     n = 4; pad = .04 if Z > 40 else 0; tall = .88 if Z > 40 else .98; H = max(1, round(Z * tall)); W = max(1, round(H * (BOX[2] - BOX[0]) / (BOX[3] - BOX[1]))); at = ((Z - W) // 2, (Z - H) // 2)
     gold, blue, white = (cut(q, *BOX, W, H) for q in (dry, wet, foam)); out = []
-    for q in (gold, blue, white): # the next letter begins here
-        for y in range(int(H * .22), H):
-            for x in range(W): k = min(1, max(0, (.945 - (x + .5) / W) / .03)); q[y][x] = tuple(c * k for c in q[y][x])
+    white = [[tuple(c * (1 if (x + .5) / W < .72 else 0) for c in p) for x, p in enumerate(r)] for r in white] # the next letter's foam
     for y in range(Z):
         line = []
         for x in range(Z):
@@ -77,7 +94,7 @@ for Z, p in zip(sizes, parts): head += struct.pack('<BBBBHHII', Z % 256, Z % 256
 os.makedirs(ROOT + '/Build/Windows', exist_ok=True); open(ROOT + '/Build/Windows/Application.ico', 'wb').write(head + b''.join(parts)); print('icon', len(head) + sum(map(len, parts)))
 # ---- The start-up picture: the shore at dusk with the name on it ----
 if os.path.exists(SHOT):
-    shot = read(SHOT); k = shot[0] / 1920; W, H = 760, 428; back = cut(shot, 500 * k, 135 * k, 1262 * k, 564 * k, W, H); lw, lh = 250, 189; name = cut(dry, 0, 0, 980, 740, lw, lh); sea = cut(wet, 0, 0, 980, 740, lw, lh); X0, Y0 = 18, 222; body = b''
+    shot = read(SHOT); k = shot[0] / 1920; W, H = 760, 428; back = cut(shot, 500 * k, 135 * k, 1262 * k, 564 * k, W, H); lw, lh = 250, 189; name = cut(full[0], 0, 0, 980, 740, lw, lh); sea = cut(full[1], 0, 0, 980, 740, lw, lh); X0, Y0 = 18, 222; body = b''
     rows = []
     for y in range(H):
         r = []

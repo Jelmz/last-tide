@@ -1,4 +1,7 @@
 #include "LtHands.h"
+#include "LtBuild.h"
+#include "HAL/PlatformProcess.h"
+#include "Misc/Paths.h"
 #include "LtSay.h"
 #include "LtFighter.h"
 #include "LtFx.h"
@@ -81,7 +84,11 @@ void ALtHands::BeginPlay()
 	Game.Aim = [this]() { const FVector2D G = Ground(Mouse); return Vec{ G.X - Game.Glide.X, G.Y - Game.Glide.Y }; }; // measured from where you are, not from the camera
 	SAssignNew(Screen, SLtScreen, this); Screen->SetVisibility(EVisibility::HitTestInvisible);
 	if (UGameViewportClient* V = GetWorld()->GetGameViewport()) { V->AddViewportWidgetContent(Screen.ToSharedRef(), 5); V->SetMouseCaptureMode(EMouseCaptureMode::NoCapture); V->SetHideCursorDuringCapture(false); }
-	TestBegin(); Apply();
+#if UE_BUILD_SHIPPING
+	Herald = LtBuild::News;
+#endif
+	FParse::Value(FCommandLine::Get(), TEXT("-ltfeed="), Herald); if (FParse::Value(FCommandLine::Get(), TEXT("-ltlauncher="), Launcher) && !FPaths::FileExists(Launcher)) Launcher.Reset();
+	LT_SAY(Display, TEXT("LT build %d%s"), LtBuild::Number, Launcher.IsEmpty() ? TEXT("") : TEXT(", from the launcher")); TestBegin(); Apply();
 	FString Try; if (FParse::Value(FCommandLine::Get(), TEXT("-ltset="), Try, false)) // -ltset=name:value,name:value, to compare settings without building again
 	{
 		TArray<FString> P; Try.ParseIntoArray(P, TEXT(",")); for (const FString& Q : P) { FString K, V; if (Q.Split(TEXT(":"), &K, &V)) { Set(*K, FCString::Atod(*V)); LT_SAY(Display, TEXT("LT set %s to %s"), *K, *V); } }
@@ -94,6 +101,10 @@ void ALtHands::EndPlay(const EEndPlayReason::Type Why)
 	Screen.Reset(); Menu.Reset(); Local.reset(); Super::EndPlay(Why);
 }
 void ALtHands::Quit() { FLtPrefs::Get().Save(); Line.Close(); ConsoleCommand(TEXT("quit")); }
+void ALtHands::Renew()
+{
+	LT_SAY(Display, TEXT("LT over to the launcher")); if (FPlatformProcess::CreateProc(*FPaths::ConvertRelativePathToFull(Launcher), TEXT("--play"), true, false, false, nullptr, 0, nullptr, nullptr).IsValid()) Quit(); else Menu->Note = TEXT("The launcher would not start. Close the game and open it yourself.");
+}
 
 // ---- Settings ----
 // The first start on a computer. The menu is drawn like the match and is nearly as heavy, so timing it for a moment tells which level will keep a fight smooth. Whoever chooses a level first is left alone.
@@ -332,9 +343,10 @@ void ALtHands::Frame(float Dt)
 void ALtHands::Idle(float Dt)
 {
 	static const View Nothing; StageT += Dt; Focus = LtLook::At(Stand.X, Stand.Y); Sun->SetCustomPrimitiveDataFloat(5, 1 - FMath::Pow(1 - FMath::Clamp((Now - SunAt) / .7, 0., 1.), 3)); Hero->SetIntensity(0);
-	ViewUnit U; U.X = Stand.X; U.Y = Stand.Y; U.Hp = U.Max = 1; U.Flags = Alive; U.Face = HALF_PI - (.92 + FMath::Sin(StageT * .25) * .10); if (Fighters.Num() && Fighters[0]) Fighters[0]->Show(U, Dt);
+	ViewUnit U; U.X = Stand.X; U.Y = Stand.Y; U.Hp = U.Max = 1; U.Flags = Alive; U.Face = HALF_PI - (.92 + FMath::Sin(StageT * .25) * .10); if (Posed.IsEmpty() && Fighters.Num() && Fighters[0]) Fighters[0]->Show(U, Dt);
 	Aside = Toward(Aside, Stage == ELtStage::Lobby && Eye.Wide > 1520 ? 1 : 0, Dt * 1.6); const FVector R = FVector::CrossProduct(FVector::UpVector, StandTo - StandFrom).GetSafeNormal(), Sway = R * (FMath::Sin(StageT * .13) * 14) + FVector(0, 0, FMath::Sin(StageT * .19) * 4); // never quite still
-	const double Far = Fighters.Num() && Fighters[0] ? Back[int(Fighters[0]->Who())] * 100 : 0;
+	const double Far = (Fighters.Num() && Fighters[0] ? Back[int(Fighters[0]->Who())] * 100 : 0) + (Posed.Num() ? (Zoom - 1) * 400 : 0);
+	for (int32 I = 0; I < FMath::Min(Posed.Num(), Fighters.Num()); I++) { const FVector W = Focus + (R * Posed[I].X + (StandTo - StandFrom).GetSafeNormal2D() * Posed[I].Y) * 100; U.X = W.X / 100; U.Y = W.Y / 100; if (Fighters[I]) Fighters[I]->Show(U, Dt); }
 	Look(StandTo + Sway * .3 + FVector(0, 0, Far * .16) + R * (115 * FMath::SmoothStep(0., 1., Aside)), StandFrom + Sway - (StandTo - StandFrom).GetSafeNormal2D() * Far); Fx->Frame(Nothing, Game, Fighters, Dt, Eye.P, Focus); Noise->Frame(Nothing, Dt, Eye.P, Focus); Flames(); Warmth();
 	Hover = -1; CurrentMouseCursor = Menu->Pointing() ? EMouseCursor::Hand : EMouseCursor::Default; Veil = Toward(Veil, 0, Dt * 2.2);
 	Sea = Arena + 1.5; if (World) { UKismetMaterialLibrary::SetVectorParameterValue(this, World, TEXT("Hero"), FLinearColor(0, 0, -99999, 0)); UKismetMaterialLibrary::SetScalarParameterValue(this, World, TEXT("Tide"), Sea); }

@@ -1,8 +1,8 @@
 LAST TIDE  -  test version
 
 To start
-  1. Take the whole "Last Tide" folder out of the zip first (right-click the zip, Extract All).
-  2. Open "Last Tide.exe".
+  1. If you have a zip, take the whole "Last Tide" folder out of it first (right-click the zip, Extract All).
+  2. Open "LastTideLauncher.exe" if you have it, else "Last Tide.exe".
   3. Windows may say "Windows protected your PC", because the game is not signed by a company.
      If you got this from someone you trust, click "More info" and then "Run anyway".
 
@@ -33,5 +33,8 @@ If it runs badly
 If it will not start
   Update your graphics driver first. That fixes most of it.
 
-This version does not update itself. When there is a new one, delete this folder and take the new zip.
+Updates
+  LastTideLauncher.exe keeps the game up to date: open that instead, and press Enter game when it says so.
+  Put it in this folder, and it only fetches what changed. Get it from github.com/Jelmz/last-tide, under Releases.
+
 Your name and settings are kept in %LOCALAPPDATA%\LastTide, so they stay.

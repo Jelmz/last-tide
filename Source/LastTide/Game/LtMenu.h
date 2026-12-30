@@ -33,6 +33,7 @@ public:
 	FString Said() const; // every button there is, for the tests
 
 	FString Note; // what the main menu has to tell you
+	int32 Newer = 0; // a build that came out since this one
 	EOver Over = EOver::None;
 
 private:
@@ -45,6 +46,7 @@ private:
 	void Zone(double K = 1, FVector2D At = FVector2D::ZeroVector); // what follows is this much larger, growing out of this place
 	void Go(ENav N); // to the next button that way
 	void Ask(); // for the leaderboard
+	void News(); double NewsAt = -1e9; TSharedPtr<bool> NewsAsked;
 
 	// ---- Pieces ----
 	bool Hot(const FString& Id, const FBox2D& B); // true when it has just been clicked

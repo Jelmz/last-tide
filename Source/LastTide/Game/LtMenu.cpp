@@ -1,4 +1,5 @@
 #include "LtMenu.h"
+#include "LtBuild.h"
 #include "LtHands.h"
 #include "LtPrefs.h"
 #include "HAL/PlatformApplicationMisc.h"
@@ -26,7 +27,7 @@ namespace
 }
 
 // ---- Turning the pages ----
-void FLtMenu::Fresh() { PageAge = 0; Field.Reset(); Shut(); bAsk = true; }
+void FLtMenu::Fresh() { PageAge = 0; Field.Reset(); Shut(); bAsk = true; if (!Note.IsEmpty()) NewsAt = -1e9; if (H.Stage == ELtStage::Menu) News(); }
 void FLtMenu::Open(EOver O)
 {
 	if (O == EOver::Settings && Over != EOver::Settings) { bFromPause = Over == EOver::Pause; Tab = 0; }
@@ -287,6 +288,12 @@ void FLtMenu::MainPage()
 	if (Entry(TEXT("board"), L, 812, TEXT("Leaderboard"), false, .26)) Then([this] { Open(EOver::Board); });
 	if (Entry(TEXT("settings"), L, 870, TEXT("Settings"), false, .31)) Then([this] { Open(EOver::Settings); });
 	if (Entry(TEXT("exit"), L, 928, TEXT("Exit game"), false, .36)) Then([this] { H.Quit(); });
+	if (Newer)
+	{
+		const bool bHelp = !H.Launcher.IsEmpty(); if (bHelp && Button(TEXT("renew"), L + 4, 1002, 226, 42, TEXT("Restart and update"))) Then([this] { H.Renew(); });
+		if (P) P->Text(ELtFace::Bold, { L + (bHelp ? 254 : 0), 1030 }, FString::Printf(bHelp ? TEXT("Build %d is out") : TEXT("Build %d is out. Close the game and open the launcher to get it."), Newer), 20, Gold, 0, 3, Shadow);
+	}
+	else if (P) P->Text(ELtFace::Body, { L, 1030 }, FString::Printf(TEXT("Build %d"), LtBuild::Number), 17, Hex(0x9a8e78), 0, 3, Shadow);
 
 	Zone(Ku, { Wide, 0 }); Best(X0, W, 1 - Ease(FilmK)); Show(X0, W, FilmK);
 
@@ -378,6 +385,18 @@ void FLtMenu::Ask()
 		for (const Json& Q : J["top"].A) { Rows.Add(Read(Q)); bMineShown |= Rows.Last().bYou; } if (J["me"]) { Mine = Read(J["me"]); bMine = true; } Board = EBoard::Ready; BoardAge = 0; Roll = 0;
 	});
 	if (!R->ProcessRequest()) Board = EBoard::Failed;
+}
+// A build can come out while you play. The main menu says so, and the launcher fetches it.
+void FLtMenu::News()
+{
+	if (H.Herald.IsEmpty() || H.Now - NewsAt < 300) return; NewsAt = H.Now; NewsAsked = MakeShared<bool>(true);
+	const FHttpRequestRef R = FHttpModule::Get().CreateRequest(); R->SetURL(FString::Printf(TEXT("%s?t=%lld"), *H.Herald, FDateTime::UtcNow().ToUnixTimestamp())); R->SetVerb(TEXT("GET")); R->SetTimeout(20);
+	R->OnProcessRequestComplete().BindLambda([this, W = TWeakPtr<bool>(NewsAsked)](FHttpRequestPtr, FHttpResponsePtr A, bool bOk)
+	{
+		if (!W.IsValid() || !bOk || !A || A->GetResponseCode() != 200) return; const TArray<uint8>& B = A->GetContent(); const Json J = Json::Parse(std::string_view(reinterpret_cast<const char*>(B.GetData()), size_t(B.Num())));
+		if (J["game"].S == "last-tide-unreal") Newer = J["build"].Int() > LtBuild::Number ? J["build"].Int() : 0;
+	});
+	R->ProcessRequest();
 }
 void FLtMenu::BoardPage()
 {

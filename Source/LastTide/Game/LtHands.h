@@ -52,6 +52,7 @@ public:
 	void Join(const FString& Mode, const FString& Code); // Mode: empty for anyone's match, "create" or "code"
 	void Present(lt::Cls Kind, bool bNew); // a fighter steps up in the menu and shows a move
 	void Quit();
+	void Renew(); // hand over to the launcher, which fetches the newest build and starts it
 	void Say(const std::string& Text) { Line.Say(Text); }
 	void Sound(const TCHAR* Name, float Db);
 	void Apply(); // the settings
@@ -71,9 +72,10 @@ public:
 	FString Banner;
 	TArray<FLtNumber> Numbers; TArray<FLtNote> Feed; FLtTally Tally; FLtPulse Pulse[5]; TMap<int32, FVector2D> Soft;
 	FVector2D Mouse = FVector2D::ZeroVector;
+	FString Launcher, Herald; // where the launcher that started the game is, and where to ask for a newer build
 	UPROPERTY() TMap<FString, TObjectPtr<UTexture2D>> Icons;
 	TUniquePtr<FLtMenu> Menu;
-	bool bFilm = false; // a film of the skills is being made: no display over it
+	bool bFilm = false, bBare = false; // a film of the skills is being made, or a picture: no display over it
 	bool Paged() const { return Stage != ELtStage::Play || Menu->Over != FLtMenu::EOver::None; } // the mouse belongs to a page, not to the fight
 
 private:
@@ -130,6 +132,7 @@ private:
 	bool bScript = false, bReal = false, bPress = false, bGrip = false; FKey Lift; double From = 0, Spent = 0; int32 Frames = 0, Jumps = 0; double Dealt[5] = {}; int32 Turn = -1; FString Out;
 	TArray<double> Shots, Left; TArray<lt::Cls> Queue;
 	double Gpu = 0, Cpu = 0, Pace = 0, Real = 0, Slow = 0, WorstGap = 0; int32 Seen = 0; FVector2D LastPos = FVector2D::ZeroVector;
+	TArray<FVector2D> Posed; // several fighters on the menu's stage, for a picture: how far to the right and how far back each one is
 	TArray<FString> Do; int32 DoAt = 0; double DoFrom = -1, FightAt = 0; bool bFighting = false; int32 Heard = 0, Steps_ = 0, Fixes = 0, BigFixes = 0; double WorstFix = 0; double MeasGpu = 0, MeasCpu = 0, MeasWall = 0, MeasWorst = 0; int32 MeasN = 0; double Leapt[8] = { -9, -9, -9, -9, -9, -9, -9, -9 };
 };
 

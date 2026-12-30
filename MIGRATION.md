@@ -80,7 +80,7 @@ Every step is judged on pictures from the same three views as the Godot baseline
 
 | In the Godot game | In Unreal |
 |---|---|
-| Launcher and updater | Not built. A new version means a new zip |
+| Launcher and updater | Built, not live yet: see "The launcher" below |
 
 Different on purpose: the first start copies the name, player id and fighter from the Godot game's settings, so the leaderboard place carries over. The Godot file is only read.
 
@@ -126,7 +126,7 @@ What friends get: a folder with `Last Tide.exe`, a how-to and the credits. Nothi
 ```
 Build.bat LastTide Win64 Shipping -Project=...LastTide.uproject
 RunUAT.bat BuildCookRun -project=...LastTide.uproject -noP4 -platform=Win64 -clientconfig=Shipping -skipbuild -nocompileeditor -cook -map=/Game/Maps/Night -stage -pak -iostore -compressed -archive -archivedirectory=PACKAGE -applocaldirectory=ENGINE/Binaries/ThirdParty/AppLocalDependencies -nodebuginfo -unattended
-python Tools/package/pack.py PACKAGE/Windows "Last Tide for friends" "Last Tide (Unreal test 1)"
+python Tools/package/pack.py PACKAGE/Windows "Releases/build 2"
 ```
 
 `Tools/package/art.py` makes the icon and the start-up picture. The skill films (`Content/Clips`, made by `-ltfilm=all`) have to be there first.
@@ -134,6 +134,29 @@ python Tools/package/pack.py PACKAGE/Windows "Last Tide for friends" "Last Tide 
 A finished build keeps no log, so in a test (`-ltout=NAME`) the game writes what it has to say to `Saved/Film/NAME.log`. `-UserDir=FOLDER` keeps a test out of the player's own folder, `%LOCALAPPDATA%/LastTide`.
 
 On the first start the game times the menu for two seconds and picks a graphics level (`ALtHands::Suit`). It goes by the quicker frames, lifts any frame limit meanwhile, and leaves alone whoever has settings already. `suit.txt` with `-ltsuit` tries it.
+
+## The launcher
+
+`Tools/launcher` is a small Windows program (C#, nothing to install) that players open instead of the game. It asks which build is the newest, fetches what is missing, and only then offers **Enter game**.
+
+- **The list** is `manifest.json` on the `unreal-live` branch, which holds nothing else. Changing it is what puts a build live; pushing to `unreal` never does. It names the first full zip, one update file for each build since, and every file's size and sum.
+- **The files** are on GitHub releases marked as pre-releases, so the Godot launcher, which follows the newest ordinary release, never sees them.
+- **An update file** holds only what changed between two builds. `Make.exe patch` writes it and makes the new files from it once to be sure.
+- **Safe to cut off:** new files are made beside the old ones and checked against their sums. Only then are they swapped in, and an interrupted swap is finished on the next start. A download carries on where it stopped. A damaged game is fetched again whole.
+- **Going back:** put the last `manifest.json` back. Launchers then take players back to that build.
+- **Itself:** raise `Updater.Version` when the launcher changes, and everyone's replaces itself.
+
+To put a build out: raise `LtBuild::Number`, build and pack as above, then
+
+```
+Tools/launcher/build.bat
+Intermediate/launcher/Tests.exe Intermediate/launcher
+python Tools/package/release.py "Releases/build 2/Last Tide" "Releases/build 3/Last Tide" "To upload/build 3" unreal-build-3 "What is new|on a few lines" LAST_MANIFEST.json
+```
+
+Upload the update file to a pre-release with that tag, check it arrived whole, then push the new `manifest.json` to `unreal-live`. Keep each build's folder: the next update is made from it.
+
+The launcher keeps the game in `%LOCALAPPDATA%/Programs/Last Tide`, or uses the folder it lies in if the game is there. `--picture=FOLDER` draws its pages to files, `--quiet` updates without a window, `--home=` and a `--feed=` on this computer are for tests. The game gets `-ltlauncher=` from it, and with that the main menu can offer **Restart and update** when a newer build is out.
 
 ## Known risks
 
