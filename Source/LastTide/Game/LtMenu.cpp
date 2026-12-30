@@ -340,7 +340,7 @@ void FLtMenu::LobbyPage()
 	if (P) { P->A = Came(0, .25); Drift(); Dark(Wide, Wide * .30, .80); P->Fall(800, 280, Fade(Ink, 0), Fade(Ink, .6)); P->A = Came(0, .25); } Sheet(TEXT("lobby"), 760, true); Head(R.Public ? FString(TEXT("Gathering crews")) : TEXT("Room ") + Str(R.Code), 54);
 	FString Say; if (R.Go) Say = FString::Printf(TEXT("Everyone is ready. Starting in %d."), R.Wait); else if (!R.Able) Say = TEXT("Without bots, both crews need at least one person.");
 	else if (R.Public) Say = FString::Printf(TEXT("%d of %d ready. Starts when everyone is, or in %d for those who are. Bots take the empty places."), Ready, All, R.Wait); else Say = FString::Printf(TEXT("%d of %d ready. It starts when everyone is.%s"), Ready, All, bHost ? TEXT(" Share the code first.") : TEXT(""));
-	Para(SheetX, SheetW, Say, 19, Bone); Y += 2; Para(SheetX, SheetW, FString::Printf(TEXT("First crew to win %d rounds takes the match. %s"), R.Goal, R.Bots ? TEXT("Bots fill the empty places.") : TEXT("No bots: only the people here fight.")), 17, Dim); Y += 14;
+	Para(SheetX, SheetW, Say, 19, Bone); Y += 2; Para(SheetX, SheetW, FString::Printf(TEXT("First crew to win %d rounds takes the match. %s"), R.Goal, R.Public ? TEXT("") : R.Bots ? TEXT("Bots fill the empty places.") : TEXT("No bots: only the people here fight.")), 17, Dim); Y += 14;
 	const double Top = Y, W = (SheetW - 18) / 2;
 	for (int32 T = 0; T < 2; T++)
 	{
@@ -349,7 +349,7 @@ void FLtMenu::LobbyPage()
 		for (int32 I = 0; I < 4; I++, Y += 34)
 		{
 			if (!P) continue; if (I >= List.Num()) { P->Text(ELtFace::Body, { X + 22, Y + 22 }, R.Bots ? TEXT("Bot") : TEXT("Open place"), 19, Dim, 0, 0); continue; }
-			const Member& M = *List[I]; P->Icon(FString(TEXT("card_")) + ClsIds[int(M.C)], X + 20, Y + 1, 30, FLinearColor::White); P->Text(ELtFace::Body, { X + 58, Y + 22 }, FString::Printf(TEXT("%s%s, %s"), *Str(M.Name), M.You ? TEXT(" (you)") : TEXT(""), *Str(Classes[int(M.C)].Name)), 18, Bone, 0, 0); P->Text(ELtFace::Bold, { X + W - 18, Y + 22 }, M.Ready ? TEXT("Ready") : TEXT("Not ready"), 16, M.Ready ? Hex(0x7fe8b0) : Hex(0xffab5e), 2, 0);
+			const Member& M = *List[I]; P->Icon(FString(TEXT("card_")) + ClsIds[int(M.C)], X + 20, Y + 1, 30, FLinearColor::White); P->Text(ELtFace::Body, { X + 58, Y + 22 }, FString::Printf(TEXT("%s%s, %s"), *Str(M.Name), M.You ? TEXT(" (you)") : TEXT(""), *Str(Classes[int(M.C)].Name)), 18, Bone, 0, 0); P->Text(ELtFace::Bold, { X + W - 18, Y + 22 }, M.Ready ? TEXT("Ready") : TEXT("Not ready"), 17, M.Ready ? Hex(0x7fe8b0) : Hex(0xffab5e), 2, 0);
 		}
 	}
 	Y = Top + 206 + 16; const double Cw = (SheetW - 30) / 4; for (int32 I = 0; I < 4; I++) if (Button(FString(TEXT("cls_")) + ClsIds[I], SheetX + I * (Cw + 10), Y, Cw, 64, Str(Classes[I].Name), false, int32(Me->C) == I, FString(TEXT("card_")) + ClsIds[I])) Then([this, I] { FLtPrefs& F = FLtPrefs::Get(); F.Kind = Cls(I); F.Save(); H.Say(std::string("{\"t\":\"cls\",\"cls\":\"") + ClsIds[I] + "\"}"); H.Present(Cls(I), true); }); Y += 80;
@@ -444,7 +444,7 @@ void FLtMenu::SettingsPage()
 		Pick(TEXT("window"), TEXT("Window"), { TEXT("Fullscreen"), TEXT("Borderless fullscreen"), TEXT("Window") }, F.Window); Pick(TEXT("vsync"), TEXT("Vertical sync"), On, F.VSync);
 		static const TArray<int32> Caps = { 0, 60, 120, 144, 165, 240 }; int32 At = FMath::Max(0, Caps.Find(F.MaxFps)); const int32 Was = At; Pick(TEXT("max_fps"), TEXT("Frame rate limit"), { TEXT("None"), TEXT("60"), TEXT("120"), TEXT("144"), TEXT("165"), TEXT("240") }, At); if (At != Was) F.MaxFps = Caps[At];
 		Level(TEXT("bright"), TEXT("Brightness"), F.Bright, .6, 1.6); const auto Look = [this] { FLtPrefs::Get().Save(); H.Apply(); };
-		Label(TEXT("Quality")); if (const int32 N = Choice(TEXT("quality"), Cx, Y, Cw, { TEXT("Low"), TEXT("Medium"), TEXT("High"), TEXT("Ultra"), TEXT("Custom") }, F.Quality); N >= 0) { if (N == 4) F.Mine(); else F.Quality = N; Then(Look); } Y += 50;
+		Label(TEXT("Quality")); if (const int32 N = Choice(TEXT("quality"), Cx, Y, Cw, { TEXT("Low"), TEXT("Medium"), TEXT("High"), TEXT("Ultra"), TEXT("Custom") }, F.Quality); N >= 0) { if (N == 4) F.Custom(); else F.Quality = N; Then(Look); } Y += 50;
 		if (P) P->Rect(SheetX + 6, Y + 5, SheetW - 26, 1, Hex(0xfff3df, .14)); Y += 14;
 		for (int32 I = 0; I < LtGfx::Count; I++) { const FLtGfx& Q = FLtPrefs::Gfx()[I]; Label(Q.Label); if (const int32 N = Choice(FString(TEXT("gfx_")) + Q.Id, Cx, Y, Cw, Q.Of, F.Has(I)); N >= 0) { F.Choose(I, N); Then(Look); } Y += 50; }
 		Y += 6; Para(SheetX + 6, SheetW - 40, TEXT("Quality sets everything below it at once. Change one of them by itself and Quality becomes Custom. If fights are not smooth, lower Render resolution first, then Shadows."), 17, Dim);

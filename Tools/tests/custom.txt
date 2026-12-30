@@ -1,0 +1,26 @@
+# What you set part by part is still there after a walk through the levels. Look for quality=4, gfx_edges=3 and gfx_bloom=0 in the settings file afterwards.
+until menu
+wait 1
+gfx quality 3
+click settings
+wait .5
+click gfx_edges_back
+wait .3
+gfx bloom 0
+wait .3
+shot 1_mine
+click quality
+wait .3
+click quality
+wait .3
+shot 2_medium
+click quality
+wait .3
+click quality
+wait .3
+click quality
+wait .5
+shot 3_mine_again
+click done
+wait .3
+quit

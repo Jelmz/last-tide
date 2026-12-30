@@ -38,7 +38,7 @@ const TArray<FLtGfx>& FLtPrefs::Gfx()
 	return A;
 }
 void FLtPrefs::Mine() { for (int32 I = 0; I < LtGfx::Count; I++) Fine[I] = Has(I); Quality = 4; }
-void FLtPrefs::Choose(int32 Part, int32 To) { Mine(); Fine[Part] = FMath::Clamp(To, 0, Gfx()[Part].Of.Num() - 1); }
+void FLtPrefs::Choose(int32 Part, int32 To) { Mine(); bFine = true; Fine[Part] = FMath::Clamp(To, 0, Gfx()[Part].Of.Num() - 1); }
 double FLtPrefs::Drawn(int32 High) const { static const double L[] = { 720, 900, 1080, 1260, 1440, 1e6 }; return FMath::Clamp(L[Has(LtGfx::Lines)], High * .5, double(High)); }
 void FLtPrefs::Outlined(UMeshComponent* M) { M->SetOverlayMaterialMaxDrawDistance(Get().Has(LtGfx::Outline) ? 0 : 1); } // 0 is however far, 1 is a centimetre: never
 FString FLtPrefs::Called(const FKey& K)
@@ -61,7 +61,7 @@ void FLtPrefs::Load()
 		else if (K == TEXT("window")) Window = Int(0, 2); else if (K == TEXT("vsync")) VSync = Int(0, 1); else if (K == TEXT("max_fps")) MaxFps = Int(0, 1000); else if (K == TEXT("quality")) Quality = Int(0, 4); else if (K == TEXT("suited")) bSuited = Int(0, 1) == 1;
 		else if (K == TEXT("bright")) Bright = Num(.6, 1.6); else if (K == TEXT("ui_scale")) UiScale = Num(.7, 1.4); else if (K == TEXT("master")) Master = Num(0, 1); else if (K == TEXT("music")) Music = Num(0, 1); else if (K == TEXT("sfx")) Sfx = Num(0, 1);
 		else if (K == TEXT("mute")) bMute = Int(0, 1) == 1; else if (K == TEXT("lock_cursor")) bLock = Int(0, 1) == 1; else if (K == TEXT("shake")) bShake = Int(0, 1) == 1; else if (K == TEXT("fps")) bFps = Int(0, 1) == 1;
-		else if (K.StartsWith(TEXT("gfx_"))) { for (int32 I = 0; I < LtGfx::Count; I++) if (K.Mid(4) == Gfx()[I].Id) Fine[I] = Int(0, Gfx()[I].Of.Num() - 1); }
+		else if (K.StartsWith(TEXT("gfx_"))) { for (int32 I = 0; I < LtGfx::Count; I++) if (K.Mid(4) == Gfx()[I].Id) { bFine = true; Fine[I] = Int(0, Gfx()[I].Of.Num() - 1); } }
 		else if (K.StartsWith(TEXT("slots_"))) { FString A, B; const int32 C = FMath::Clamp(FCString::Atoi(*K.Mid(6)), 0, 3); if (V.Split(TEXT(","), &A, &B)) Use[C] = { FMath::Clamp(FCString::Atoi(*A), 0, Classes[C].Skills - 1), FMath::Clamp(FCString::Atoi(*B), 0, Classes[C].Skills - 1) }; }
 		else if (K.StartsWith(TEXT("key_"))) { if (FKey* Q = Keys.Find(FName(*K.Mid(4)))) { const FKey N{ FName(*V) }; *Q = V.IsEmpty() ? EKeys::Invalid : N.IsValid() ? N : *Q; } }
 	}
@@ -91,7 +91,7 @@ void FLtPrefs::Save() const
 	TArray<FString> L; const auto Put = [&L](const TCHAR* K, const FString& V) { L.Add(FString(K) + TEXT("=") + V); }; const auto Num = [](double V) { return FString::SanitizeFloat(V); };
 	Put(TEXT("name"), Name); Put(TEXT("id"), Id); Put(TEXT("server"), Server); Put(TEXT("fighter"), FString::FromInt(int32(Kind))); Put(TEXT("window"), FString::FromInt(Window)); Put(TEXT("vsync"), FString::FromInt(VSync)); Put(TEXT("max_fps"), FString::FromInt(MaxFps)); Put(TEXT("quality"), FString::FromInt(Quality)); Put(TEXT("suited"), FString::FromInt(bSuited || Quality != 3));
 	Put(TEXT("bright"), Num(Bright)); Put(TEXT("ui_scale"), Num(UiScale)); Put(TEXT("master"), Num(Master)); Put(TEXT("music"), Num(Music)); Put(TEXT("sfx"), Num(Sfx)); Put(TEXT("mute"), FString::FromInt(bMute)); Put(TEXT("lock_cursor"), FString::FromInt(bLock)); Put(TEXT("shake"), FString::FromInt(bShake)); Put(TEXT("fps"), FString::FromInt(bFps));
-	for (int32 I = 0; I < LtGfx::Count; I++) L.Add(FString::Printf(TEXT("gfx_%s=%d"), Gfx()[I].Id, Fine[I]));
+	if (bFine || Quality == 4) for (int32 I = 0; I < LtGfx::Count; I++) L.Add(FString::Printf(TEXT("gfx_%s=%d"), Gfx()[I].Id, Fine[I]));
 	for (int32 I = 0; I < 4; I++) L.Add(FString::Printf(TEXT("slots_%d=%d,%d"), I, Use[I].Left, Use[I].Right));
 	for (const auto& Q : Keys) L.Add(FString::Printf(TEXT("key_%s=%s"), *Q.Key.ToString(), Q.Value.IsValid() ? *Q.Value.ToString() : TEXT("")));
 	FFileHelper::SaveStringArrayToFile(L, *File(), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);

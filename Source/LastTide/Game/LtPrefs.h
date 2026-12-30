@@ -23,9 +23,10 @@ struct FLtPrefs
 	lt::Slots Use[4];
 	TMap<FName, FKey> Keys;
 	int32 Window = 1, VSync = 0, MaxFps = 0, Quality = 3; // 4: Custom, every part as in Fine
-	int32 Fine[LtGfx::Count] = {};
+	int32 Fine[LtGfx::Count] = {}; bool bFine = false; // whether Fine was ever chosen, part by part
 	int32 Has(int32 Part) const { return Quality < 4 ? Gfx()[Part].At[Quality] : Fine[Part]; }
 	void Mine(); // go on from the level that is set, as Custom
+	void Custom() { if (bFine) Quality = 4; else Mine(); } // back to what was chosen before, which the levels in between leave alone
 	void Choose(int32 Part, int32 To); // one part, leaving the others as they are
 	double Drawn(int32 High) const; // how many lines are really drawn on a screen this tall
 	double Bright = 1, UiScale = 1, Master = 1, Music = 1, Sfx = 1;
