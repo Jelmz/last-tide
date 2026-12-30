@@ -37,3 +37,5 @@ The bodies, skeletons and every movement come from `Import/fighters/*.glb`. What
 ## The mirror in the water
 
 `python3 Tools/look/pools.py land.glb [picture]` finds the pools in the ground and writes `Source/LastTide/Game/LtPools.h`, so the game only draws the mirror while water is in sight. In the viewer, `mirror=1` shows it.
+
+The launcher's background is the four of them on the shore, drawn by the viewer at twice its size: `pack.py shore.png w=3840 h=2160 ss=2 far=125 who=mill eye=-61.3,1.45,16.2 to=-65.55,2.05,9.75 at=-65.0,9.6 yaw=.95 'more=sea:-1.25:.75:-.1;fossil:1.5:.95:-.5;lamp:2.75:1.2:-.8'`, saved as `Tools/launcher/back.jpg`. `crowd.py` (`crowd=sea part=1 zoom=.42 at=2,3`) puts one fighter where three of the other crew's skills land, to see whether they can still be made out; `part` is how far the water has opened.

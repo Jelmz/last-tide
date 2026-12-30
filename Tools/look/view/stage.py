@@ -24,6 +24,9 @@ def shape(name, at, kind, foe, *q, yaw=0., s=1., up=0., tip=False):
 STAND = np.array([-75.39, -45.71])
 if A.get('who', 'mill') != 'none': who, clip, fr = (A.get('who', 'mill') + ',idle,10').split(',')[:3]; hero(who, clip, fr, 0, 0, float(A.get('yaw', 0)), TEAMS[0], np.array(list(map(float, A['at'].split(',')))))
 
+if 'more' in A: # others beside the first: who:metres to the right:metres back:turn
+    f_w = (TO - EYE)[[0, 2]]; f_w = f_w / np.hypot(*f_w); r_t = np.array([-f_w[1], f_w[0]]); base_ = np.array(list(map(float, A['at'].split(','))))
+    for q in A['more'].split(';'): c_, r_, b_, y_ = q.split(':'); hero(c_, 'idle', 10, 0, 0, float(A.get('yaw', 0)) + float(y_), TEAMS[0], base_ + r_t * float(r_) + f_w * float(b_))
 if 'sun' not in A or A.get('disc', '1') != '0': # the low sun behind them, a sheet standing far out at sea
     TINT = dict(mill='c8324a', lamp='2f7ae0', sea='17a09a', fossil='8a4a6e')[A.get('who', 'mill').split(',')[0]]
     ax, ay, dist, size = map(float, A.get('dusk', '-.13,.10,260,88').split(',')); fw = TO - EYE; fw /= np.linalg.norm(fw); rt = np.cross(fw, [0, 1, 0]); rt /= np.linalg.norm(rt); up = np.cross(rt, fw); tn = math.tan(math.radians(15)); c = EYE + (fw + rt * ax * tn * 16 / 9 + up * ay * tn) * dist

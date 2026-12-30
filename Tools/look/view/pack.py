@@ -82,6 +82,7 @@ for l in data['lights']:
     cold = l['color'] == '8ce6bf'; lights.append([l['at'][0], l['at'][2], l['at'][1], l['energy'] * (9 if cold else 7), '22e8cc' if cold else 'ff8c38', l['range'] * 1.1])
 if 'clip' in A: exec(open('clip.py').read())
 elif STAGE: exec(open('stage.py').read())
+elif 'crowd' in A: exec(open('crowd.py').read())
 elif A.get('heroes', '1') != '0' and os.path.exists('fight.py'): exec(open('fight.py').read())
 # ---- soft shade at the foot of whatever stands on the ground
 if not os.path.exists(G + 'shade.png'):

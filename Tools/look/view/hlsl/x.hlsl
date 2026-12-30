@@ -31,5 +31,8 @@ float4 main(In i) : SV_Target0
 #elif KIND == 11
 	return LtDusk(i.uv, float3(foe, seed, a), b, t, Brush, S);
 #endif
+#if KIND == 0 || KIND == 2 || KIND == 7
+	o = LtParted(o, foe, i.wp, P[4], P[5], v, t, Brush, S);
+#endif
 	if (o.a < .004) discard; o.rgb *= 1.2; return float4(o.rgb * o.a, o.a);
 }
