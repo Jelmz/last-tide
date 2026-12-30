@@ -3,6 +3,7 @@
 #include "LtHands.h"
 #include "LtPrefs.h"
 #include "HAL/PlatformApplicationMisc.h"
+#include "Misc/DateTime.h"
 #include "HttpModule.h"
 #include "Interfaces/IHttpRequest.h"
 #include "Interfaces/IHttpResponse.h"

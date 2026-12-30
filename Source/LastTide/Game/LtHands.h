@@ -67,11 +67,12 @@ public:
 	FLtEye Eye; double Zoom = 1; // Zoom: how near the match is seen from, for films and tests
 	double Now = 0, BannerA = 0, Veil = 1, Fps = 0, NextAt = 0, AgainAt = 0;
 	bool bNet = false, bRoom = false, bFinished = false;
-	int32 Hover = -1, Wins[2] = { 0, 0 }, Goal = 5, Round = 1; // Wins: yours first
+	int32 Hover = -1, AimAt = -1, Wins[2] = { 0, 0 }, Goal = 5, Round = 1; // Wins: yours first
 	lt::Cls Mine = lt::Cls::Mill;
 	FString Banner;
 	TArray<FLtNumber> Numbers; TArray<FLtNote> Feed; FLtTally Tally; FLtPulse Pulse[5]; TMap<int32, FVector2D> Soft;
 	FVector2D Mouse = FVector2D::ZeroVector;
+	double AimK = 0; // how far the water has parted for whoever you aim at (AimAt)
 	FString Launcher, Herald; // where the launcher that started the game is, and where to ask for a newer build
 	UPROPERTY() TMap<FString, TObjectPtr<UTexture2D>> Icons;
 	TUniquePtr<FLtMenu> Menu;

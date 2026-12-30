@@ -337,7 +337,9 @@ void ALtHands::Frame(float Dt)
 	const View& V = Game.Shown; for (int32 I = 0; I < Fighters.Num() && I < int32(V.U.size()); I++) if (Fighters[I]) Fighters[I]->Show(V.U[I], Dt);
 	Watching(Dt); Fx->Frame(V, Game, Fighters, Dt, Eye.P, Focus); Noise->Frame(V, Dt, Eye.P, Focus); Flames(); Warmth();
 	Hover = Game.bOwn && !Paged() ? PickAt(Mouse) : -1; CurrentMouseCursor = Paged() ? (Menu->Pointing() ? EMouseCursor::Hand : EMouseCursor::Default) : Game.Locked >= 0 ? EMouseCursor::GrabHandClosed : Hover >= 0 ? EMouseCursor::Crosshairs : EMouseCursor::Default; Words(Dt); // red over an enemy, with a ring once locked on
-	Sea = bRoom ? Arena + 1.5 : TideRadius(V.K) + (V.K > Tide::Start ? 0 : 1.5); if (World) { UKismetMaterialLibrary::SetVectorParameterValue(this, World, TEXT("Hero"), FLinearColor(Focus.X, Focus.Y, Game.bOwn ? Focus.Z : -99999, 0)); UKismetMaterialLibrary::SetScalarParameterValue(this, World, TEXT("Tide"), Sea); }
+	Sea = bRoom ? Arena + 1.5 : TideRadius(V.K) + (V.K > Tide::Start ? 0 : 1.5); if (World) { UKismetMaterialLibrary::SetVectorParameterValue(this, World, TEXT("Hero"), FLinearColor(Focus.X, Focus.Y, Game.bOwn ? Focus.Z : -99999, Game.bOwn ? 1 : 0)); UKismetMaterialLibrary::SetScalarParameterValue(this, World, TEXT("Tide"), Sea); }
+	const int32 Want = Game.Locked >= 0 ? Game.Locked : Hover; if (Want != AimAt) { AimK = Toward(AimK, 0, Dt * 9); if (AimK <= 0) AimAt = Want; } else AimK = Toward(AimK, AimAt >= 0 ? 1 : 0, Dt * 7); // water in the way of whoever you aim at opens and closes, it does not pop
+	if (World && Fighters.IsValidIndex(AimAt) && Fighters[AimAt]) { const FVector A = Fighters[AimAt]->GetActorLocation(); UKismetMaterialLibrary::SetVectorParameterValue(this, World, TEXT("Aim"), FLinearColor(A.X, A.Y, A.Z, AimK)); } else if (World) UKismetMaterialLibrary::SetVectorParameterValue(this, World, TEXT("Aim"), FLinearColor(0, 0, -99999, 0));
 }
 // Behind the menu and the lobby: whoever you picked, on the shore, with the sun low behind them. In a lobby they stand to the left of the page.
 void ALtHands::Idle(float Dt)

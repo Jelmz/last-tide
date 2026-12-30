@@ -9,6 +9,17 @@ LtInks LtInksOf(float foe, float sea = 0) // sea: the green water of the Sea Cha
 }
 float3 LtFour(float v, LtInks k, float a, float b, float c) { float w = max(.012, fwidth(v)); float3 o = lerp(k.dark, k.mid, smoothstep(a - w, a + w, v)); o = lerp(o, k.light, smoothstep(b - w, b + w, v)); return lerp(o, k.foam, smoothstep(c - w, c + w, v)); }
 
+// ---- The other crew's water parts where it passes in front of you, or of whoever you aim at: a fight must never hide the two it is about.
+// 0 where it is out of the way, 1 right in front. All in metres; who: where their feet are, and how far it has parted for them; to: towards the eye.
+float LtParting(float3 at, float4 who, float3 to)
+{
+	float3 d = at - who.xyz - float3(0, 0, 1.2); float ahead = dot(d, to); float3 s = d - to * ahead; float up = s.z / sqrt(max(.05, 1 - to.z * to.z)), side = sqrt(max(0, dot(s, s) - up * up)); return (1 - smoothstep(.62, 1.25, length(float2(side / .80, up / 1.35)))) * smoothstep(-.1, .45, ahead) * who.w;
+}
+float4 LtParted(float4 c, float foe, float3 at, float4 me, float4 aim, float3 to, float t, Texture2D Brush, SamplerState S)
+{
+	float2 q = float2(dot(at.xy, normalize(float2(-to.y, to.x) + 1e-5)), at.z); float s = Brush.Sample(S, float2(q.x * .30 + q.y * .06, q.y * .07 - t * .22)).g * .7 + Brush.Sample(S, float2(q.x * .55, q.y * .12 - t * .4)).r * .3, lim = max(LtParting(at, me, to), LtParting(at, aim, to)) * step(.5, foe) * 1.02, left = s - lim;
+	c.rgb = lerp(c.rgb, LtInksOf(foe).foam * 1.2, smoothstep(.07, .035, left) * step(.10, lim)); c.a *= saturate(step(0, left) + step(lim, 0)); return c; // foam along the tear
+}
 // ---- Water winding up a funnel: long strokes round it, gaps you can see the fight through
 float4 LtSpunWater(float2 uv, float foe, float sea, float seed, float swirl, float twist, float density, float t, float front, float nv, Texture2D Brush, SamplerState S)
 {

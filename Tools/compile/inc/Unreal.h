@@ -27,6 +27,9 @@ struct FIntPoint { int32 X = 0, Y = 0; FIntPoint() {} FIntPoint(int32 x, int32 y
 struct FVector3f { float X = 0, Y = 0, Z = 0; FVector3f() {} explicit FVector3f(const FVector& v) : X(v.X), Y(v.Y), Z(v.Z) {} FVector3f(float x, float y, float z) : X(x), Y(y), Z(z) {} FVector3f operator+(FVector3f o) const { return { X + o.X, Y + o.Y, Z + o.Z }; } FVector3f operator-(FVector3f o) const { return { X - o.X, Y - o.Y, Z - o.Z }; } FVector3f operator*(float k) const { return { X * k, Y * k, Z * k }; } };
 template<class... T> struct TTuple : std::tuple<T...> { using std::tuple<T...>::tuple; template<int I> const auto& Get() const { return std::get<I>(*this); } template<int I> auto& Get() { return std::get<I>(*this); } };
 template<class... T> TTuple<T...> MakeTuple(T... a) { return TTuple<T...>(a...); }
+struct FProcHandle { bool IsValid() const { return false; } };
+struct FPlatformProcess { static FProcHandle CreateProc(const TCHAR* Url, const TCHAR* Parms, bool bLaunchDetached, bool bLaunchHidden, bool bLaunchReallyHidden, uint32* OutProcessID, int32 PriorityModifier, const TCHAR* OptionalWorkingDirectory, void* PipeWriteChild, void* PipeReadChild = nullptr) { return {}; } };
+struct FDateTime { static FDateTime UtcNow() { return {}; } int64 ToUnixTimestamp() const { return 0; } };
 struct FPlatformTime { static double Seconds() { return 0; } static uint64 Cycles64() { return 0; } static double ToMilliseconds64(uint64) { return 0; } static uint32 Cycles() { return 0; } static float ToMilliseconds(uint32) { return 0; } };
 struct FPlatformMisc { static FString GetEnvironmentVariable(const char*) { return {}; } }; struct FChar { static bool IsAlnum(char) { return false; } static bool IsDigit(char) { return false; } static bool IsAlpha(char) { return false; } static char ToUpper(char c) { return c; } };
 enum class EGuidFormats { Digits }; struct FGuid { static FGuid NewGuid() { return {}; } FString ToString(EGuidFormats) const { return {}; } };
