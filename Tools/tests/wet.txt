@@ -1,0 +1,10 @@
+# One quiet frame by a pool, piece by piece, with the mirror in it: read it with Tools\costs.py
+until menu
+wait 2
+click practice
+until play
+stand 3.6 6.8
+wait 4
+do ProfileGPU
+wait 2
+quit

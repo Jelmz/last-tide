@@ -1,0 +1,12 @@
+# What a slow frame was doing: Unreal writes the whole list to the log (start with -ltwatch). Then what the mirror costs, piece by piece
+until menu
+wait 1
+bots 0
+until play
+wait 9
+do t.HitchFrameTimeThreshold 16
+do stat dumphitches
+measure fight 6
+do stat dumphitches
+wait 1
+quit

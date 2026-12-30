@@ -19,6 +19,7 @@ public:
 	virtual void BeginPlay() override;
 	// Once a frame, after the camera has moved. Lines: how high the main picture is drawn. Costs nothing while no water is in sight.
 	void Look(const FLtEye& Eye, double Tide, int32 Quality, double Lines);
+	bool bAllowed = true; // the tests turn it off to see what it costs
 
 private:
 	bool Wet(const FLtEye& Eye, double Tide) const;

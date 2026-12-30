@@ -85,4 +85,4 @@ struct FHitResult; struct APlayerController : AActor
 	bool WasInputKeyJustPressed(FKey) const { return false; } bool WasInputKeyJustReleased(FKey) const { return false; } bool IsInputKeyDown(FKey) const { return false; } bool ProjectWorldLocationToScreen(FVector, FVector2D&, bool = false) const { return false; } static void* StaticClass() { return nullptr; }
 };
 struct AGameModeBase : AActor { void *PlayerControllerClass, *DefaultPawnClass, *SpectatorClass, *HUDClass; };
-inline uint32 GGameThreadTime, GRenderThreadTime; inline uint32 RHIGetGPUFrameCycles(uint32 = 0) { return 0; }
+inline uint32 GGameThreadTime, GRenderThreadTime, GRHIThreadTime; inline uint32 RHIGetGPUFrameCycles(uint32 = 0) { return 0; }

@@ -78,6 +78,16 @@ float4 LtSlashed(float y, float k_, float foe, Texture2D Brush, SamplerState S, 
 	float sheet = k_ * 1.15 + st * .55 - y * .42 - .62, drops = step(.62 + .22 * (1 - k_), spot) * step(.12, k_) * step(y, .85); // whole near the sword, then only drops
 	return float4(o * lerp(1, 1.35, step(y, lip)), max(step(0, sheet), drops) * step(.015 + (big - .5) * .05, y) * step(y, .97));
 }
+// ---- What a lance tows behind it: a ribbon of rushing water, whole where it is fresh, then strings, then drops. x runs across it, d along it in metres, k 1 where it is oldest
+float4 LtTowed(float x, float k_, float foe, float d, float seed, Texture2D Brush, SamplerState S, float t)
+{
+	LtInks k = LtInksOf(foe); float big = Brush.Sample(S, float2(d * .085 + seed, .3 + seed)).g, y = x * 2 - 1 + (big - .5) * .55 * k_, e = abs(y);
+	float a = Brush.Sample(S, float2(d * .17 + seed - t * .10, y * .34 + .5 + seed)).r, b = Brush.Sample(S, float2(d * .40 + seed - t * .22, y * .72 + .31)).r, spot = Brush.Sample(S, float2(d * .62, y * .55 + seed)).b, st = a * .62 + b * .38;
+	float3 o = LtFour(st * .82 + (1 - e) * .26, k, .42, .62, .86); o = lerp(o, k.foam, smoothstep(.030, .012, abs(e - .58 - (a - .5) * .5)) * step(.38, b)); // two strings of foam run the length of it
+	o = lerp(o, lerp(k.dark, k.mid, step(.46, st)), smoothstep(.06, .40, k_) * .72);
+	float whole = .98 - k_ * 2.5 + (st - .5) * 1.7 - e * .55, drops = step(.70 + .16 * k_, spot) * step(.16, k_) * step(k_, .97);
+	return float4(o * lerp(1.45, .9, saturate(k_ * 5)), max(step(0, whole) * step(e, .88 + (b - .5) * .30), drops * step(e, .95)));
+}
 // ---- The water a spinning sword drags round with it: arms of a whirlpool on the ground, open between them so you can see who stands there
 float4 LtMaelstrom(float2 uv, float foe, float seed, float t, Texture2D Brush, SamplerState S)
 {

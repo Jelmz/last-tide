@@ -6,7 +6,9 @@
 #include "Engine/GameViewportClient.h"
 #include "IImageWrapper.h"
 #include "IImageWrapperModule.h"
+#include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
+#include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "Modules/ModuleManager.h"
 #include "ShaderCompiler.h"
@@ -61,6 +63,13 @@ void ALtHands::Cut()
 	{
 		if (I < Melt) { TArray<FColor>& A = Strip[I]; const TArray<FColor>& B = Strip[N + I]; const int32 K = (I + 1) * 256 / (Melt + 1); const auto Mix = [K](uint8 P, uint8 Q) { return uint8((P * (256 - K) + Q * K) >> 8); }; for (int32 Q = 0; Q < A.Num(); Q++) A[Q] = FColor(Mix(B[Q].R, A[Q].R), Mix(B[Q].G, A[Q].G), Mix(B[Q].B, A[Q].B), 255); } // the end melts into the beginning
 		Size += Film.Add_GetRef(Pack(Strip[I], FLtReel::W, FLtReel::H, 88)).Num();
+	}
+	FString Moment, MoA, MoB; if (FParse::Value(FCommandLine::Get(), TEXT("ltmoment="), Moment, false) && Moment.Split(TEXT(","), &MoA, &MoB) && N > 0)
+	{
+		constexpr int32 Sw = FLtReel::W, Sh = FLtReel::H; const int32 A = FMath::RoundToInt32(FCString::Atod(*MoA) * FLtReel::Rate), B = FMath::RoundToInt32(FCString::Atod(*MoB) * FLtReel::Rate); TArray<FColor> Sheet; Sheet.SetNumZeroed(Sw * 4 * Sh * 4);
+		for (int32 I = 0; I < 16; I++) { const TArray<FColor>& S = Strip[FMath::Clamp(A + I * (B - A) / 15, 0, N - 1)]; for (int32 Y = 0; Y < Sh; Y++) FMemory::Memcpy(&Sheet[((I >> 2) * Sh + Y) * Sw * 4 + (I & 3) * Sw], &S[Y * Sw], Sw * sizeof(FColor)); }
+		FFileHelper::SaveArrayToFile(Pack(Sheet, Sw * 4, Sh * 4, 90), *(FPaths::ProjectSavedDir() / TEXT("Film") / TEXT("moment_") + Name + TEXT(".jpg"))); UE_LOG(LogTemp, Display, TEXT("LT moment of %s"), *Name);
+		ToFilm.RemoveAt(0); bRolling = false; if (ToFilm.IsEmpty()) Quit(); return;
 	}
 	const bool bOk = N > 0 && FLtReel::Save(Name, Film);
 	if (N > 0) // eight moments of it, to look over

@@ -70,18 +70,17 @@ Every step is judged on pictures from the same three views as the Godot baseline
 2. Unreal project builds and opens; assets imported; same three views captured. **Done.**
 3. One fighter and the chapel shore brought to final quality. This sets the bar. *Begun: see "Still weak" below.*
 4. Playable practice room: input, camera, all four fighters, all skills. **Done.**
-5. Bot match, tide, HUD, sound. **Done.** Nobody has judged the sound by ear yet.
+5. Bot match, tide, HUD, sound. **Done.** Nobody has judged the sound by ear yet, or played by hand.
 6. Online play. **Built** and proven on a private copy of the server. On the live server only the leaderboard and opening a private room have been tried; no match with Godot players yet.
 7. Menus, settings, leaderboard, saves. **Built.** The missing parts are listed below.
-8. Whole island and all effects to the bar set in step 3.
+8. Whole island and all effects to the bar set in step 3. **Done**: the dark painted look runs in Unreal (`/Game/Maps/Night`), compared picture by picture with the targets.
 9. Performance, packaging, updater, full test pass, final report.
 
 ## Not carried over yet
 
 | In the Godot game | In Unreal |
 |---|---|
-| Skill clips when pointing at a skill in the menu | Written, not filmed: `-ltfilm=all` makes them and needs the graphics card. Until then the skill's picture stands in their place |
-| Launcher and updater | Comes with packaging |
+| Launcher and updater | Comes with packaging. `Content/Clips` (the skill films, 77 MB, made by `-ltfilm=all`) has to go into the package |
 
 Different on purpose: the first start copies the name, player id and fighter from the Godot game's settings, so the leaderboard place carries over. The Godot file is only read.
 
@@ -89,11 +88,11 @@ The main menu is new: whoever you pick stands among red lilies on the west shore
 
 The match display follows the menu: leaning tiles, one thin gold line, no gems. A small mouse on a skill shows which button casts it. A crewmate who is down keeps their name, greyed, and your own name is left off the map.
 
-The menus go further than Godot's here: arrows, Tab, Enter and Space reach and work every button, slider and key binding, and **Interface size** (Settings, Game, 70 to 140%) scales the match display as well as the pages. Parts that would run into each other stop growing first. Written and checked with `Tools/screens`; not yet run in Unreal.
+The menus go further than Godot's here: arrows, Tab, Enter and Space reach and work every button, slider and key binding, and **Interface size** (Settings, Game, 70 to 140%) scales the match display as well as the pages. Parts that would run into each other stop growing first. Checked with `Tools/screens` and in Unreal itself.
 
 ## How it feels
 
-Nothing about the fight itself changed: same numbers, same thirty steps a second. What changed is what happens between them. All of it is measured here, without Unreal, on the game's own code; **none of it has been seen running yet**.
+Nothing about the fight itself changed: same numbers, same thirty steps a second. What changed is what happens between them. The numbers are measured without Unreal, on the game's own code. It runs in Unreal and the teleport has been looked at frame by frame (`-ltfilm=mill_tele -ltmoment=.17,.7`); **nobody has felt it by hand yet**.
 
 | | Before | Now | Measured with |
 |---|---|---|---|
@@ -112,11 +111,13 @@ Nothing about the fight itself changed: same numbers, same thirty steps a second
 
 ## Water that mirrors
 
-The sea and the pools show the island upside down: `ALtMirror` draws the scene once more from under the water, small and without shadows or mist, and only while water is in sight. Low quality leaves it out. `Tools/look/pools.py` makes the map of where the pools are (`Game/LtPools.h`). Its price in frames is not known yet.
+The sea and the pools show the island upside down: `ALtMirror` draws the scene once more from under the water, small and without shadows or mist, and only while water is in sight. Low quality leaves it out. `Tools/look/pools.py` makes the map of where the pools are (`Game/LtPools.h`). On an RTX 4090 at 4K it costs about 1 ms, and only while water is in sight.
 
 ## Still weak
 
-Fighters near street lamps burn out to flat orange, and the lamp pools have a hard edge on the plaza. The open sea is flat. Stone looks too much like a photograph. Busy fights are hard to read. 4K speed last measured 78 to 95 frames a second against a target of 120.
+A big enemy wave smears a little at its edge while the camera pans fast. The Millwright is a bit pale from the match camera. When four enemies cast at one spot, their red water hides who stands in it.
+
+Speed on the RTX 4090 at 4K, drawn at 1440 lines and sharpened up: 150 to 175 frames a second in four-against-four fights with the card otherwise free, 102 to 118 with another game taking nearly half of it. Target 120. One or two frames in a five-second stretch still take 15 to 25 ms. Not measured on a weaker card.
 
 ## Known risks
 

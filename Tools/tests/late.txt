@@ -1,6 +1,6 @@
-# Coming into a match that is already going, playing on from a bot, then the leaderboard. Run the server with late=1 quickWait=3
+# Coming into a match that is already going, playing on from a bot, then the leaderboard. Run the server with late=1 quickWait=3 and start the game right after it: between two rounds the server hands out a new room instead
 until menu
-wait 9
+wait 1
 click play
 until play 30
 wait 1.2

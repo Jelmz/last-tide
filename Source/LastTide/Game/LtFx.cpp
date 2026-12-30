@@ -30,7 +30,7 @@ namespace
 		{ 7, .50f, 70, 1.5f, 5, -13, .07f, .20f, { .95f, 1, 1 }, { .35f, .75f, .95f }, {}, 0, true, false },
 		{ 18, .80f, 75, 3, 9, -18, .08f, .22f, { .85f, .74f, .60f }, { .45f, .35f, .40f }, {}, 0, false, false },
 		{ 30, .75f, 35, .8f, 3.6f, 3.2f, .08f, .26f, { .95f, 1, 1 }, { .35f, .72f, .95f }, {}, 0, false, false, .42f, 1 },
-		{ 230, .90f, 180, .2f, 1.3f, -1.6f, .16f, .62f, { .85f, .98f, 1 }, { .22f, .66f, 1 }, { .06f, .30f, .80f }, 0, false, true, .16f, .6f } };
+		{ 60, .80f, 105, .8f, 3.6f, -8, .09f, .30f, { .85f, .98f, 1 }, { .16f, .60f, 1 }, { .04f, .24f, .72f }, 0, true, true, .30f, .6f } };
 	enum EKey : uint64 { KShot = 1, KLamp, KField, KPet, KStorm, KMill, KSwirl, KExtra };
 	uint64 Key(EKey K, int64 Id) { return (uint64(K) << 40) | uint64(Id & 0xffffffff); }
 	float Rnd(float A, float B) { return FMath::FRandRange(A, B); }
@@ -84,7 +84,7 @@ double ALtFx::Grown(const FThing& T, double Secs) const { const double K = Wide(
 void ALtFx::Clear()
 {
 	for (auto& Q : Things) Drop(Q.Value);
-	Things.Reset(); Motes.Reset(); Marks.Reset(); Wakes.Reset(); for (FFlash& F : Flashes) { F.Age = F.Life; if (F.L) F.L->SetVisibility(false); }
+	Things.Reset(); Motes.Reset(); Marks.Reset(); Towed.Reset(); Wakes.Reset(); for (FFlash& F : Flashes) { F.Age = F.Life; if (F.L) F.L->SetVisibility(false); }
 }
 
 // ---- Small things ----
@@ -95,6 +95,7 @@ void ALtFx::One(ELtPuff K, const FVector& P, const FLinearColor& Tint, const FQu
 	M.V = D * Rnd(R.V0, R.V1); const FVector Off = R.Box > 0 ? Turn.RotateVector(FVector(Rnd(-R.Box, R.Box), Rnd(-R.Box, R.Box), Rnd(-R.BoxUp, R.BoxUp))) : FMath::VRand() * .18 * FMath::Pow(FMath::FRand(), .333f);
 	M.P = P + Off * 100; M.C0 = R.A; M.C1 = R.B; M.C2 = R.C; M.Bright = 1;
 	if (K == ELtPuff::Spark || K == ELtPuff::Ash) { const FLinearColor C = FMath::Lerp(Tint, FLinearColor::White, .35f); M.C0 = M.C1 = FVector3f(C.R, C.G, C.B); M.Bright = 1.35f; }
+	if ((K == ELtPuff::Spray || K == ELtPuff::Drops || K == ELtPuff::Tail || K == ELtPuff::Steam) && Tint.R > Tint.B * 1.5f) { M.C0 = { 1, .80f, .75f }; M.C1 = { .66f, .035f, .06f }; M.C2 = { .24f, .006f, .03f }; } // the other crew's water
 	M.Age = -Wait; M.Life = R.Life; M.Size = Rnd(R.S0, R.S1); M.Fall = R.Fall; M.Drag = Rnd(.6f, 2); M.Turn = Rnd(0, 6.283f); M.Seed = FMath::FRand(); M.Kind = R.Kind; M.bLong = R.bLong; M.bThree = R.bThree; Motes.Add(M);
 }
 void ALtFx::Puff(ELtPuff K, const FVector& P, const FLinearColor& Tint, const FVector& Dir)
@@ -143,6 +144,7 @@ void ALtFx::Frame(const View& V, const Client& C, const TArray<TObjectPtr<ALtFig
 {
 	Time += Dt; Eye = InEye; Focus = InFocus; const double T = Time;
 	for (auto& Q : Things) Q.Value.bSeen = false;
+	Towed.RemoveAll([](const FTowed& Q) { return Q.bOpen; });
 	for (const ShotRow& Q : V.P)
 	{
 		FThing& N = Keep(Key(KShot, Q.Id), Q.Team); const FVector P = At(Q.X, Q.Y), Dir(FMath::Cos(Q.A), FMath::Sin(Q.A), 0); const double Yaw = FMath::RadiansToDegrees(Q.A) - 90;
@@ -161,17 +163,19 @@ void ALtFx::Frame(const View& V, const Client& C, const TArray<TObjectPtr<ALtFig
 		case Skill::Tusk:
 		{
 			To.Z = 135; N.Root->SetWorldLocationAndRotation(To, FRotator(0, Yaw, 0)); N.Parts[0]->SetRelativeRotation(FQuat(FVector::YAxisVector, -T * 14));
-			if (FMath::FRand() < Dt * 40) Puff(ELtPuff::Drops, To - Dir * 140);
-			const FQuat Lie = FQuat::FindBetweenNormals(FVector::UpVector, Dir); for (N.Tail += Dt * 255; N.Tail >= 1; N.Tail -= 1) if (FVector::Dist2D(P, Focus) < 4500) One(ELtPuff::Tail, To - Dir * 150 - N.Go * Dt * FMath::FRand(), FLinearColor::White, Lie, 0); // left hanging in the air when the lance is gone
+			const FVector End = To - Dir * 110; if (!N.bKnown) { N.Cut = End; N.CutAt = T; }
+			const double Gone = FVector::Dist(N.Cut, End); if (Gone > 1) { const bool bOpen = Gone < 55; Towed.Add({ N.Cut, End, N.CutAt, T, N.Run, N.Run + Gone / 100, float(Q.Id % 17) * .37f, Q.Team, bOpen }); if (!bOpen) { N.Cut = End; N.CutAt = T; N.Run += Gone / 100; } }
+			if (FMath::FRand() < Dt * 30) Puff(ELtPuff::Drops, To - Dir * 140, LtLook::Side(Q.Team));
+			const FQuat Lie = FQuat::FindBetweenNormals(FVector::UpVector, Dir); for (N.Tail += Dt * 80; N.Tail >= 1; N.Tail -= 1) if (FVector::Dist2D(P, Focus) < 4500) One(ELtPuff::Tail, To - Dir * 150 - N.Go * Dt * FMath::FRand(), LtLook::Side(Q.Team), Lie, 0); // left hanging in the air when the lance is gone
 			break;
 		}
 		case Skill::Ammo:
 			To.Z = 75 + 8 * FMath::Sin(T * 6); N.Root->SetWorldLocationAndRotation(To, FRotator(0, Yaw, 0)); N.Parts[0]->SetRelativeRotation(FQuat(FVector::XAxisVector, -T * 7));
-			if (FMath::FRand() < Dt * 14) Puff(ELtPuff::Drops, P + FVector(0, 0, 40) - Dir * 60);
+			if (FMath::FRand() < Dt * 14) Puff(ELtPuff::Drops, P + FVector(0, 0, 40) - Dir * 60, LtLook::Side(Q.Team));
 			break;
 		default:
 			N.Size = FVector::OneVector; N.Root->SetWorldLocation(P); N.Parts[0]->SetCustomPrimitiveDataFloat(5, Q.Rr); N.Parts[0]->SetCustomPrimitiveDataFloat(6, FMath::DegreesToRadians(Yaw)); N.Parts[0]->SetCustomPrimitiveDataFloat(7, Big); if (N.Light) N.Light->SetRelativeLocation(Dir * Q.Rr * 100 + FVector(0, 0, 80));
-			if (FMath::FRand() < Dt * 45) { const double A = Q.A + Rnd(-.52f, .52f); Puff(ELtPuff::Drops, At(Q.X + FMath::Cos(A) * (Q.Rr + .3), Q.Y + FMath::Sin(A) * (Q.Rr + .3), .9)); }
+			if (FMath::FRand() < Dt * 45) { const double A = Q.A + Rnd(-.52f, .52f); Puff(ELtPuff::Drops, At(Q.X + FMath::Cos(A) * (Q.Rr + .3), Q.Y + FMath::Sin(A) * (Q.Rr + .3), .9), LtLook::Side(Q.Team)); }
 		}
 		N.Root->SetWorldScale3D(N.Size);
 	}
@@ -194,13 +198,13 @@ void ALtFx::Frame(const View& V, const Client& C, const TArray<TObjectPtr<ALtFig
 			USkeletalMeshComponent* B = NewObject<USkeletalMeshComponent>(this); B->SetupAttachment(N.Root); B->SetSkeletalMeshAsset(Fetch<USkeletalMesh>(Loaded, TEXT("/Game/Heroes/levi/levi/SkeletalMeshes/levi.levi"))); B->SetLightingChannels(false, true, false); B->SetForcedLOD(2); B->SetCollisionEnabled(ECollisionEnabled::NoCollision); B->SetRelativeScale3D(FVector(1.25)); B->SetAnimInstanceClass(ULtBody::StaticClass()); B->RegisterComponent(); N.Parts.Add(B);
 			if (ULtBody* A = Cast<ULtBody>(B->GetAnimInstance())) { for (const TCHAR* S : { TEXT("idle"), TEXT("bite") }) A->Clips.Add(S, Fetch<UAnimSequence>(Loaded, FString::Printf(TEXT("/Game/Heroes/levi/levi/SkeletalMeshes/levi%s.levi%s"), S, S))); A->bSwings = false; A->Play("idle", 1, 0, true); A->At = FMath::FRand(); }
 			const FLinearColor K = LtLook::Side(Q.Team); B->SetCustomPrimitiveDataFloat(0, K.R); B->SetCustomPrimitiveDataFloat(1, K.G); B->SetCustomPrimitiveDataFloat(2, K.B);
-			UStaticMeshComponent* W = Model(N, TEXT("g_flat"), TEXT("X_Basin"), Q.Team, 1); W->SetUsingAbsoluteRotation(true); W->SetRelativeLocation(FVector(0, 0, 9)); Shine(N, Q.Team, 1.4, 5, 3.6); Puff(ELtPuff::Spray, P + FVector(0, 0, 40)); N.Was = P; // it rises out of its own patch of deep water
+			UStaticMeshComponent* W = Model(N, TEXT("g_flat"), TEXT("X_Basin"), Q.Team, 1); W->SetUsingAbsoluteRotation(true); W->SetRelativeLocation(FVector(0, 0, 9)); Shine(N, Q.Team, 1.4, 5, 3.6); Puff(ELtPuff::Spray, P + FVector(0, 0, 40), LtLook::Side(Q.Team)); N.Was = P; // it rises out of its own patch of deep water
 		}
 		N.Up = FMath::Min(1., N.Up + Dt * 3.2); const FVector D = P - N.Was; const double Gap = D.Size();
 		if (Gap > 600 && N.Up >= 1) { N.Up = .3; Puff(ELtPuff::Spray, P + FVector(0, 0, 50)); Puff(ELtPuff::Dust, P); }
 		if (Gap > 2 && Gap < 400) N.Root->SetWorldRotation(FQuat::Slerp(N.Root->GetComponentQuat(), FRotator(0, D.Rotation().Yaw - 90, 0).Quaternion(), FMath::Min(1., Dt * 9.)));
 		N.Was = P; N.Root->SetWorldLocation(P); N.Parts[0]->SetRelativeLocation(FVector(0, 0, (-1 - (1 - N.Up) * (1 - N.Up) * 4 + .07 * FMath::Sin(T * 1.7)) * 100)); N.Parts[1]->SetRelativeScale3D(FVector(5.2 * FMath::Clamp(.2 + N.Up, .2, 1.)));
-		N.Parts[0]->SetCustomPrimitiveDataFloat(6, (1 - Q.Hp) * .8); N.Parts[0]->SetCustomPrimitiveDataFloat(7, 0); if (Gap > 1 && FMath::FRand() < Dt * 12) Puff(ELtPuff::Spray, P + FVector(Bell() * 80, Bell() * 80, 10));
+		N.Parts[0]->SetCustomPrimitiveDataFloat(6, (1 - Q.Hp) * .8); N.Parts[0]->SetCustomPrimitiveDataFloat(7, 0); if (Gap > 1 && FMath::FRand() < Dt * 12) Puff(ELtPuff::Spray, P + FVector(Bell() * 80, Bell() * 80, 10), LtLook::Side(Q.Team));
 		if (ULtBody* A = Cast<ULtBody>(Cast<USkeletalMeshComponent>(N.Parts[0])->GetAnimInstance())) { if (A->Playing == "bite" && A->At >= A->Long() - .001) A->Play("idle", 1, .15f, true); A->Advance(Dt); }
 	}
 	for (int32 I = 0; I < int32(V.U.size()); I++)
@@ -226,7 +230,7 @@ void ALtFx::Frame(const View& V, const Client& C, const TArray<TObjectPtr<ALtFig
 				Model(N, TEXT("w_mill"), TEXT("X_Water"), Team, 3, 1.2f, .55f); Model(N, TEXT("w_mill2"), TEXT("X_Water"), Team, 4, 1.2f, .40f); Shine(N, Team, 1.2, 6, .9); N.Size = FVector(.3);
 			}
 			N.Size = FMath::Lerp(N.Size, FVector::OneVector, FMath::Min(1., Dt * 14.)); N.Root->SetWorldLocationAndRotation(At(U.X, U.Y, .06), FRotator(0, T * 630, 0)); N.Root->SetWorldScale3D(N.Size);
-			if (FMath::FRand() < Dt * 40) { const double A = FMath::FRand() * TWO_PI; Puff(ELtPuff::Drops, At(U.X + FMath::Cos(A) * 3, U.Y + FMath::Sin(A) * 3, .6), FLinearColor::White, FVector(FMath::Sin(A), -FMath::Cos(A), .7)); }
+			if (FMath::FRand() < Dt * 40) { const double A = FMath::FRand() * TWO_PI; Puff(ELtPuff::Drops, At(U.X + FMath::Cos(A) * 3, U.Y + FMath::Sin(A) * 3, .6), LtLook::Side(Team), FVector(FMath::Sin(A), -FMath::Cos(A), .7)); }
 		}
 		if (bLives && U.Is(Wet) && FMath::FRand() < Dt * 14) Puff(ELtPuff::Spray, At(U.X, U.Y, .2));
 		if (bLives && U.Is(Stunned) && FMath::FRand() < Dt * 16) Puff(ELtPuff::Spark, At(U.X, U.Y, 1.4), FLinearColor(1, .7f, .10f));
@@ -264,7 +268,7 @@ void ALtFx::Field(const FieldRow& Q)
 	else if (bGeyser)
 	{
 		N.Parts[0]->SetRelativeScale3D(FVector(R * 2.08 * (.35 + .65 * K))); N.Parts[0]->SetCustomPrimitiveDataFloat(5, .8 - After); N.Parts[1]->SetVisibility(After < .2); N.Parts[2]->SetVisibility(After > 0); N.Parts[2]->SetRelativeScale3D(FVector(1, 1, FMath::Clamp(FMath::Sin(FMath::Min(1., After / .8) * PI) * 1.15, .01, 1.)));
-		N.Light->SetIntensity((2 + 3 * K * Wide(1 - After / .8)) * Candles); if (After == 0 && FMath::FRand() < .35) Puff(ELtPuff::Drops, At(Q.X + Bell() * .9, Q.Y + Bell() * .9, .1));
+		N.Light->SetIntensity((2 + 3 * K * Wide(1 - After / .8)) * Candles); if (After == 0 && FMath::FRand() < .35) Puff(ELtPuff::Drops, At(Q.X + Bell() * .9, Q.Y + Bell() * .9, .1), LtLook::Side(Q.Team));
 	}
 	else
 	{
@@ -300,6 +304,13 @@ void ALtFx::Sheet(const TArray<TObjectPtr<ALtFighter>>& Fighters, float Dt)
 		Quad(M.P, X, Y, FLinearColor(C.X, C.Y, C.Z), M.Kind, K, M.Bright, M.Seed);
 	}
 	for (int32 I = Marks.Num() - 1; I >= 0; I--) { FMark& M = Marks[I]; M.Age += Dt; const float K = M.Age / M.Life; if (K >= 1) { Marks.RemoveAtSwap(I, EAllowShrinking::No); continue; } Quad(M.A, M.X, M.Y, M.C, M.Kind, FMath::Lerp(M.From, 1.f, K), 1, 0); }
+	// The water behind a lance: it spreads and thins where it hangs, and every length of it meets the next.
+	constexpr double Hang = .70; for (int32 I = Towed.Num() - 1; I >= 0; I--)
+	{
+		const FTowed& M = Towed[I]; const double Ka = (Time - M.Ta) / Hang, Kb = (Time - M.Tb) / Hang; if (Kb >= 1) { Towed.RemoveAtSwap(I, EAllowShrinking::No); continue; } if (N >= MostQuads || FVector::Dist2D(M.B, Focus) > 4500) continue;
+		const FVector X = FVector::CrossProduct(M.B - M.A, Eye - (M.A + M.B) / 2).GetSafeNormal(); const auto W = [](double K, double D) { return (40 - 8 * Wide(K)) * FMath::Sqrt(Wide(.08 + D / 1.6)); }; const FVector Xa = X * W(Ka, M.Da), Xb = X * W(Kb, M.Db), Up_(0, 0, 14); const int32 V = N * 4;
+		Quad(FVector::ZeroVector, FVector::ZeroVector, FVector::ZeroVector, LtLook::Side(M.Team), 8, Wide(Kb), M.Seed, M.Db); Pts[V] = M.A - Xa + Up_ * Wide(Ka); Pts[V + 1] = M.A + Xa + Up_ * Wide(Ka); Pts[V + 2] = M.B - Xb + Up_ * Wide(Kb); Pts[V + 3] = M.B + Xb + Up_ * Wide(Kb); Uv1[V].Y = Uv1[V + 1].Y = Wide(Ka); Uv2[V].Y = Uv2[V + 1].Y = M.Da;
+	}
 	// The wake of a mill blade: a crescent, never a closed disc.
 	Wakes.SetNum(Fighters.Num());
 	for (int32 F = 0; F < Fighters.Num(); F++)
@@ -340,7 +351,7 @@ void ALtFx::Event(const lt::Event& E, const Snapshot& S, const Client& C, const 
 		if (bBy) Dir = FVector(E.X - S.U[E.B].X, E.Y - S.U[E.B].Y, .9).GetSafeNormal() + FVector(0, 0, .5);
 		if (Fighters.IsValidIndex(E.A) && Fighters[E.A]->bDummy) { Puff(ELtPuff::Chips, M, White, Dir); if (E.Amt > 80) for (int32 I = 0; I < 3; I++) One(ELtPuff::Dust, M, White, FQuat::FindBetweenNormals(FVector::UpVector, Dir.GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector)), 0); } // straw, not blood
 		else { if (E.Amt > 25) Puff(ELtPuff::Blood, M, White, Dir); if (E.Amt > 80) Puff(ELtPuff::Mist, M); if (E.Amt > 200) Puff(ELtPuff::Gush, M, White, Dir); }
-		if (bWater) Puff(ELtPuff::Spray, M, White, Dir);
+		if (bWater) Puff(ELtPuff::Spray, M, LtLook::Side(TeamOf(E.B)), Dir);
 		break;
 	}
 	case Ev::PetHit: Puff(ELtPuff::Blood, P + FVector(0, 0, 120)); Puff(ELtPuff::Spray, P + FVector(0, 0, 100)); break;
@@ -348,31 +359,31 @@ void ALtFx::Event(const lt::Event& E, const Snapshot& S, const Client& C, const 
 	case Ev::Tele:
 	{
 		const int32 T = TeamOf(E.A); const FVector A = At(E.X, E.Y, 1.5), B = At(E.X2, E.Y2, .5); const FLinearColor K = LtLook::Side(T);
-		Puff(ELtPuff::Steam, A); Vapor(B, T, true); Puff(ELtPuff::Drops, B); Glow(B + FVector(0, 0, 140), K, 2, 6, .3); Burst(Ring, At(E.X2, E.Y2, .12), 3, K, .3, .3f); break;
+		Puff(ELtPuff::Steam, A, K); Vapor(B, T, true); Puff(ELtPuff::Drops, B, K); Glow(B + FVector(0, 0, 140), K, 2, 6, .3); Burst(Ring, At(E.X2, E.Y2, .12), 3, K, .3, .3f); break;
 	}
 	case Ev::Swell:
 	{
-		Burst(Ring, At(E.X, E.Y, .12), kSwellR * 2.3, LtLook::Side(C.TeamOf(E.A)), .45); for (int32 I = 0; I < 3; I++) { const double A = I * TWO_PI / 3 + FMath::FRand(); Puff(ELtPuff::Spray, At(E.X + FMath::Cos(A) * 1.1, E.Y + FMath::Sin(A) * 1.1, .3), White, FVector(FMath::Cos(A), FMath::Sin(A), .9)); }
+		Burst(Ring, At(E.X, E.Y, .12), kSwellR * 2.3, LtLook::Side(C.TeamOf(E.A)), .45); for (int32 I = 0; I < 3; I++) { const double A = I * TWO_PI / 3 + FMath::FRand(); Puff(ELtPuff::Spray, At(E.X + FMath::Cos(A) * 1.1, E.Y + FMath::Sin(A) * 1.1, .3), LtLook::Side(C.TeamOf(E.A)), FVector(FMath::Cos(A), FMath::Sin(A), .9)); }
 		break;
 	}
 	case Ev::Cast:
 	{
 		if (E.A < 0 || E.A >= int32(S.U.size())) break;
 		const UnitRow& U = S.U[E.A]; const int32 T = TeamOf(E.A); const Skill K = Classes[int(C.Roster[E.A].C)].S[E.B].Id; if (K == Skill::Whirl || K == Skill::Vault || K == Skill::Slice) break;
-		if (K == Skill::Tele) { Vapor(At(U.X, U.Y), T, false); Burst(Ring, At(U.X, U.Y, .12), .7, LtLook::Side(T), .18, 3.4f); Puff(ELtPuff::Steam, At(U.X, U.Y, .7)); break; } // the water is drawn in to them, and is there before the body has gone
+		if (K == Skill::Tele) { Vapor(At(U.X, U.Y), T, false); Burst(Ring, At(U.X, U.Y, .12), .7, LtLook::Side(T), .18, 3.4f); Puff(ELtPuff::Steam, At(U.X, U.Y, .7), LtLook::Side(T)); break; } // the water is drawn in to them, and is there before the body has gone
 		const FVector H = At(U.X + FMath::Cos(U.Face) * .8, U.Y + FMath::Sin(U.Face) * .8, 1.6); Glow(H, LtLook::Side(T), 4, 6, .3); Puff(K == Skill::Lamp || K == Skill::Puddle ? ELtPuff::Spark : ELtPuff::Spray, H, LtLook::Side(T)); break;
 	}
 	case Ev::Land:
 	{
 		const FLinearColor K = LtLook::Side(TeamOf(E.A)); Burst(6, At(E.X, E.Y, .14), 34, K, .42); Burst(Ring, At(E.X, E.Y, .12), E.Amt * 2.6, FMath::Lerp(K, White, .25f), .42); Glow(At(E.X, E.Y, 1), K, 5, 8, .3); Puff(ELtPuff::Dust, At(E.X, E.Y, .2)); Puff(ELtPuff::Chips, At(E.X, E.Y, .2));
-		for (int32 I = 0; I < 6; I++) { const double A = I * TWO_PI / 6; Puff(ELtPuff::Drops, At(E.X + FMath::Cos(A) * 1.4, E.Y + FMath::Sin(A) * 1.4, .2), White, FVector(FMath::Cos(A), FMath::Sin(A), .8)); } break;
+		for (int32 I = 0; I < 6; I++) { const double A = I * TWO_PI / 6; Puff(ELtPuff::Drops, At(E.X + FMath::Cos(A) * 1.4, E.Y + FMath::Sin(A) * 1.4, .2), K, FVector(FMath::Cos(A), FMath::Sin(A), .8)); } break;
 	}
 	case Ev::Zap: { const FLinearColor K = LtLook::Side(C.TeamOf(E.A)); Bolt(At(E.X, E.Y, 1.7), At(E.X2, E.Y2, 1.2), K); Glow(At(E.X2, E.Y2, 1.4), K, 3, 5, .16); Puff(ELtPuff::Spark, At(E.X2, E.Y2, 1.2), K); break; }
 	case Ev::Burst:
 	{
 		const FLinearColor K = LtLook::Side(C.TeamOf(E.A)); const double R = E.K == Skill::Puddle ? kPuddleR : E.K == Skill::Geyser ? kGeyserR : kBombR; Glow(P + FVector(0, 0, 100), K, 6, R * 3, .35); Burst(Ring, At(E.X, E.Y, .12), R * 2.5, FMath::Lerp(K, White, .3f), .45);
 		if (E.K == Skill::Puddle) { Puff(ELtPuff::Spark, P + FVector(0, 0, 40), K); for (int32 I = 0; I < 5; I++) { const double A = I * TWO_PI / 5 + FMath::FRand(), D = R * Rnd(.5f, .95f); Bolt(P + FVector(0, 0, 60), At(E.X + FMath::Cos(A) * D, E.Y + FMath::Sin(A) * D, .15), K); } }
-		else for (int32 I = 0; I < 6; I++) { const double A = I * TWO_PI / 6; Puff(ELtPuff::Spray, At(E.X + FMath::Cos(A) * R * .7, E.Y + FMath::Sin(A) * R * .7, .2), White, FVector(FMath::Cos(A), FMath::Sin(A), 1.2)); }
+		else for (int32 I = 0; I < 6; I++) { const double A = I * TWO_PI / 6; Puff(ELtPuff::Spray, At(E.X + FMath::Cos(A) * R * .7, E.Y + FMath::Sin(A) * R * .7, .2), K, FVector(FMath::Cos(A), FMath::Sin(A), 1.2)); }
 		if (E.K == Skill::Bomb) { Puff(ELtPuff::Dust, P); Puff(ELtPuff::Spark, P, K); } break;
 	}
 	case Ev::Puff: if (WetAt(E.X, E.Y)) { Puff(ELtPuff::Spray, P + FVector(0, 0, 90)); Puff(ELtPuff::Spray, P + FVector(0, 0, 40)); Puff(ELtPuff::Drops, P + FVector(0, 0, 120)); } else { Puff(ELtPuff::Dust, P + FVector(0, 0, 60)); Puff(ELtPuff::Spray, P + FVector(0, 0, 60)); } break;

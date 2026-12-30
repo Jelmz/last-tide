@@ -30,10 +30,11 @@ private:
 	struct FThing
 	{
 		USceneComponent* Root = nullptr; TArray<UPrimitiveComponent*> Parts; UPointLightComponent* Light = nullptr;
-		double Power = 0, Born = 0, Dying = -1, DieFor = .12, Up = 0, Tail = 0; FVector Was = FVector::ZeroVector, Go = FVector::ZeroVector, Size = FVector::OneVector; bool bFlat = false, bWet = false, bSeen = false, bKnown = false; int32 Team = 0;
+		double Power = 0, Born = 0, Dying = -1, DieFor = .12, Up = 0, Tail = 0; FVector Was = FVector::ZeroVector, Go = FVector::ZeroVector, Size = FVector::OneVector; FVector Cut = FVector::ZeroVector; double CutAt = 0, Run = 0; bool bFlat = false, bWet = false, bSeen = false, bKnown = false; int32 Team = 0;
 	};
 	struct FMote { FVector P, V; FVector3f C0, C1, C2; float Age, Life, Size, Fall, Drag, Turn, Seed, Bright; uint8 Kind; bool bLong, bThree; };
 	struct FMark { FVector A, X, Y; FLinearColor C; float Age, Life, From; uint8 Kind; };
+	struct FTowed { FVector A, B; double Ta, Tb, Da, Db; float Seed; int32 Team; bool bOpen; }; // one length of the water behind a lance: where, since when, and how far along
 	struct FFlash { TObjectPtr<UPointLightComponent> L; double Age = 1, Life = 1, Power = 0; };
 	struct FWake { TArray<TTuple<FVector, FVector, double>> P; };
 
@@ -59,6 +60,7 @@ private:
 	TMap<uint64, FThing> Things;
 	TArray<FMote> Motes;
 	TArray<FMark> Marks;
+	TArray<FTowed> Towed;
 	TArray<FFlash> Flashes;
 	TArray<FWake> Wakes;
 	int32 NextFlash = 0;

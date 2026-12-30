@@ -1,6 +1,7 @@
 // The game playing itself, for the tests. Nothing here runs unless it is asked for when the game is started.
 #include "LtHands.h"
 #include "LtFighter.h"
+#include "LtMirror.h"
 #include "LtPrefs.h"
 #include "LtScreen.h"
 #include "DynamicRHI.h"
@@ -102,13 +103,15 @@ void ALtHands::Steps(float Dt)
 	else if (C == TEXT("stand")) { FString Dx, Dy; A.Split(TEXT(" "), &Dx, &Dy); if (Local && Local->Game) { Local->Game->Units[0].X = FCString::Atod(*Dx); Local->Game->Units[0].Y = FCString::Atod(*Dy); } if (Been > .1) Next(); return; } // practice room only
 	else if (C == TEXT("bots")) { StartBots(Cls(FMath::Clamp(FCString::Atoi(*A), 0, 3))); Next(); return; }
 	else if (C == TEXT("zoom")) { Zoom = FCString::Atod(*A); Next(); return; } // .3 is close by
+	else if (C == TEXT("mirror")) { if (Mirror) Mirror->bAllowed = A != TEXT("off"); Next(); return; }
 	else if (C == TEXT("do")) { ConsoleCommand(A); Next(); return; }
 	else if (C == TEXT("measure")) // measure NAME SECONDS: how long a frame takes, on average and at worst
 	{
 		FString Name, For; if (!A.Split(TEXT(" "), &Name, &For)) { Name = A; For = TEXT("3"); } static double Tick = 0; const double Real_ = FPlatformTime::Seconds();
-		if (Been <= 0) { MeasGpu = MeasCpu = MeasWall = MeasWorst = 0; MeasN = 0; Tick = Real_; return; }
+		static TArray<FString> Lagged; const double One = Real_ - Tick; if (Been <= 0) { Lagged.Reset(); MeasGpu = MeasCpu = MeasWall = MeasWorst = 0; MeasN = 0; Tick = Real_; return; }
 		MeasGpu += FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles(0)); MeasCpu += FPlatformTime::ToMilliseconds(FMath::Max(GGameThreadTime, GRenderThreadTime)); MeasWall += Real_ - Tick; MeasWorst = FMath::Max(MeasWorst, Real_ - Tick); Tick = Real_; MeasN++;
-		if (Been > FCString::Atod(*For)) { UE_LOG(LogTemp, Display, TEXT("LT speed %-22s %5.1f frames a second, graphics %5.2f ms, processor %5.2f ms, slowest frame %4.0f ms"), *Name, MeasN / FMath::Max(.001, MeasWall), MeasGpu / MeasN, MeasCpu / MeasN, MeasWorst * 1000); Next(); } return;
+		if (One > .016) Lagged.Add(FString::Printf(TEXT("+%.2fs %.0f ms (game %.1f, drawing %.1f, sending %.1f, card %.1f)"), Been, One * 1000, FPlatformTime::ToMilliseconds(GGameThreadTime), FPlatformTime::ToMilliseconds(GRenderThreadTime), FPlatformTime::ToMilliseconds(GRHIThreadTime), FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles(0))));
+		if (Been > FCString::Atod(*For)) { UE_LOG(LogTemp, Display, TEXT("LT speed %-22s %5.1f frames a second, graphics %5.2f ms, processor %5.2f ms, slowest frame %4.0f ms"), *Name, MeasN / FMath::Max(.001, MeasWall), MeasGpu / MeasN, MeasCpu / MeasN, MeasWorst * 1000); for (int32 I = 0; I < FMath::Min(6, Lagged.Num()); I++) UE_LOG(LogTemp, Display, TEXT("LT slow %s %s"), *Name, *Lagged[I]); if (Lagged.Num() > 6) UE_LOG(LogTemp, Display, TEXT("LT slow %s and %d more"), *Name, Lagged.Num() - 6); Next(); } return;
 	}
 	else if (C == TEXT("spots")) { UE_LOG(LogTemp, Display, TEXT("LT buttons: %s"), *Menu->Said()); Next(); return; }
 	else if (C == TEXT("me")) { const TCHAR* Over[] = { TEXT("no page"), TEXT("Esc page"), TEXT("private"), TEXT("board"), TEXT("settings"), TEXT("result") }; const FVector2D P = Game.Shown.U.empty() ? FVector2D::ZeroVector : FVector2D(Game.Shown.U[0].X, Game.Shown.U[0].Y); UE_LOG(LogTemp, Display, TEXT("LT %s | at %.1f %.1f, %d teleports, damage %.0f, slots %d %d, locked %d, %s, name '%s', mouse %.0f %.0f, sound %s"), *A, P.X, P.Y, Jumps, Tally.Sum, Game.Use.Left, Game.Use.Right, Game.Locked, Over[int32(Menu->Over)], *FLtPrefs::Get().Name, Mouse.X, Mouse.Y, FLtPrefs::Get().bMute ? TEXT("off") : TEXT("on")); Next(); return; }

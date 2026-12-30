@@ -1,0 +1,20 @@
+# What the reflections cost: the same places with them and without
+until menu
+wait 2
+click practice
+until play
+wait 3
+stand 3.6 6.8
+wait 2
+measure pool_with 3
+mirror off
+wait 1
+measure pool_without 3
+mirror on
+stand 70 52
+wait 2
+measure shore_with 3
+mirror off
+wait 1
+measure shore_without 3
+quit
