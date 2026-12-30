@@ -129,11 +129,11 @@ The sea and the pools show the island upside down: `ALtMirror` draws the scene o
 
 ## Still weak
 
-A big enemy wave smears a little at its edge while the camera pans fast. The Millwright is a bit pale from the match camera. When four enemies cast at one spot, their red water used to hide who stands in it; it now parts in front of you and whoever you aim at (`LtParted`), which has only been seen in the viewer so far.
+A big enemy wave smears a little at its edge while the camera pans fast. The Millwright is a bit pale from the match camera. When four enemies cast at one spot, their red water used to hide who stands in it; it now parts in front of you and whoever you aim at (`LtParted`), seen working in real fights.
 
 Measured on December 30: bounced light, screen reflections and volumetric mist no longer change the picture, so all three are off at every level.
 
-Speed on the RTX 4090 at 4K, drawn at 1440 lines and sharpened up: 150 to 175 frames a second in four-against-four fights with the card otherwise free, 102 to 118 with another game taking nearly half of it. Target 120. One or two frames in a five-second stretch still take 15 to 25 ms. Not measured on a weaker card. Low draws 720 lines with coarser shadows and smoothing, and asks for 40 to 55% of what Ultra does.
+Speed on the RTX 4090 at 4K, drawn at 1440 lines and sharpened up: 150 to 175 frames a second in four-against-four fights with the card otherwise free, 102 to 118 with another game taking nearly half of it. Target 120. One or two frames in a five-second stretch still take 15 to 25 ms. Not measured on a weaker card. Low draws 720 lines with coarser shadows and smoothing, and asks for 40 to 55% of what Ultra does. The packaged build 2 made 152 to 208 in the same fights with the card free, slowest frame 18 ms.
 
 ## The .exe
 
@@ -172,6 +172,8 @@ python Tools/package/release.py "Releases/build 2/Last Tide" "Releases/build 3/L
 ```
 
 `rehearse.py` goes through a whole release on this computer: with small made-up builds, or with the real folders and the full zip as arguments, which is worth doing before anything is uploaded.
+
+Build 2 on December 30, with the real files on this computer: the update from test 1 is 10.6 MB, someone new fetches 781 MB, and the updated game matches the packaged one file for file. Started by the launcher's own code it went through every page, a whole online match, a private room and a dropped connection. Not tried yet: the launcher's window opened by hand, and a download from GitHub itself.
 
 Upload the update file to a pre-release with that tag, check it arrived whole, then push the new `manifest.json` to `unreal-live`. Keep each build's folder: the next update is made from it.
 
