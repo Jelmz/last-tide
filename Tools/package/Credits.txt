@@ -7,8 +7,11 @@ Engine
   in the United States of America and elsewhere.
   Unreal(R) Engine, Copyright 1998 - 2026, Epic Games, Inc. All rights reserved.
 
-Bodies and motion capture under the fighters
+Skeletons and motion capture under the fighters
   Microsoft Rocketbox Avatar Library, Copyright 2020 Microsoft. MIT License, below.
+
+Base bodies the fighters were sculpted from
+  Human Base Meshes by Blender Studio (studio.blender.org), CC0.
 
 Scanned props and grain, repainted for the game
   Poly Haven (polyhaven.com), CC0.

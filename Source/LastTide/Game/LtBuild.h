@@ -3,6 +3,6 @@
 
 namespace LtBuild
 {
-	inline constexpr int Number = 2;
+	inline constexpr int Number = 3;
 	inline constexpr const TCHAR* News = TEXT("https://raw.githubusercontent.com/Jelmz/last-tide/unreal-live/manifest.json"); // says which build is the newest
 }
