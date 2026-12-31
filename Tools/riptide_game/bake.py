@@ -81,6 +81,7 @@ for q in PASS:
     im=bpy.data.images.new('b_'+q,SZ,SZ,float_buffer=True,alpha=False); im.colorspace_settings.name='Non-Color'; tn.image=im; bpy.ops.object.select_all(action='DESELECT')
     if q=='ao':
         for o in HI: o.hide_render=True
+        from write import tuck,under; Q_=[dict(p) for p in P]; tuck(Q_); under(Q_); V=np.concatenate([p['v']+off(i) for i,p in enumerate(Q_)])
         a=V-np.concatenate([np.repeat(off(i)[None],len(p['v']),0) for i,p in enumerate(P)]); me.vertices.foreach_set('co',a.reshape(-1)); me.update(); lo.select_set(True); bpy.context.view_layer.objects.active=lo; c.samples=int(O.get('ao',24)); (sc.world or bpy.data.worlds.new('w')).light_settings.distance=.25; bpy.ops.object.bake(type='AO',use_clear=True,margin=8)
     else:
         wire(q); [o.select_set(True) for o in HI]; lo.select_set(True); bpy.context.view_layer.objects.active=lo; c.samples=4 if q!='normal' else 6

@@ -32,3 +32,12 @@ def skin(v,J,W,M,bind):
     K=np.array([m@np.linalg.inv(b) for m,b in zip(M,bind)]); o=np.zeros((len(v),3))
     for c in range(J.shape[1]): q=K[J[:,c]]; o+=W[:,c,None]*(np.einsum('nij,nj->ni',q[:,:3,:3],v)+q[:,:3,3])
     return o
+
+def more(G,extra): # further strands for cloth the old fighter did not wear: (name, joints, hangs from)
+    for nm,n,up in extra or ():
+        p=G.id[up]
+        for j in range(n):
+            nd=len(G.g['nodes']); k='%s_%d'%(nm,j); A=np.linalg.inv(Z@np.eye(4)); L=np.linalg.inv(np.linalg.inv(Z)@G.bind[p])@np.linalg.inv(Z); B=np.eye(4); B[:3,3]=G.bind[p][:3,3]
+            m=L[:3,:3]; t=np.array([m[0,0]-m[1,1]-m[2,2],m[1,1]-m[0,0]-m[2,2],m[2,2]-m[0,0]-m[1,1],np.trace(m)]); K=np.array([[t[0],m[0,1]+m[1,0],m[0,2]+m[2,0],m[2,1]-m[1,2]],[0,t[1],m[1,2]+m[2,1],m[0,2]-m[2,0]],[0,0,t[2],m[1,0]-m[0,1]],[0,0,0,t[3]]]); K=(K+np.triu(K,1).T)/3; w,v=np.linalg.eigh(K); q=v[:,-1]
+            G.g['nodes'].append(dict(name=k,translation=[0.,0.,0.],rotation=[float(x) for x in q])); G.g['nodes'][G.joints[p]].setdefault('children',[]).append(nd); G.joints.append(nd); G.name.append(k); G.id[k]=len(G.name)-1; G.par.append(p); G.bind=np.concatenate([G.bind,B[None]]); G.J=np.concatenate([G.J,B[None,:3,3]]); p=G.id[k]
+    return G

@@ -42,7 +42,7 @@ def locks():
     V=np.concatenate(V); F=np.concatenate(F); c=np.concatenate([np.repeat(V[k*K*6:(k+1)*K*6].mean(0,keepdims=True),K*6,0) for k in range(m)]); return dict(name='locks',base='locks',v=V,f=F,w=np.concatenate(W),salt=np.concatenate(U))
 HAIR=locks()
 # ---- every piece: its shape, its weights
-DROP=('cornea','liner','stubble','lashes','hair_','brows','breath_cap','head','set_','drop')
+DROP=('cornea','liner','stubble','lashes','hair_','brows','breath_cap','head','set_')
 IMP=lambda n,j: 7. if j.startswith('Head') else 4.5 if 'Finger' in j or 'Hand' in j else 2.2 if j=='weapon' else 2.4 if j.startswith(('Spine','Neck','L_Clav','R_Clav','L_Upper','R_Upper')) else 1.9 if j.startswith(('cape','sash','rag')) else 1.7
 parts=[]; known=[]
 dg=bpy.context.evaluated_depsgraph_get()
@@ -105,8 +105,9 @@ V=np.concatenate(V);F=np.concatenate(F);O=np.array(O); LW=np.concatenate([p['lw'
 def grp(j): s=G.name[j]; return 0 if s.startswith(('Head','Neck','Spine','Pelvis')) or 'Clav' in s else 1+j if not ('Finger' in s or 'Hand' in s) else 200+(s[0]=='L')
 gr=np.array([grp(j) for j in lead])[F[:,0]]; loose=np.array([G.name[j].startswith(('cape','sash','rag')) for j in lead])[F[:,0]]
 bv=BVHTree.FromPolygons(V.tolist(),F.tolist()); c=V[F].mean(1); nn=np.cross(V[F[:,1]]-V[F[:,0]],V[F[:,2]]-V[F[:,0]]); nn/=np.linalg.norm(nn,axis=1,keepdims=True)+1e-12; rnd=np.random.RandomState(1).randn(40,3); rnd/=np.linalg.norm(rnd,axis=1,keepdims=True); bad=np.zeros(len(F),bool)
+MAIL=np.array([p['base'] in('shirt','sleeve','sleeve_L','sleeve_R') for p in parts])
 for i in range(len(F)):
-    if loose[i]: continue
+    if loose[i] or MAIL[O[i]] and .07<abs(c[i][0])<.30 and c[i][2]>1.22: continue # the mail round the shoulder keeps every ring: arms lift and show it
     far=0; P=Vector(c[i]+nn[i]*.0008)
     for d in rnd:
         if d@nn[i]<.12: continue

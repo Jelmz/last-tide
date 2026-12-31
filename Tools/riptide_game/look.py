@@ -6,6 +6,8 @@ for d in J:
     lit(X)
     if nm in('front','back','side','quarter'): fighter(k[1] if len(k)>1 else 'bind',float(k[2]) if len(k)>2 else 0,(X,0,0),dict(front=0,back=180,side=90,quarter=-34)[nm]); cam((X,-6.2,1.5),(X,0,1.12),78)
     elif nm=='close': fighter(k[1] if len(k)>1 else 'bind',float(k[2]) if len(k)>2 else 0,(X,0,0),-20); cam((X,-3.,1.75),(X,0,1.62),110)
+    elif nm=='face': fighter(k[1],float(k[2]),(X,0,0),float(k[3])); z_=float(k[4]) if len(k)>4 else 1.72; cam((X,-1.7,z_),(X,0,z_),125)
+    elif nm=='hip': fighter(k[1],float(k[2]),(X,0,0),float(k[3])); cam((X,-2.4,1.0),(X,0,.95),100)
     elif nm=='nape': fighter(k[1],float(k[2]),(X,0,0),float(k[3])); cam((X,-2.6,1.9),(X,0,1.42),95)
     elif nm=='game': fighter(k[1],float(k[2]),(X,0,0),float(k[3]) if len(k)>3 else -30,(.42,.018,.012) if len(k)>4 else None); cam((X,-6.3,7.6),(X,0,.95),60)
     shot(D+'l_%d.png'%(n-1),W_,H_,S_)

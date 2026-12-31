@@ -1,0 +1,2 @@
+# go.sh WHO SIZE AO [PASSES] : slim, unwrap, paint, assemble
+cd /tmp/claude-0/s/971233067352/scratchpad/game; P=../bpyenv/bin/python; w=$1; g=$($P -c "import sys; sys.path.insert(0,'cast'); from cfg import CFG; print(CFG['$w']['gl'])"); rm -f $w/log_bake; ([ -n "$4" ] || { timeout 400 $P cast/low.py $w > $w/log_low 2>&1; timeout 300 $P cast/bake.py $w unwrap=only; }; timeout 1800 $P cast/bake.py $w size=$2 ao=$3 pass=${4:-base,orm,glow,normal,ao}; $P cast/maps.py $g $w; $P cast/write.py $w; echo FIN) > $w/log_bake 2>&1

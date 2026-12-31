@@ -197,7 +197,7 @@ if 'dress' in only:
         if isinstance(a, unreal.SkeletalMesh):
             cls = p.split('/')[3]; ms = [m for m in a.get_editor_property('materials')] # copies: they count only once handed back
             for m in ms: k = str(m.get_editor_property('material_slot_name')); s = S_({'lamp': 'F_glow', 'trap': 'F_glow', 'sea': 'F_glow_sea', 'levi': 'F_glow_sea', 'fossil': 'F_glow_flood'}[cls] if k.startswith('hero_glow') else 'H_' + cls); m.set_editor_property('material_interface', s) if s else lost.add('hero ' + cls + '/' + k)
-            a.set_editor_property('materials', ms); a.set_editor_property('overlay_material', lib.load_asset(L + 'N_Line')); lib.save_loaded_asset(a, False); say('hero', cls, [(str(m.get_editor_property('material_slot_name')), m.get_editor_property('material_interface').get_name() if m.get_editor_property('material_interface') else 'NOTHING') for m in a.get_editor_property('materials')])
+            a.set_editor_property('materials', ms); a.set_editor_property('overlay_material', None if T('hero_%s_orm' % cls) else lib.load_asset(L + 'N_Line')); lib.save_loaded_asset(a, False); say('hero', cls, [(str(m.get_editor_property('material_slot_name')), m.get_editor_property('material_interface').get_name() if m.get_editor_property('material_interface') else 'NOTHING') for m in a.get_editor_property('materials')])
             if cls in ('trap', 'dummy'): continue
             now = unreal.LtTools.simpler(a, .45); lib.save_loaded_asset(a, False); say('hero', cls, 'from far away', now, 'triangles') # what a match shows, where a fighter is some 130 points tall
     for p in lib.list_assets('/Game/Fighters', recursive=True):

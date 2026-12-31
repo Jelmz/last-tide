@@ -1,0 +1,2 @@
+# prep.sh SHORT SRC : a private copy of one fighter's workshop
+S=/tmp/claude-0/s/971233067352/scratchpad; D=$S/game/$1; mkdir -p $D; cd $S/$2; cp *.py $D/; cp body*.npz eye*.npz joints.npz man*.npz weights.npz $D/ 2>/dev/null; cp -r tex $D/ 2>/dev/null; ln -sfn $S/rip/base $D/base; sed -i "s#scratchpad/$2\([/'\"]\)#scratchpad/game/$1\1#g" $D/*.py; grep -ho "scratchpad/[a-z/]*" $D/*.py | sort | uniq -c
