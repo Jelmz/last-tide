@@ -15,7 +15,7 @@ swap("only = line.split('-night=')[-1].split()[0].strip('\"').split(',') if '-ni
 swap("glob.glob(HERE + 'heroes/*.glb')", "[HERE + 'heroes/%%s.glb' %% w for w in %r]" % WHO)
 swap("for f in sorted(glob.glob(HERE + '*.glb')):", "for f in []:")
 swap("glob.glob(HERE + '*.jpg') + glob.glob(HERE + '*.png') + glob.glob(HERE + 'heroes/*.jpg') + glob.glob(HERE + 'heroes/*.png')", "[HERE + 'heroes/hero_%%s_%%s.png' %% (w, k) for w in %r for k in ('c', 'orm', 'n', 'k')]" % WHO)
-swap("glob.glob(HERE + 'icons/*.png') + glob.glob(HERE + 'menu/*.png')", "[]")
+swap("glob.glob(HERE + 'icons/*.png') + glob.glob(HERE + 'menu/*.png')", "[HERE + 'icons/card_%%s.png' %% w for w in %r]" % WHO)  # their portraits
 swap("[shutil.copy(f, 'C:/Lasttideunreal/LastTide/Content/Cursors/') for f in glob.glob(HERE + 'cursors/*.png')]", "[]")
 swap("UNLIT = dict(", """class Nothing:
     def __getattr__(s, k): return s
