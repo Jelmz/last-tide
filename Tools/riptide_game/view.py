@@ -14,7 +14,7 @@ def mat(crew=None):
     L.new(last,b.inputs['Base Color']); q=nt.nodes.new('ShaderNodeNormalMap'); L.new(n.outputs[0],q.inputs[1]); L.new(q.outputs[0],b.inputs['Normal']); hs=nt.nodes.new('ShaderNodeHueSaturation'); hs.inputs['Value'].default_value=4.; L.new(c.outputs[0],hs.inputs['Color']); cl=nt.nodes.new('ShaderNodeMix'); cl.data_type='RGBA'; cl.clamp_result=True; cl.inputs[0].default_value=0.; L.new(hs.outputs[0],cl.inputs[6]); L.new(cl.outputs[2],b.inputs['Emission Color']); e=nt.nodes.new('ShaderNodeMath'); e.operation='MULTIPLY'; e.inputs[1].default_value=2.6; L.new(sk.outputs[1],e.inputs[0]); L.new(e.outputs[0],b.inputs['Emission Strength']); return m
 _mt={}
 def fighter(name,t,at_=(0,0,0),turn=0.,crew=None,sway=None):
-    M=G.bind if name=='bind' else at(G,name,t); M=M.copy(); K=np.array([x@np.linalg.inv(b) for x,b in zip(M,G.bind)]); v=np.zeros_like(V); n=np.zeros_like(N)
+    M=G.bind if name=='bind' else __import__('swing').swung(G,name,t) if 'swing' in O else at(G,name,t); M=M.copy(); K=np.array([x@np.linalg.inv(b) for x,b in zip(M,G.bind)]); v=np.zeros_like(V); n=np.zeros_like(N)
     for c in range(4): q=K[JI[:,c]]; v+=W[:,c,None]*(np.einsum('nij,nj->ni',q[:,:3,:3],V)+q[:,:3,3]); n+=W[:,c,None]*np.einsum('nij,nj->ni',q[:,:3,:3],N)
     r=math.radians(turn); Rz=np.array([[math.cos(r),-math.sin(r),0],[math.sin(r),math.cos(r),0],[0,0,1]]); v=v@Rz.T+np.array(at_); n=n@Rz.T; n/=np.linalg.norm(n,axis=1,keepdims=True); crew in _mt or _mt.update({crew:mat(crew)})
     o=mesh('f',v,F,uv=np.stack([UV[:,0],1-UV[:,1]],1),mat=_mt[crew]); o.data.normals_split_custom_set_from_vertices(n.tolist()); return v

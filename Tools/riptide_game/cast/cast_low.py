@@ -12,6 +12,7 @@ def low_hy(E):
     names=sorted(o.name for o in e.bpy.data.objects if o.type=='CURVES')
     def braid(P,nm,t): f=(t*Lp if nm!='hair_t' else Lp+t*(L[-1]-Lp))/L[-1]; return e.bywhere(f,n,hw(P),fade=.16)
     e.MADE+=[e.tubes([x for x in names if x.startswith('hair_b')],2,10,6,lambda P,nm,t:hw(P),least=.004),e.tubes([x for x in names if x.startswith('hair_f')],lambda x:2 if x=='hair_f6' else 4,12,5,lambda P,nm,t:hw(P),seed=8),e.tubes(['hair_p0','hair_p1','hair_p2'],1,64,8,braid,tip=.6,thick=.8),e.tubes(['hair_t'],6,7,5,braid,seed=9)]
+    v=e.MADE[2]['v']; r=v.reshape(-1,64,8,3); r[:,-1]+=(t[0]-r[:,-1].mean((0,1)))+[0,0,-.004]; f=e.sm_(1.300,1.345,v[:,2])*(1-e.sm_(1.50,1.58,v[:,2])); v[:,1]+=.013*f # the braid runs on into its clasp, and lies under the cape
     for i,p in enumerate(e.MADE): p['name']=p['base']='locks%d'%i
     e.MADE.append(e.lash())
     # the lightning between the horns, thick enough to be seen from a match camera
@@ -65,24 +66,37 @@ def low_se(E):
         elif b in('pearl','drop') and w is None: q=arr(o.name); REC[o.name]['WG']=np.repeat(e.bynear(q.mean(0)[None],KV,KW),len(q),0)
     # hair: five strands behind her, every lock moving with the two it lies between
     names=sorted(o.name for o in ob if o.type=='CURVES' and o.name.startswith('hair_')); main=[n for n in names if n[5].isdigit() or n.startswith('hair_s')]; mid={n:e.lines(n).mean(0) for n in names if not n.startswith('hair_e')}
-    res=lambda C,m=40:np.stack([np.interp(np.linspace(0,1,m),np.linspace(0,1,len(C)),C[:,a]) for a in range(3)],1); X=np.stack([res(mid[n]) for n in main]); lx=X[:,28,0]; q=np.quantile(lx,[.08,.29,.5,.71,.92]); S=[]
-    for i in range(5): w=np.exp(-((lx-q[i])/.05)**2)+1e-6; C=np.einsum('i,ijk->jk',w/w.sum(),X); S.append(C); e.strand(C,['hair%d_%d'%(i,j) for j in range(7)])
-    S=np.stack(S); Ls=np.array([np.linalg.norm(np.diff(C,axis=0),axis=1).sum() for C in S])
+    res=lambda C,m=40:np.stack([np.interp(np.linspace(0,1,m),np.linspace(0,1,len(C)),C[:,a]) for a in range(3)],1); X=np.stack([res(mid[n]) for n in main]); f=X[:,8::6].reshape(len(X),-1); cen=[int(np.argmin(((f-f.mean(0))**2).sum(1)))]
+    while len(cen)<5: cen.append(int(np.min([((f-f[c])**2).sum(1) for c in cen],0).argmax()))
+    cen=f[cen].copy()
+    for _ in range(20): lab=((f[:,None]-cen[None])**2).sum(-1).argmin(1); cen=np.stack([f[lab==i].mean(0) if (lab==i).any() else cen[i] for i in range(5)])
+    S=np.stack([X[((f-c)**2).sum(1).argmin()] for c in cen]); from scipy.ndimage import gaussian_filter1d as g1; S=np.stack([np.r_[C[:1],g1(C,4.,axis=0,mode='nearest')[1:-1],C[-1:]] for C in S]) # each strand is a real lock, smoothed, not an average of locks that hang and locks that float
+    for i in range(5): e.strand(S[i],['hair%d_%d'%(i,j) for j in range(7)])
+    Ls=np.array([np.linalg.norm(np.diff(C,axis=0),axis=1).sum() for C in S]); print('hair strands',np.bincount(lab,minlength=5),S[:,-1].round(2).tolist())
+    from scipy.spatial import cKDTree as KD_
     def wf(P,nm,t):
         if nm.startswith('hair_e'): return e.one(len(P),id_['Head'])
-        C=mid[nm]; l=np.linalg.norm(np.diff(C,axis=0),axis=1).sum(); d=np.linalg.norm(S[:,[14,24,34]]-res(C)[[14,24,34]],axis=2).mean(1); g=np.exp(-((d-d.min())/.07)**2); g/=g.sum(); W=0
+        C=res(mid[nm]); d=np.linalg.norm(S[:,[8,16,24,32]]-C[[8,16,24,32]],axis=2).mean(1); g=np.exp(-((d-d.min())/.045)**2); g[g<.08]=0; g/=g.sum(); W=0
         for i in range(5):
-            if g[i]>.05: W=W+g[i]*e.bywhere(np.clip(t*l/Ls[i],0,1),['hair%d_%d'%(i,j) for j in range(7)],'Head',fade=.22)
+            if g[i]>0: # as far along the strand as the strand's own nearest point is, never going back
+                q=np.maximum.accumulate(KD_(S[i]).query(C)[1]/39.); q=np.minimum(q,np.linspace(0,1,40)*1.35+.02); W=W+g[i]*e.bywhere(np.interp(t,np.linspace(0,1,40),g1(q.astype(float),2.)),['hair%d_%d'%(i,j) for j in range(7)],'Head',fade=.22)
         return (W/W.sum(1,keepdims=True)).astype('f4')
-    e.MADE+=[e.tubes([n for n in main if not n.startswith('hair_s')],2,15,5,wf,least=.0034),e.tubes([n for n in main if n.startswith('hair_s')],1,12,5,wf,least=.0050,wide=2.0,seed=8),e.tubes([n for n in names if n.startswith('hair_e')],1,5,4,wf,least=.0022,seed=9)]
-    for i,p in enumerate(e.MADE[-3:]): p['name']=p['base']='locks%d'%i
-    e.MADE.append(e.lash()); print('made',[(p['base'],len(p['f'])) for p in e.MADE[-4:]],'cords',sum(len(p['f']) for p in e.MADE if 'path' in p))
+    far=[n for n in main if not n.startswith('hair_s')]; near=[n for n in main if n.startswith('hair_s')]
+    e.MADE+=[e.tubes(far,1,12,6,wf,thick=.22,wide=1.9,least=.0060,tip=.03,taper=.30,ridge=.18,sink=.010),e.tubes(far,3,11,4,wf,thick=.5,wide=1.45,least=.0026,tip=.03,taper=.25,seed=6),e.tubes(near,1,11,6,wf,thick=.25,wide=2.0,least=.0075,tip=.03,taper=.35,ridge=.18,sink=.006,seed=8),e.tubes(near,2,9,4,wf,thick=.5,wide=1.5,least=.0028,tip=.03,taper=.25,seed=9),e.tubes([n for n in names if n.startswith('hair_e')],1,6,5,wf,thick=.35,wide=1.8,least=.0032,ridge=.2,seed=9)]
+    # hair lying on the skull, drawn back to where the locks begin, so no scalp shows between them
+    from mathutils.bvhtree import BVHTree; from mathutils import Vector; hv,hf=arr('head').reshape(-1,3),None; m_=ob['head'].data; hf=np.empty(len(m_.loop_triangles)*3,'i4'); m_.calc_loop_triangles() if not len(hf) else None; hf=np.empty(len(m_.loop_triangles)*3,'i4'); m_.loop_triangles.foreach_get('vertices',hf); bv=BVHTree.FromPolygons(hv.tolist(),hf.reshape(-1,3).tolist()); c0=np.array([0,-.045,1.725]); ax=np.array([0,.50,.866]); fx=np.array([1.,0,0]); fy=np.cross(ax,fx); R_,N_=11,28; Vc=[];Sc=[]
+    for a in range(R_):
+        for b in range(N_):
+            z=2*np.pi*b/N_; fr=(1-np.cos(z-np.arctan2(fy[1]*-1,0)))*.5; dirh=fx*np.cos(z)+fy*np.sin(z); back=.5+.5*dirh[1]; lim=np.radians(70+34*back); q=lim*a/(R_-1); u=ax*np.cos(q)+dirh*np.sin(q); h=bv.ray_cast(Vector(c0+u*.4),Vector(-u),.6)[0]; h=np.array(h) if h else c0+u*.1; k=1-(a/(R_-1))**4; Vc.append(h+u*(.0035+.0085*k)); Sc.append([z*q*.1/.012*1.6*.6,q*.11*3.2,0.,.15])
+    g=np.arange(R_*N_).reshape(R_,N_); h=np.roll(g,-1,1); Fc=np.concatenate([np.stack([g[:-1],h[1:],h[:-1]],-1).reshape(-1,3),np.stack([g[:-1],g[1:],h[1:]],-1).reshape(-1,3)]); e.MADE.append(dict(name='locks',base='locks',v=np.array(Vc),f=Fc,w=e.one(R_*N_,id_['Head']),strand=np.array(Sc)))
+    for i,p in enumerate(e.MADE[-6:]): p['name']=p['base']='locks%d'%i
+    e.MADE.append(e.lash()); print('made',[(p['base'],len(p['f'])) for p in e.MADE[-7:]],'cords',sum(len(p['f']) for p in e.MADE if 'path' in p))
 def cord(E,p): # the thread the beads are strung on, so there is never nothing between them
     C,r=p['path']; v=[];n=len(C); T=np.gradient(C,axis=0); T/=np.linalg.norm(T,axis=1,keepdims=True)+1e-9; u=np.cross(T,[.31,.17,.93]); u/=np.linalg.norm(u,axis=1,keepdims=True)+1e-9; w=np.cross(T,u); an=np.arange(6)*np.pi/3; V=C[:,None]+(u[:,None]*np.cos(an)[:,None]+w[:,None]*np.sin(an)[:,None])*r*.62; g=np.arange(n*6).reshape(n,6); h=np.roll(g,-1,1); return E['mesh']('cord',V.reshape(-1,3),np.stack([g[:-1],h[:-1],h[1:],g[1:]],-1).reshape(-1,4),uv=np.zeros((n*6,2)),mat=E['principled']('cordm',(.05,.045,.04),.7))
 def extra_se(p,E):
     ob=E['bpy'].data.objects
     if p.get('path'): return [cord(E,p)]
-    if p['name']=='head': return [E['threads']('brows',(.42,.41,.38),1.5)]+[o for o in ob if o.name.split('.')[0]=='spot']
+    if p['name']=='head': return [E['threads']('brows',(.020,.011,.007),1.5)]+[o for o in ob if o.name.split('.')[0]=='spot']
     if p['name']=='bodice': return [ob['scales']]
     return []
 def droop(E,a,q,acc,strands,late=.35,tip=0.): # strands that hang keep pointing at the ground however the arm above them turns
@@ -105,7 +119,9 @@ def low_fl(E):
     rb=arr('robe').reshape(72,-1,3); rw=ring(e,rb,'skirt',10,6,'Pelvis'); e.CL['robe']=rw; tn=arr('tunic').reshape(52,-1,3); w=e.bynear(tn.reshape(-1,3),rb.reshape(-1,3),rw,8).reshape(52,-1,NJ); a=(1-sm(.0,.10,np.linspace(0,1,52)))[:,None,None]; w*=1-a; w[...,PV]+=a[...,0]; w=w.reshape(-1,NJ); e.CL['tunic']=e.CL['tunic_in']=w
     # the cloak: it lies on the shoulders, then hangs
     cp=arr('cope').reshape(110,230,3); r0=15; ph=np.linspace(-1,1,230); c=[(i+.5)/11*229 for i in range(11)]; names=e.match([cp[60,int(x)] for x in c],'cape',11); W=np.zeros((110,230,NJ),'f4'); W[r0:]=e.hang(cp[r0:],c,names,7,'Spine2').reshape(110-r0,230,NJ); top=np.zeros((110,230,NJ),'f4'); x=cp[...,0]-J[S2][0]; q=.42*sm(.07,.17,np.abs(x)); top[...,S2]=1-q; top[...,id_['L_Clavicle']]=q*(x>0); top[...,id_['R_Clavicle']]=q*(x<=0); r=W[...,S2].copy(); r[:r0]=1; W[...,S2]=0; W+=r[...,None]*top[:]
-    rows=np.arange(110)[:,None]; hold=sm(.62,.95,np.abs(ph))[None]*sm(1.02,1.22,cp[...,2])*.75*(rows>=r0); W*=(1-hold)[...,None]; W[...,S2]+=hold; W/=W.sum(-1,keepdims=True); W=W.reshape(-1,NJ); e.CL['cope']=e.CL['cope_in']=W; CP=cp.reshape(-1,3)
+    rows=np.arange(110)[:,None]; hold=sm(.62,.95,np.abs(ph))[None]*sm(1.02,1.22,cp[...,2])*.75*(rows>=r0); W*=(1-hold)[...,None]; W[...,S2]+=hold; ax=np.abs(x); ua=.38*sm(.18,.36,ax)*sm(.98,1.30,cp[...,2]); W*=(1-ua)[...,None]; W[...,id_['L_UpperArm']]+=ua*(x>0); W[...,id_['R_UpperArm']]+=ua*(x<=0); W/=W.sum(-1,keepdims=True); W=W.reshape(-1,NJ); e.CL['cope']=e.CL['cope_in']=W; CP=cp.reshape(-1,3)
+    for nm in ('robe','tunic','tunic_in'): # under the cloak the skirts hang with it, so neither can swing through the other
+        q=arr(nm).reshape(-1,3); far,_=e.cKDTree(CP).query(q); k=(.75*sm(-.07,.13,q[:,1])*sm(1.02,.55,q[:,2])*sm(.36,.14,far))[:,None]; e.CL[nm]=e.CL[nm]*(1-k)+e.bynear(q,CP[::2],W[::2],4)*k; print(nm,'hangs with the cloak',round(float((k>.4).mean()),2),far.min().round(3),far.max().round(3))
     for n in ('orphrey1','orphrey-1','hood'): REC[n]['WG']=e.bynear(arr(n),CP,W,8)
     # stoles: flat on the chest, free below the belt
     bodyv,bw_=e.D['extra']['body']; bodyw=np.zeros((len(bw_),NJ),'f4'); [bodyw.__setitem__((slice(None),e.toG[b]),bodyw[:,e.toG[b]]+bw_[:,b]) for b in range(bw_.shape[1])]; st={}; keep=np.array([not n.startswith(('L_Fore','R_Fore','L_Hand','R_Hand','L_Fing','R_Fing')) for n in e.G.name]); near=bodyw[:,keep].sum(1)>.8; bodyv,bodyw=bodyv[near],bodyw[near]; [REC[n].update(WG=e.bynear(arr(n),bodyv,bodyw,14)) for n in('robe_top','amice')]
@@ -126,6 +142,9 @@ def low_fl(E):
     for o in ob:
         if o.type!='MESH' or REC.get(o.name,{}).get('force') or base(o) not in('cord','bell'): continue
         q=arr(o.name); m=q.mean(0); w_=e.bynear(m[None],rb.reshape(-1,3),rw,6); REC[o.name]['WG']=np.repeat(w_,len(q),0) if base(o)=='bell' else (lambda t:(1-t)[:,None]*e.one(len(q),PV)+t[:,None]*np.repeat(e.bynear(q[q[:,2].argmin()][None],rb.reshape(-1,3),rw,6),len(q),0))(np.clip((q[:,2].max()-q[:,2])/max(np.ptp(q[:,2]),1e-6),0,1))
+    bl=[(arr(o.name).mean(0),REC[o.name]['WG'][0]) for o in ob if o.type=='MESH' and base(o)=='bell' and 'WG' in REC[o.name]]
+    for o in ob: # the ball under each bell goes with its bell
+        if o.type=='MESH' and base(o)=='bead' and o.name in REC and not REC[o.name].get('force') and REC[o.name].get('WG') is None: q=arr(o.name); i=int(np.argmin([np.linalg.norm(q.mean(0)-m) for m,_ in bl])); np.linalg.norm(q.mean(0)-bl[i][0])<.06 and REC[o.name].update(WG=np.repeat(bl[i][1][None],len(q),0))
     # what stands on the shoulders stands there as one thing
     for o in ob:
         b=base(o)
@@ -161,12 +180,12 @@ def low_fl(E):
     for i,p in enumerate(e.MADE[-3:]): p['name']=p['base']='locks%d'%i
     KV=np.concatenate([v for v,_ in st.values()]); KW=np.concatenate([w for _,w in st.values()])
     fl_=lambda P,nm,t:e.bynear(P,KV,KW,3)
-    a=e.tubes(['fringe1','fringe-1'],13,3,4,fl_,least=.0022,wide=1.5,tip=.7); a.pop('strand'); a.update(name='fringe_',base='tuft',flat=((.20,.15,.055),.45,.75,0.)); b=e.tubes(['tassel0','tassel1'],6,4,5,fl_,least=.0030,tip=.8); b.pop('strand'); b.update(name='tufts',base='tuft',flat=((.17,.135,.085),.8,0.,0.)); e.MADE+=[a,b]
+    a=e.tubes(['fringe1','fringe-1'],13,3,4,fl_,least=.0022,wide=1.5,tip=.7); a.pop('strand'); a.update(name='fringe_',base='tuft',flat=((.20,.15,.055),.45,.75,0.)); b=e.tubes(['tassel0','tassel1'],6,4,5,fl_,least=.0030,tip=.8,stiff=True); b.pop('strand'); b.update(name='tufts',base='tuft',flat=((.17,.135,.085),.8,0.,0.)); e.MADE+=[a,b]
     Q=e.lines('lashes'); s=np.sign(Q[:,0,0]-np.median(Q[:,0,0])); cut=np.flatnonzero(np.diff(s))+1; print('lashes',len(Q),'eye changes at',cut[:6]); half=int(cut[0]) if len(cut)==1 else len(Q)//2; n_=int(half*700/850); e.MADE.append(e.lash((0,n_,half,half+n_)))
     print('made',[(p['base'],len(p['f'])) for p in e.MADE])
 def extra_fl(p,E):
     ob=E['bpy'].data.objects
-    if p['name']=='head': return [E['threads']('brows',(.30,.30,.25),1.5),E['threads']('stubble',(.26,.26,.22),1.)]
+    if p['name']=='head': return [E['threads']('brows',(.30,.30,.25),1.5),E['threads']('stubble',(.26,.26,.22),1.7,4)]
     if p['name']=='cope': return [ob['barnacles']]
     return []
 def swing_fl(E,a,q,acc,J,d): droop(E,a,q,acc,['hangL0','ragL0','ragR0','rag00','rag10'])

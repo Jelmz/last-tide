@@ -58,7 +58,7 @@ def lines(name): # the strands of one lock of hair
 def two(a,b,t,na,nb): W=np.zeros((len(t),NJ),'f4'); W[:,id_[na]]=t; W[:,id_[nb]]=1-t; return W
 sm_=lambda a,b,x:(lambda q:q*q*(3-2*q))(np.clip((np.asarray(x,float)-a)/(b-a),0,1))
 MADE=[]; CH={}
-def tubes(names,clumps,K,N,wf,thick=.45,wide=1.75,light=None,least=.0026,tip=.10,seed=5): # locks of hair as solid, tapering bodies
+def tubes(names,clumps,K,N,wf,thick=.45,wide=1.75,light=None,least=.0026,tip=.10,seed=5,taper=None,ridge=0.,sink=0.,stiff=False): # locks of hair as solid, tapering bodies
     rs=np.random.RandomState(seed); V=[];F=[];W=[];Sr=[]; n=0
     for nm in names:
         Q=lines(nm); m,k=Q.shape[:2]; c_=clumps(nm) if callable(clumps) else clumps; K_=K(nm) if callable(K) else K; s=np.linspace(0,1,k); f=np.concatenate([Q[:,int(x*(k-1))] for x in (.25,.55,.95)],1); cen=f[rs.choice(m,c_,replace=False)]
@@ -68,8 +68,8 @@ def tubes(names,clumps,K,N,wf,thick=.45,wide=1.75,light=None,least=.0026,tip=.10
             if len(q)<6: continue
             t=np.linspace(0,1,K_); C=q.mean(0); C=np.stack([np.interp(t,s,C[:,a]) for a in range(3)],1); T=np.gradient(C,axis=0); T/=np.linalg.norm(T,axis=1,keepdims=True)+1e-9; D_=np.stack([np.stack([np.interp(t,s,q[j,:,a]) for a in range(3)],1) for j in np.linspace(0,len(q)-1,min(len(q),60)).astype(int)])-C; mid=D_[:,K_//4:max(K_//4+1,int(K_*.8))].reshape(-1,3); mid=mid-0; _,_,vt=np.linalg.svd(mid,full_matrices=False); u=np.empty_like(C); x=vt[0]; x=x-(x@T[0])*T[0]; x/=np.linalg.norm(x)+1e-9
             for j in range(K_): x=x-(x@T[j])*T[j]; x/=np.linalg.norm(x)+1e-9; u[j]=x
-            w=np.cross(T,u); ru=np.maximum(least,wide*np.sqrt(np.einsum('ijk,jk->ij',D_,u).__pow__(2).mean(0))); rw=np.maximum(least*.7,wide*np.sqrt(np.einsum('ijk,jk->ij',D_,w).__pow__(2).mean(0))); rw=np.maximum(rw,ru*thick*.6); tp=np.interp(t,[0,.6,1],[1,1,tip]); ru,rw=ru*tp,rw*tp; an=np.linspace(0,2*np.pi,N,endpoint=False)
-            P=C[:,None]+u[:,None]*(np.cos(an)*ru[:,None])[...,None]+w[:,None]*(np.sin(an)*rw[:,None])[...,None]; g=np.arange(K_*N).reshape(K_,N)+n; h=np.roll(g,-1,1); F+=[np.stack([g[:-1],h[:-1],h[1:]],-1).reshape(-1,3),np.stack([g[:-1],h[1:],g[1:]],-1).reshape(-1,3)]; V.append(P.reshape(-1,3)); n+=K_*N; tt=np.repeat(t,N); W.append(wf(P.reshape(-1,3),nm,tt)); L=np.r_[0,np.cumsum(np.linalg.norm(np.diff(C,axis=0),axis=1))]; ac=np.tile(np.minimum(np.arange(N),N-np.arange(N)),K_)*(ru.mean()*2/.012*1.6+.6); Sr.append(np.stack([ac+rs.rand()*60,np.repeat(L,N)*3.2,np.full(K_*N,0. if light is None else light(nm))+tt*.0],1)); Sr[-1]=np.c_[Sr[-1],tt]
+            w=np.cross(T,u); ru=np.maximum(least,wide*np.sqrt(np.einsum('ijk,jk->ij',D_,u).__pow__(2).mean(0))); rw=np.maximum(least*.7,wide*np.sqrt(np.einsum('ijk,jk->ij',D_,w).__pow__(2).mean(0))); rw=np.maximum(rw,ru*thick*.6); tp=np.interp(t,[0,.6,1],[1,1,tip]) if taper is None else np.interp(t,[0,taper,1],[.8,1,0])**.8*(1-tip)+tip; ru,rw=ru*tp,rw*tp; an=np.linspace(0,2*np.pi,N,endpoint=False); rg=1+ridge*rs.uniform(-1,1,N); C=C-sink*np.interp(t,[0,.15,1],[0,1,1])[:,None]*(lambda o:o/(np.linalg.norm(o,axis=1,keepdims=True)+1e-9))((C-np.array([0,-.03,0]))*[1,1,0])
+            P=C[:,None]+u[:,None]*(np.cos(an)*rg*ru[:,None])[...,None]+w[:,None]*(np.sin(an)*rg*rw[:,None])[...,None]; g=np.arange(K_*N).reshape(K_,N)+n; h=np.roll(g,-1,1); F+=[np.stack([g[:-1],h[:-1],h[1:]],-1).reshape(-1,3),np.stack([g[:-1],h[1:],g[1:]],-1).reshape(-1,3)]; V.append(P.reshape(-1,3)); n+=K_*N; tt=np.repeat(t,N); w_=wf(P.reshape(-1,3),nm,tt); W.append(np.repeat(w_[:N].mean(0)[None],len(w_),0) if stiff else w_); L=np.r_[0,np.cumsum(np.linalg.norm(np.diff(C,axis=0),axis=1))]; ac=np.tile(np.minimum(np.arange(N),N-np.arange(N)),K_)*(ru.mean()*2/.012*1.6+.6); Sr.append(np.stack([ac+rs.rand()*60,np.repeat(L,N)*3.2,np.full(K_*N,0. if light is None else light(nm))+tt*.0],1)); Sr[-1]=np.c_[Sr[-1],tt]
     V,F,W,Sr=map(np.concatenate,(V,F,W,Sr)); return dict(name='locks',base='locks',v=V,f=F,w=W,strand=Sr)
 def lash(up=(0,700,850,1550),n=20): # each upper lid's lashes as one dark fan
     Q=lines('lashes'); V=[];F=[];o=0
@@ -97,6 +97,7 @@ for o in list(bpy.data.objects):
     if w is not None and len(w)==len(v) and base not in CL and not r.get('force'): known.append((v[::max(1,len(v)//400)],w[::max(1,len(v)//400)]))
     parts.append(dict(name=o.name,base=base,v=v,f=f,w=w))
 known+=[(p['v'][::7],p['w'][::7]) for p in MADE]
+[bpy.data.objects.remove(o) for o in list(bpy.data.objects)] # all read: an empty scene slims a piece ten times sooner
 KV=np.concatenate([a for a,_ in known]); KW=np.concatenate([b for _,b in known]); KT=cKDTree(KV); lost=[]
 for p in parts:
     if (p['w'] is None or len(p['w'])!=len(p['v'])) and p['base'] in C_.get('drapes',()): # lies on the body and moves as it does
@@ -120,6 +121,11 @@ def careful(p,n,tol=.0016,floor=.90): # never so few that a thin piece falls to 
         if n>=n0 or n>(12000 if p['base']=='head' else 7000) or (len(f)>3 and ar(v,f)>floor*A_ and far_(v,f,p)<tol*(2.2 if p['base'] in C_['loosely'] else 1)): return v,f
         n=int(n*1.45)+8
 for p,n in zip(parts,size(1,BUDGET*float(next((a[6:] for a in sys.argv if a.startswith('first=')),1.)))): p['lv'],p['lf']=careful(p,n)
+for a,b in C_.get('lined',{}).items(): # a lining is its cloth's own light shape, a little further in, so neither can show through the other
+    q={p['name']:p for p in parts}; A_,B_=q[a],q[b]; d,i=cKDTree(B_['v']).query(B_['lv'],k=4); w=1/(d+1e-4); w/=w.sum(1,keepdims=True); A_['lv']=B_['lv']+np.einsum('ij,ijk->ik',w,(A_['v']-B_['v'])[i]); A_['lf']=B_['lf'][:,::-1].copy()
+for n_,keep in C_.get('cut',{}).items(): # parts of a garment that something else always covers
+    for p in parts:
+        if p['name']==n_: p['lf']=p['lf'][keep(p['lv'][p['lf']].mean(1))]
 say('first cut',sum(len(p['lf']) for p in parts))
 def tie(p): d,i=cKDTree(p['v']).query(p['lv'],k=min(3,len(p['v']))); i=i.reshape(len(p['lv']),-1); d=d.reshape(i.shape); q=1/(d+1e-5); q/=q.sum(1,keepdims=True); w=np.einsum('ij,ijk->ik',q,p['w'][i]); o=np.argsort(-w,1)[:,4:]; np.put_along_axis(w,o,0,1); w/=w.sum(1,keepdims=True); p['lw']=w
 [tie(p) for p in parts]

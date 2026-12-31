@@ -47,3 +47,36 @@ def before_fl(E):
     def thurible(h): E.FORCE[0]='hangL0_0'; E.EXTRA['censer']=(np.array(h),np.array(h)-[0,0,.30]); d_=np.load(E.R+'weights.npz'); E.EXTRA['body']=(m.PX.skin(d_['v'],d_['W'])[::3],d_['W'][::3].astype('f4')); th0(h); E.FORCE[0]=None
     m.thurible=thurible
     b=open(E.R+'flood.py').read(); b=b[b.index('def build():'):b.index("if __name__==")]; b=b.replace("thurible(h) if WHICH=='stand' else (undertow(h),breaker())","thurible(h)"); exec(b,vars(m))
+    # the cloak passes through itself when his arms come down: lay it out again before anything is sewn to it
+    g0=m.grid_n
+    def grid_n(V,*r):
+        if V.shape[:2]==(110,230) and not getattr(m,'_laid',0):
+            from untangle import untangle,crossings; m._laid=1; q,far=untangle(V,V[60].mean(0)); print('cloak laid out: crossings',crossings(V)[0],'->',crossings(q)[0],'moved',round(float(far),3)); V[...]=q
+        return g0(V,*r)
+    m.grid_n=grid_n
+    # legs, for when the robe streams back in a run: linen bindings and old leather shoes
+    b0=m.build
+    def build():
+        b0(); import forge,bpy; from scipy.sparse import coo_matrix
+        for nm in ('robe','tunic','tunic_in'): # a little room between the skirts and the cloak behind them
+            o=bpy.data.objects[nm].data; q=np.empty(len(o.vertices)*3,'f4'); o.vertices.foreach_get('co',q); q=q.reshape(-1,3); q[:,1]-=(.032*m.sm(.0,.12,q[:,1])*m.sm(1.02,.80,q[:,2])).astype('f4'); o.vertices.foreach_set('co',q.reshape(-1)); o.update()
+        for side in 'LR': # the sleeve is full at the wrist and close at the upper arm, so the elbow stays under the cloak
+            A_,B_,C_=[np.asarray(m.PX.j(side+k),float) for k in ('_UpperArm','_Forearm','_Hand')]
+            for nm in ('sleeve'+side,'sleeve_in'+side):
+                o=bpy.data.objects[nm].data; q=np.empty(len(o.vertices)*3,'f4'); o.vertices.foreach_get('co',q); q=q.reshape(-1,3).astype(float); best=None
+                for i,(a_,b_) in enumerate(((A_,B_),(B_,C_))):
+                    d_=b_-a_; t_=np.clip((q-a_)@d_/(d_@d_),0,1 if i==0 else 9); c_=a_+t_[:,None]*d_; r_=np.linalg.norm(q-c_,axis=1); k_=i+t_
+                    best=(c_,r_,k_) if best is None else tuple(np.where((r_<best[1])[:,None] if x.ndim==2 else r_<best[1],y,x) for x,y in zip(best,(c_,r_,k_)))
+                c_,r_,k_=best; f_=m.sm(1.35,1.90,k_); lim=.064+.4*f_; r2=np.where(r_>lim-.02,lim-.02+.02*np.tanh((r_-lim+.02)/.02),r_); r2=r_*(f_)+r2*(1-f_); q=c_+(q-c_)*(r2/np.maximum(r_,1e-6))[:,None]; o.vertices.foreach_set('co',q.astype('f4').reshape(-1)); o.update()
+        d=np.load(E.R+'man3.npz'); v=d['v'].astype(float); f=d['l'].reshape(-1,4); f=f[v[f][:,:,2].max(1)<1.0]; used,inv=np.unique(f,return_inverse=True); f=inv.reshape(-1,4); v=v[used]; W=forge.weights(v); sm=m.sm
+        e=np.concatenate([f[:,[a,(a+1)%4]] for a in range(4)]); A=coo_matrix((np.ones(2*len(e)),(np.r_[e[:,0],e[:,1]],np.r_[e[:,1],e[:,0]])),shape=(len(v),)*2).tocsr(); A.data[:]=1; dg=np.asarray(A.sum(1)).ravel()[:,None]
+        shoe=sm(.150,.120,v[:,2]); s=v.copy()
+        for i in range(260): s=s+(A@s/dg-s)*(.15+.75*shoe)[:,None]*.6
+        s[:,2]=np.where(shoe>.5,np.maximum(v[:,2]*.0+s[:,2],.012),s[:,2]); n=np.zeros_like(s); fn=np.cross(s[f[:,2]]-s[f[:,0]],s[f[:,3]]-s[f[:,1]]); [np.add.at(n,f[:,a],fn) for a in range(4)]; n/=np.linalg.norm(n,axis=1,keepdims=True)+1e-12
+        sd=s[:,0]>0; zb=np.linspace(.12,.95,18); ctr=np.zeros((len(s),2))
+        for on in (True,False): g=[s[(sd==on)&(np.abs(s[:,2]-z)<.025)][:,:2].mean(0) for z in zb]; g=np.array(g); ctr[sd==on]=np.stack([np.interp(s[sd==on][:,2],zb,g[:,a]) for a in(0,1)],1)
+        an=np.arctan2(s[:,0]-ctr[:,0],-(s[:,1]-ctr[:,1])); q=(s[:,2]/.046+np.where(s[:,0]>0,1,-1)*an/6.2832)%1.; wrap=(1-shoe)*sm(.95,.80,s[:,2]); cuff=np.exp(-((s[:,2]-.140)/.007)**2); br=sm(.44,.53,s[:,2]); puff=br*sm(-.02,.05,(s[:,0]-ctr[:,0])*np.where(sd,1,-1))*(.026+.006*np.sin(an*6+s[:,2]*9)+.004*np.sin(an*11-s[:,2]*23)); wrap=wrap*(1-br); s=s+n*(puff+.007+.0045*wrap*q**.8+.007*shoe+.006*cuff)[:,None]; s[:,2]=np.maximum(s[:,2],.003); seam=np.exp(-((s[:,2]-.022)/.004)**2)*shoe
+        def mat():
+            M=m.cloth('legs',(.215,.195,.15),9.,.85,.3); N,L=m.nodes(M); B=N['Principled BSDF']; c=B.inputs['Base Color']; c0=c.links[0].from_socket if c.links else None; a=m.attr(M,'shoe').outputs[2]; g=m.attr(M,'dirt').outputs[2]; k=m.mixc(M,m.mth(M,'MULTIPLY',g,.8),c0 or (.17,.155,.12),(.022,.030,.022)); L.new(m.mixc(M,a,k,(.030,.020,.013)),c); L.new(m.mth(M,'MULTIPLY_ADD',a,-.42,.86),B.inputs['Roughness']); return M
+        m.put('legs',s,f,mat(),None,np.stack([an*.11,s[:,2]],1),W,dict(shoe=np.clip(shoe+cuff*.5,0,1),dirt=np.clip(sm(.60,.06,s[:,2])*.55+(q>.93)*wrap*.7+seam,0,1)))
+    m.build=build
