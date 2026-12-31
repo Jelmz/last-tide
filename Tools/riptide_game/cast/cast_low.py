@@ -119,7 +119,10 @@ def low_fl(E):
     rb=arr('robe').reshape(72,-1,3); rw=ring(e,rb,'skirt',10,6,'Pelvis'); e.CL['robe']=rw; tn=arr('tunic').reshape(52,-1,3); w=e.bynear(tn.reshape(-1,3),rb.reshape(-1,3),rw,8).reshape(52,-1,NJ); a=(1-sm(.0,.10,np.linspace(0,1,52)))[:,None,None]; w*=1-a; w[...,PV]+=a[...,0]; w=w.reshape(-1,NJ); e.CL['tunic']=e.CL['tunic_in']=w
     # the cloak: it lies on the shoulders, then hangs
     cp=arr('cope').reshape(110,230,3); r0=15; ph=np.linspace(-1,1,230); c=[(i+.5)/11*229 for i in range(11)]; names=e.match([cp[60,int(x)] for x in c],'cape',11); W=np.zeros((110,230,NJ),'f4'); W[r0:]=e.hang(cp[r0:],c,names,7,'Spine2').reshape(110-r0,230,NJ); top=np.zeros((110,230,NJ),'f4'); x=cp[...,0]-J[S2][0]; q=.42*sm(.07,.17,np.abs(x)); top[...,S2]=1-q; top[...,id_['L_Clavicle']]=q*(x>0); top[...,id_['R_Clavicle']]=q*(x<=0); r=W[...,S2].copy(); r[:r0]=1; W[...,S2]=0; W+=r[...,None]*top[:]
-    rows=np.arange(110)[:,None]; hold=sm(.62,.95,np.abs(ph))[None]*sm(1.02,1.22,cp[...,2])*.75*(rows>=r0); W*=(1-hold)[...,None]; W[...,S2]+=hold; ax=np.abs(x); ua=.38*sm(.18,.36,ax)*sm(.98,1.30,cp[...,2]); W*=(1-ua)[...,None]; W[...,id_['L_UpperArm']]+=ua*(x>0); W[...,id_['R_UpperArm']]+=ua*(x<=0); W/=W.sum(-1,keepdims=True); W=W.reshape(-1,NJ); e.CL['cope']=e.CL['cope_in']=W; CP=cp.reshape(-1,3)
+    rows=np.arange(110)[:,None]; hold=sm(.62,.95,np.abs(ph))[None]*sm(1.02,1.22,cp[...,2])*.75*(rows>=r0); W*=(1-hold)[...,None]; W[...,S2]+=hold; ax=np.abs(x); ua=.38*sm(.18,.36,ax)*sm(.98,1.30,cp[...,2]); W*=(1-ua)[...,None]; W[...,id_['L_UpperArm']]+=ua*(x>0); W[...,id_['R_UpperArm']]+=ua*(x<=0); 
+    for k_ in 'LR': # the cloth over each elbow goes where the elbow goes
+        d_=np.linalg.norm(cp-J[id_[k_+'_Forearm']],axis=2); el=.72*np.exp(-(d_/.13)**2); W*=(1-el)[...,None]; W[...,id_[k_+'_UpperArm']]+=el*.6; W[...,id_[k_+'_Forearm']]+=el*.4
+    W/=W.sum(-1,keepdims=True); W=W.reshape(-1,NJ); e.CL['cope']=e.CL['cope_in']=W; CP=cp.reshape(-1,3)
     for nm in ('robe','tunic','tunic_in'): # under the cloak the skirts hang with it, so neither can swing through the other
         q=arr(nm).reshape(-1,3); far,_=e.cKDTree(CP).query(q); k=(.75*sm(-.07,.13,q[:,1])*sm(1.02,.55,q[:,2])*sm(.36,.14,far))[:,None]; e.CL[nm]=e.CL[nm]*(1-k)+e.bynear(q,CP[::2],W[::2],4)*k; print(nm,'hangs with the cloak',round(float((k>.4).mean()),2),far.min().round(3),far.max().round(3))
     for n in ('orphrey1','orphrey-1','hood'): REC[n]['WG']=e.bynear(arr(n),CP,W,8)
@@ -176,8 +179,9 @@ def low_fl(E):
         for fr in (True,False): nm=('hairs%d'%(1 if s>0 else 0)) if fr else ('hair%d'%(2 if s>0 else 0)); X=[mid[n] for n,a_ in zip(L,y) if (a_<m)==fr]; res=np.mean([np.stack([np.interp(np.linspace(0,1,30),np.linspace(0,1,len(C)),C[:,a_]) for a_ in range(3)],1) for C in X],0); jn=['%s_%d'%(nm,j) for j in range(6)]; e.strand(res,jn); G[(s,fr)]=(jn,np.linalg.norm(np.diff(res,axis=0),axis=1).sum())
         G[s]=(m,np.ptp(y))
     def fs(P,nm,t): s=-1 if nm.startswith('side-') else 1; C=mid[nm]; l=np.linalg.norm(np.diff(C,axis=0),axis=1).sum(); m,r=G[s]; g=float(sm(m+r*.25,m-r*.25,C[len(C)//2,1])); return sum(q*e.bywhere(np.clip(t*l/G[(s,k)][1],0,1),G[(s,k)][0],'Head',fade=.30) for k,q in ((True,g),(False,1-g))).astype('f4')
-    e.MADE+=[e.tubes(bd,2,11,5,fb,least=.0028),e.tubes(tc,1,6,4,fb,least=.0022,seed=9),e.tubes(sd,1,12,5,fs,least=.0034,wide=1.9,seed=8)]
-    for i,p in enumerate(e.MADE[-3:]): p['name']=p['base']='locks%d'%i
+    e.MADE+=[e.tubes(bd,1,10,6,fb,thick=.3,wide=1.9,least=.0050,tip=.03,taper=.30,ridge=.18,sink=.004),e.tubes(tc,1,6,4,fb,least=.0022,seed=9),e.tubes(sd,1,12,5,fs,least=.0034,wide=1.9,seed=8)]
+    e.MADE.append(e.tubes(bd,3,9,4,fb,thick=.6,wide=1.45,least=.0022,tip=.03,taper=.25,seed=12))
+    for i,p in enumerate(e.MADE[-4:]): p['name']=p['base']='locks%d'%i
     KV=np.concatenate([v for v,_ in st.values()]); KW=np.concatenate([w for _,w in st.values()])
     fl_=lambda P,nm,t:e.bynear(P,KV,KW,3)
     a=e.tubes(['fringe1','fringe-1'],13,3,4,fl_,least=.0022,wide=1.5,tip=.7); a.pop('strand'); a.update(name='fringe_',base='tuft',flat=((.20,.15,.055),.45,.75,0.)); b=e.tubes(['tassel0','tassel1'],6,4,5,fl_,least=.0030,tip=.8,stiff=True); b.pop('strand'); b.update(name='tufts',base='tuft',flat=((.17,.135,.085),.8,0.,0.)); e.MADE+=[a,b]

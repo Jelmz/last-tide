@@ -148,6 +148,22 @@ for p in parts:
         if sc_[1]>sc_[0]*1.25+4: f[i]=f[i][:,::-1]; turned+=1
     p['lf']=f
 say('turned the right way out',turned)
+# a sheet on its own looks open on both sides: ask again with the whole outfit in place
+V_=np.concatenate([p['lv'] for p in parts]); n_=np.cumsum([0]+[len(p['lv']) for p in parts]); BA=BVHTree.FromPolygons(V_.tolist(),np.concatenate([p['lf']+n_[i] for i,p in enumerate(parts)]).tolist()); up_=dirs[dirs[:,2]>-.35]; up_=np.concatenate([up_,-up_[-up_[:,2]>-.35],np.c_[np.cos(np.arange(12)*.5236),np.sin(np.arange(12)*.5236),np.full(12,.05)]]); again=[]
+for p in parts:
+    v,f=p['lv'],p['lf']; sh=shells(v,f)
+    for q in np.unique(sh):
+        i=np.where(sh==q)[0]; t=v[f[i]]; cr=np.cross(t[:,1]-t[:,0],t[:,2]-t[:,0]); ar_=np.linalg.norm(cr,axis=1)
+        if ar_.sum()*.5<.0015: continue
+        o_=[0.,0.]; pk=rs.choice(len(i),60,p=ar_/ar_.sum())
+        for x in pk:
+            n1=cr[x]/(ar_[x]+1e-12); c1=t[x].mean(0)
+            for k,sg in enumerate((1,-1)):
+                for d in up_:
+                    if d@n1*sg>.05: o_[k]+=BA.ray_cast(Vector(c1+n1*sg*4e-4),Vector(d),2.)[0] is None
+        if o_[1]>o_[0]*1.4+25: f=np.array(f); f[i]=f[i][:,::-1]; again.append((p['name'],int(o_[0]),int(o_[1])))
+    p['lf']=f
+say('turned to face the open',again)
 # ---- what nobody can see: covered all round by things that move with it
 V=[];F=[];O=[];n=0
 for i,p in enumerate(parts): V.append(p['lv']);F.append(p['lf']+n);O+= [i]*len(p['lf']); n+=len(p['lv'])
