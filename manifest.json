@@ -7,6 +7,13 @@
    "url": "https://github.com/Jelmz/last-tide/releases/download/unreal-build-2/update-1-to-2.ltp",
    "size": 10584427,
    "sha256": "280b0105e93e3fff7385f8a3842f50b9583e7f2ec56f5416827ccfc6a2358826"
+  },
+  {
+   "from": 2,
+   "to": 3,
+   "url": "https://github.com/Jelmz/last-tide/releases/download/unreal-build-3/update-2-to-3.ltp",
+   "size": 274882066,
+   "sha256": "e2da416ece6bbde6faab8f47c63c63be6d1f98c257ff1e5e33e8b9e092859500"
   }
  ],
  "full": {
@@ -24,8 +31,8 @@
  "files": [
   {
    "path": "Credits.txt",
-   "size": 11444,
-   "sha256": "212c10dc0ae73de2ee97afaa6a2f2868eaba95b109e738da4b81a0b363249228"
+   "size": 11560,
+   "sha256": "1e4a60cc5431384969c0739cd765ce91091d107e678f3496e72306ce63387e64"
   },
   {
    "path": "Engine/Binaries/ThirdParty/DbgHelp/dbghelp.dll",
@@ -105,7 +112,7 @@
   {
    "path": "LastTide/Binaries/Win64/LastTide-Win64-Shipping.exe",
    "size": 166777856,
-   "sha256": "4bafd60c121e786730dca53ab11df359afa68cd93c9957ba92a9473099319fa4"
+   "sha256": "fe3e9a4379e76e7218de5d7535bfef2c24bdb20e31dbed296beb4579e6729c57"
   },
   {
    "path": "LastTide/Binaries/Win64/X3DAudio1_7.dll",
@@ -399,18 +406,18 @@
   },
   {
    "path": "LastTide/Content/Paks/LastTide-Windows.pak",
-   "size": 90029211,
-   "sha256": "27f002e8302e87c4ca2c2dc1379cc0d7626aa4f3131118f48925697c4453ca80"
+   "size": 89391203,
+   "sha256": "77dbe3db248ccd704d30d8e332d2f6141d390225c26116f349838f12fc8b058b"
   },
   {
    "path": "LastTide/Content/Paks/LastTide-Windows.ucas",
-   "size": 585897632,
-   "sha256": "1b4eb30284a6adb5b0f7189a4c0c781cd18fad84899308885294b83cda1c27df"
+   "size": 722675536,
+   "sha256": "a8984f136986b21fe2ebb7704a80cceeef99ddd7b1372e64b751d03a0c6273b1"
   },
   {
    "path": "LastTide/Content/Paks/LastTide-Windows.utoc",
-   "size": 349967,
-   "sha256": "8056d6b70c41ed6d961f57df590f136a181e05c2fa546b6fe9757237475ac2c9"
+   "size": 401848,
+   "sha256": "94949e2baed76fd96273deb6e115d77b8d1ac3e2408f72e7ae1acadfee9357fa"
   },
   {
    "path": "LastTide/Content/Paks/global.ucas",
@@ -425,7 +432,7 @@
   {
    "path": "LastTide/Content/Splash/Splash.bmp",
    "size": 975894,
-   "sha256": "433add4f0c7e2b85b4b8b1cbf1dec3b75a8d036ed6fe8b591cb29a93241f2257"
+   "sha256": "08a6425fac87ae552b1fe3f4e822588d4a0c8dbac9daaf5bfe38394490125c2c"
   },
   {
    "path": "NOTICES.txt",
@@ -433,6 +440,6 @@
    "sha256": "ba49ae5586f817b36a2772269f71f899cb1f54b5f2720fad951319edd5e140b8"
   }
  ],
- "build": 2,
- "note": "A launcher that keeps the game up to date.\nEnemy water opens around you and whoever you aim at.\nTen graphics options, and tips in the lobby."
+ "build": 3,
+ "note": "All four fighters are new: new bodies, armour, clothes, faces and weapons.\nThe Millwright is now Riptide, and the Lampwright is now the Hydrokineticist. Their skills are the same.\nNew portraits and skill films in the menu."
 }
